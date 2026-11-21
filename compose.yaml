@@ -1,0 +1,66 @@
+name: nusa
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_DB: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:1029:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litellm", "-d", "litellm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:v1.110.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
+      STORE_MODEL_IN_DB: "True"
+    ports:
+      - "127.0.0.1:1234:4000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json
+          from urllib.request import urlopen
+
+          with urlopen("http://127.0.0.1:4000/health/readiness", timeout=3) as response:
+              if json.load(response).get("db") != "connected":
+                  raise SystemExit("LiteLLM is not connected to Postgres")
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+
+  agent:
+    build: .
+    depends_on:
+      litellm:
+        condition: service_healthy
+    environment:
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_TRACING: "false"
+    ports:
+      - "127.0.0.1:4675:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 5
+
+volumes:
+  postgres_data:
