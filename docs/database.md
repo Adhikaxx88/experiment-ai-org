@@ -23,12 +23,22 @@ docker compose run --rm migrate alembic -c migration/alembic.ini check
 
 [Readiness agent](http://127.0.0.1:4675/ready) mengembalikan `{"status":"ok"}` saat FastAPI berhasil membaca tabel `runs`.
 
-## Tabel pertama
+## Tabel aplikasi
 
 Revisi `0001` membuat tabel `runs`. Satu baris mewakili satu task dari user. Tabel menyimpan instruksi, status, mode `single` atau `multi`, tahap terakhir, hasil atau error, dan waktu eksekusi. Model Python `Run` mendefinisikan cara backend membaca dan menulis data tersebut. [Model ORM](../backend/models.py) · [SQL upgrade](../migration/versions/0001_create_runs.up.sql) · [SQL downgrade](../migration/versions/0001_create_runs.down.sql)
+
+Revisi `0002` menambahkan tiga tabel untuk menyimpan pekerjaan di dalam sebuah run. [SQL upgrade](../migration/versions/0002_create_subtasks.up.sql) · [SQL downgrade](../migration/versions/0002_create_subtasks.down.sql)
+
+| Tabel | Data yang disimpan |
+| --- | --- |
+| `subtasks` | Run induk, brief JSON, status, hasil, branch, commit, dan waktu eksekusi. |
+| `subtask_dependencies` | Subtask yang menunggu dan subtask prasyarat. Keduanya harus berada di run yang sama. |
+| `subtask_attempts` | Subtask induk, nomor percobaan, tier `small`, `medium`, atau `large`, status, evaluasi, error, dan waktu eksekusi. |
+
+Setiap dependency unik dan hanya boleh menunjuk ke subtask lain. Nomor percobaan dimulai dari 1 dan unik per subtask. Scheduler akan memeriksa siklus dependency antar-subtask dan menentukan apakah hasil prasyarat sudah lolos.
 
 ## Menambah perubahan schema
 
 Tambahkan setiap perubahan schema sebagai revisi baru di `migration/versions/`. Tulis perubahan di `*.up.sql` dan operasi rollback di `*.down.sql`. File revisi `.py` dengan nama dasar yang sama menyimpan ID revisi dan memanggil kedua file SQL. Untuk pola pemanggilannya, lihat [revisi 0001](../migration/versions/0001_create_runs.py).
 
-Perbarui model SQLAlchemy sesuai revisi, lalu jalankan migrasi dan `alembic check`. Tabel `subtasks`, `subtask_dependencies`, dan `subtask_attempts` direncanakan saat planner, scheduler, dan retry mulai memakai data itu. LangGraph akan membuat tabel checkpoint saat penyimpanan state workflow diaktifkan.
+Perbarui model SQLAlchemy sesuai revisi, lalu jalankan migrasi dan `alembic check`. LangGraph akan membuat tabel checkpoint saat penyimpanan state workflow diaktifkan.

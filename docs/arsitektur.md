@@ -44,7 +44,7 @@ Bind mount memberi akses baca ke source lokal dari container. Vite memuat ulang 
 
 - **API dan runtime agent.** FastAPI menerima task dan menyajikan status serta hasil run. Deep Agents dari fork sudah dipasang di image. LangGraph akan mengatur dependency, retry, dan perpindahan antar-langkah.
 - **Model gateway.** Backend akan memanggil alias `small`, `medium`, dan `large` lewat LiteLLM. Kredensial provider dipakai di gateway. UI mengambil progres dan hasil lewat API `agent`.
-- **Penyimpanan run.** Tabel `runs` sudah disiapkan untuk status dan hasil run. API run akan memakai tabel itu. Checkpointer LangGraph akan menyimpan state workflow agar bisa dilanjutkan. Lihat [database dan migrasi](database.md).
+- **Penyimpanan run.** Database `nusa` sudah punya tabel untuk run, subtask, dependency, dan percobaan. API run dan scheduler akan memakai tabel tersebut. Checkpointer LangGraph akan menyimpan state workflow agar bisa dilanjutkan. Lihat [database dan migrasi](database.md).
 - **Tracing.** LangSmith direncanakan sebagai layanan cloud untuk trace per run. Tracing saat ini dinonaktifkan di Compose.
 
 Lihat [roadmap](roadmap.md) untuk status tiap task.
