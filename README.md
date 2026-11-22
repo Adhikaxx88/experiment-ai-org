@@ -1,7 +1,7 @@
-# Menjalankan Step 1 secara lokal
+# Menjalankan Nusa secara lokal
 
 1. Jalankan Docker Desktop. Dari folder ini, buat `.env` dengan menyalin `.env.example` jika `.env` belum tersedia.
-2. Isi `POSTGRES_PASSWORD`, `LITELLM_MASTER_KEY`, dan `LITELLM_SALT_KEY` dengan nilai acak yang berbeda. Gunakan karakter heksadesimal supaya password Postgres bisa dipakai dalam URL. Awali kedua key LiteLLM dengan `sk-`. Simpan nilai yang sama saat menjalankan ulang stack dengan volume yang sama.
+2. Isi `POSTGRES_PASSWORD`, `NUSA_POSTGRES_PASSWORD`, `LITELLM_MASTER_KEY`, dan `LITELLM_SALT_KEY` dengan nilai acak yang berbeda. Gunakan karakter heksadesimal untuk password. Awali kedua key LiteLLM dengan `sk-`. Simpan nilai yang sama saat menjalankan ulang stack dengan volume yang sama.
 3. Jalankan perintah berikut dari folder ini.
 
    ```powershell
@@ -9,9 +9,9 @@
    docker compose ps
    ```
 
-4. Buka [readiness LiteLLM](http://127.0.0.1:1234/health/readiness) dan [health agent](http://127.0.0.1:4675/health). LiteLLM melaporkan koneksi Postgres dan agent mengembalikan `{"status":"ok"}`. [UI LiteLLM](http://127.0.0.1:1234/ui) memakai username `admin` dan `LITELLM_MASTER_KEY` dari `.env` sebagai password.
+4. Buka [readiness LiteLLM](http://127.0.0.1:1234/health/readiness) dan [readiness agent](http://127.0.0.1:4675/ready). LiteLLM melaporkan koneksi Postgres. Agent mengembalikan `{"status":"ok"}` setelah bisa membaca tabel `runs`. [UI LiteLLM](http://127.0.0.1:1234/ui) memakai username `admin` dan `LITELLM_MASTER_KEY` dari `.env` sebagai password.
 
-Dari komputer lokal, hubungkan klien Postgres ke `127.0.0.1:1029` dengan database dan user `litellm`. Ambil password dari `POSTGRES_PASSWORD` di `.env`.
+Dari komputer lokal, hubungkan klien Postgres ke `127.0.0.1:1029`. Untuk data Nusa, pakai database dan user `nusa` dengan `NUSA_POSTGRES_PASSWORD`. Untuk data gateway, pakai database dan user `litellm` dengan `POSTGRES_PASSWORD`.
 
 Jalankan `docker compose down` untuk menghentikan stack. Data Postgres tetap tersimpan di volume `nusa_postgres_data`.
 
@@ -29,3 +29,4 @@ Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `-
 - [Roadmap](docs/roadmap.md) mencatat task, subtask, dan kriteria selesai dari PDF.
 - [Arsitektur](docs/arsitektur.md) menjelaskan service, port, dan letak source.
 - [Flow](docs/flow.md) menjelaskan alur request saat ini dan rancangan eksekusi task agent.
+- [Database dan migrasi](docs/database.md) menjelaskan tabel `runs` dan cara menjalankan Alembic.

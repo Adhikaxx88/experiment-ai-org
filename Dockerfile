@@ -12,7 +12,6 @@ COPY pyproject.toml uv.lock .
 RUN uv sync --locked --no-dev
 
 COPY backend ./backend
-WORKDIR /app/backend
 
 USER 65532:65532
-CMD ["uvicorn", "agent:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uvicorn", "backend.agent:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/backend"]

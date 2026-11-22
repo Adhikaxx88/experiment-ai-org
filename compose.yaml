@@ -51,7 +51,10 @@ services:
     depends_on:
       litellm:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
+      NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Set NUSA_POSTGRES_PASSWORD in .env}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: "false"
     volumes:
@@ -59,10 +62,24 @@ services:
     ports:
       - "127.0.0.1:4675:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
       interval: 5s
       timeout: 4s
       retries: 5
+
+  migrate:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Set NUSA_POSTGRES_PASSWORD in .env}
+      POSTGRES_ADMIN_USER: litellm
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./backend:/app/backend:ro
+      - ./migration:/app/migration:ro
+    command: ["python", "-m", "migration.upgrade"]
 
   frontend:
     build: ./frontend

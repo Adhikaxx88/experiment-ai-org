@@ -9,6 +9,8 @@
 
 Implementasinya ada di [React](../frontend/src/main.tsx), [proxy Vite](../frontend/vite.config.ts), dan [FastAPI](../backend/agent.py).
 
+Compose memanggil `/ready` untuk mengecek kesiapan backend. Endpoint itu menggunakan SQLAlchemy dan `psycopg` untuk membaca tabel `runs`. Lihat [database dan migrasi](database.md).
+
 ## Alur run yang direncanakan
 
 Satu run dimulai saat user mengirim satu task. Rancangan API memakai `POST /runs` untuk membuat run dan mengembalikan ID. Frontend memakai `GET /runs/{id}` untuk membaca status, progres, dan hasil.

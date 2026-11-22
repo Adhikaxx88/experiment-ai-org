@@ -3,12 +3,14 @@ name = "nusa-agent"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic",
     "deepagents",
     "fastapi",
     "langchain-openai",
     "langgraph-checkpoint-postgres",
     "psycopg[binary,pool]",
     "pydantic",
+    "sqlalchemy[asyncio]>=2,<3",
     "uvicorn",
 ]
 
