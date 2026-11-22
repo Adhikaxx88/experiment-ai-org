@@ -1,3 +1,10 @@
-FROM caddy:2.11.9-alpine
+FROM node:24-alpine
 
-COPY Caddyfile /etc/caddy/Caddyfile
+WORKDIR /app
+COPY package.json package-lock.json .
+RUN npm ci
+
+COPY index.html tsconfig.json vite.config.ts ./
+COPY src ./src
+
+CMD ["npm", "start"]

@@ -1,0 +1,16 @@
+[project]
+name = "nusa-agent"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "deepagents",
+    "fastapi",
+    "langchain-openai",
+    "langgraph-checkpoint-postgres",
+    "psycopg[binary,pool]",
+    "pydantic",
+    "uvicorn",
+]
+
+[tool.uv.sources]
+deepagents = { git = "https://github.com/Adhikaxx88/deepagents.git", rev = "65d33b2c114d0edd34ed48235e8be6654e691739", subdirectory = "libs/deepagents" }

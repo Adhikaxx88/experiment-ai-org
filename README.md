@@ -16,3 +16,9 @@ Dari komputer lokal, hubungkan klien Postgres ke `127.0.0.1:1029` dengan databas
 Jalankan `docker compose down` untuk menghentikan stack. Data Postgres tetap tersimpan di volume `nusa_postgres_data`.
 
 API key provider dan alias `small`, `medium`, dan `large` masuk saat Step 2. Isi `LANGSMITH_API_KEY` saat siap mengaktifkan tracing di Step 3.
+
+## Edit source lewat bind mount
+
+Buka [Nusa](http://127.0.0.1:1729/). Vite memuat ulang perubahan di `frontend/src/` dan `frontend/index.html`. Uvicorn memuat ulang perubahan Python di `backend/`.
+
+Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `--build` setelah dependency, konfigurasi Vite, atau Dockerfile berubah.

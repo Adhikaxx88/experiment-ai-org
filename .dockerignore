@@ -1,3 +1,6 @@
 *
 !Dockerfile
-!agent.py
+!backend/
+!pyproject.toml
+!uv.lock
+**/__pycache__/

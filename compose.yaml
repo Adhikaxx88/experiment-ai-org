@@ -54,6 +54,8 @@ services:
     environment:
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: "false"
+    volumes:
+      - ./backend:/app/backend:ro
     ports:
       - "127.0.0.1:4675:8000"
     healthcheck:
@@ -67,6 +69,9 @@ services:
     depends_on:
       agent:
         condition: service_healthy
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
     ports:
       - "127.0.0.1:1729:8080"
     healthcheck:
