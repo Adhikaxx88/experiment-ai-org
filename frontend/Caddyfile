@@ -1,0 +1,13 @@
+:8080 {
+	handle_path /api/* {
+		reverse_proxy agent:8000
+	}
+
+	handle / {
+		respond "Nusa frontend"
+	}
+
+	handle {
+		respond 404
+	}
+}

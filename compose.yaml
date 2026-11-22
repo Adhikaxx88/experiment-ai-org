@@ -62,5 +62,18 @@ services:
       timeout: 4s
       retries: 5
 
+  frontend:
+    build: ./frontend
+    depends_on:
+      agent:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:1729:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 5
+
 volumes:
   postgres_data:
