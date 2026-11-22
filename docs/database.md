@@ -25,6 +25,10 @@ docker compose run --rm migrate alembic -c migration/alembic.ini check
 
 ## Tabel pertama
 
-Revisi `0001` membuat tabel `runs`. Satu baris mewakili satu task dari user. Tabel menyimpan instruksi, status, mode `single` atau `multi`, tahap terakhir, hasil atau error, dan waktu eksekusi. Model Python `Run` mendefinisikan cara backend membaca dan menulis data tersebut. [Model ORM](../backend/models.py) · [Revisi 0001](../migration/versions/0001_create_runs.py)
+Revisi `0001` membuat tabel `runs`. Satu baris mewakili satu task dari user. Tabel menyimpan instruksi, status, mode `single` atau `multi`, tahap terakhir, hasil atau error, dan waktu eksekusi. Model Python `Run` mendefinisikan cara backend membaca dan menulis data tersebut. [Model ORM](../backend/models.py) · [SQL upgrade](../migration/versions/0001_create_runs.up.sql) · [SQL downgrade](../migration/versions/0001_create_runs.down.sql)
 
-Tambahkan perubahan schema berikutnya sebagai revisi baru di `migration/versions/`. Tabel `subtasks`, `subtask_dependencies`, dan `subtask_attempts` direncanakan saat planner, scheduler, dan retry mulai memakai data itu. Tabel checkpoint akan dibuat oleh LangGraph saat penyimpanan state workflow diaktifkan.
+## Menambah perubahan schema
+
+Tambahkan setiap perubahan schema sebagai revisi baru di `migration/versions/`. Tulis perubahan di `*.up.sql` dan operasi rollback di `*.down.sql`. File revisi `.py` dengan nama dasar yang sama menyimpan ID revisi dan memanggil kedua file SQL. Untuk pola pemanggilannya, lihat [revisi 0001](../migration/versions/0001_create_runs.py).
+
+Perbarui model SQLAlchemy sesuai revisi, lalu jalankan migrasi dan `alembic check`. Tabel `subtasks`, `subtask_dependencies`, dan `subtask_attempts` direncanakan saat planner, scheduler, dan retry mulai memakai data itu. LangGraph akan membuat tabel checkpoint saat penyimpanan state workflow diaktifkan.
