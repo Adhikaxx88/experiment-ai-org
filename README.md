@@ -22,3 +22,10 @@ API key provider dan alias `small`, `medium`, dan `large` masuk saat Step 2. Isi
 Buka [Nusa](http://127.0.0.1:1729/). Vite memuat ulang perubahan di `frontend/src/` dan `frontend/index.html`. Uvicorn memuat ulang perubahan Python di `backend/`.
 
 Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `--build` setelah dependency, konfigurasi Vite, atau Dockerfile berubah.
+
+## Dokumentasi proyek
+
+- [Konsep](docs/konsep.md) menjelaskan tujuan proyek dan peran agent.
+- [Roadmap](docs/roadmap.md) mencatat task, subtask, dan kriteria selesai dari PDF.
+- [Arsitektur](docs/arsitektur.md) menjelaskan service, port, dan letak source.
+- [Flow](docs/flow.md) menjelaskan alur request saat ini dan rancangan eksekusi task agent.

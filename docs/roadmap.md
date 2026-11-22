@@ -31,7 +31,7 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 
 **Subtask:**
 
-- [ ] Fork deepagents.
+- [x] Fork deepagents.
 - [ ] Set orchestrator ke tier large dan subagent ke tier small (lewat alias LiteLLM).
 - [ ] Aktifkan LangSmith trace.
 - [ ] Jalankan 1 task sederhana: orchestrator memecah, subagent mengerjakan, hasil digabung.
@@ -144,5 +144,7 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 
 ## Status di Nusa
 
-- **1. Prepare.** Docker Compose sudah jalan dan ketiga container `healthy`. Kredensial lokal di `.env` sudah ada. API key provider model serta akun dan API key LangSmith masih tertunda.
+- **1. Prepare.** Postgres, LiteLLM, dan agent sudah bisa dijalankan lewat Compose. Kredensial lokal di `.env` sudah ada. API key provider model serta akun dan API key LangSmith masih tertunda.
 - **2. Model gateway.** Koneksi LiteLLM ke Postgres sudah terverifikasi. Budget dan spend log untuk panggilan model masih perlu dicek.
+- **3. Base agent.** Fork Deep Agents sudah dibuat dan dipasang di image `agent`. Pengaturan peran model, tracing LangSmith, dan uji satu task end-to-end masih terbuka.
+- **Frontend Nusa.** Halaman React sudah tampil dan mengambil status FastAPI. Pengiriman task, tampilan progres, dan hasil agent menjadi bagian dari integrasi UI Nusa. Lihat [arsitektur](arsitektur.md) dan [flow](flow.md).
