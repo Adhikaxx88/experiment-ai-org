@@ -6,7 +6,7 @@ Nusa berjalan lokal dengan empat service aktif dan satu job migrasi di Docker Co
 
 | Service | Stack | Port localhost | Tanggung jawab saat ini |
 | --- | --- | --- | --- |
-| `frontend` | React, TypeScript, Vite, Tailwind | `1729` | Menampilkan status backend. Proxy Vite meneruskan `/api/*` ke `agent`. |
+| `frontend` | React, TypeScript, Vite, Tailwind | `1729` | Menampilkan workspace, run Preview, dan status backend. Proxy Vite meneruskan `/api/*` ke `agent`. |
 | `agent` | Python 3.12, FastAPI, Uvicorn, SQLAlchemy, psycopg | `4675` | Menjawab `/health`, mengecek tabel `runs` lewat `/ready`, dan menyediakan Swagger di `/docs`. |
 | `litellm` | LiteLLM Proxy | `1234` | Menyediakan gateway model dan UI admin. Readiness memeriksa koneksi ke Postgres. |
 | `postgres` | PostgreSQL 16 | `1029` | Menyimpan database `litellm` dan `nusa` di volume `nusa_postgres_data`. |

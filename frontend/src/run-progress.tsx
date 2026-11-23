@@ -1,3 +1,4 @@
+import { AgentBot } from './agent-bot'
 import { runLabels, sampleAgents, type PreviewRun, type RunState } from './preview'
 
 type AgentStatus = 'waiting' | 'editing' | 'testing' | 'completed' | 'failed' | 'stopped'
@@ -28,6 +29,7 @@ function RunDetails({ state }: { state: RunState }) {
             const status = getAgentStatus(state, index)
             return (
               <li key={agent.name} className="agent-row">
+                <AgentBot stage={status} small />
                 <div>
                   <p className="agent-name">{agent.name}</p>
                   <p className="agent-meta">
@@ -73,7 +75,7 @@ export function RunProgress({
     <section className="activity" aria-labelledby="progress-title">
       <h2 id="progress-title">Progress</h2>
       <div className="panel progress-panel" data-status={status}>
-        <div className="progress-art"><span className="status-dot" aria-hidden="true" /></div>
+        <AgentBot stage={status} />
         <div className="progress-copy">
           <div role="status" aria-label="Run status">
             <p className="progress-label">{label}</p>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { createRoot } from 'react-dom/client'
 import { getRunState, isPreviewRunKey, readPreviewRuns, savePreviewRun, type PreviewRun } from './preview'
 import { RunProgress } from './run-progress'
+import { RunResult } from './run-result'
 import './styles.css'
 
 const themes = ['system', 'light', 'dark'] as const
@@ -236,6 +237,7 @@ function App() {
           </form>
 
           <RunProgress run={selected} state={state} onStop={stopRun} />
+          {selected && state && state.status !== 'running' && <RunResult key={selected.id} state={state} />}
         </main>
       </div>
     </div>

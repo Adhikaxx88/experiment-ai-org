@@ -1,0 +1,202 @@
+.bot {
+  position: relative;
+  display: block;
+  width: 2.65rem;
+  height: 2.65rem;
+}
+
+.progress-art.mini-bot {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+}
+
+.mini-bot .bot { scale: 0.69; }
+
+.bot-head {
+  position: absolute;
+  z-index: 1;
+  inset: 0.65rem 0.35rem auto;
+  display: grid;
+  place-items: center;
+  height: 1.24rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.47rem;
+  background: var(--panel);
+}
+
+.bot-eyes {
+  position: relative;
+  width: 0.9rem;
+  height: 0.29rem;
+  margin-block-start: -0.1rem;
+  background: radial-gradient(circle closest-side, currentColor 94%, transparent) left / 0.29rem 100% no-repeat,
+    radial-gradient(circle closest-side, currentColor 94%, transparent) right / 0.29rem 100% no-repeat;
+  animation: bot-blink 5s ease-in-out infinite;
+}
+
+.bot-head::after {
+  position: absolute;
+  inset: auto auto 0.18rem;
+  width: 0.3rem;
+  height: 0.13rem;
+  border-block-end: 1px solid;
+  border-radius: 0 0 1rem 1rem;
+  content: "";
+}
+
+.bot-antenna {
+  position: absolute;
+  inset: 0.34rem auto auto 1.29rem;
+  width: 1px;
+  height: 0.38rem;
+  background: currentColor;
+}
+
+.bot-antenna::before {
+  position: absolute;
+  inset: -0.1rem auto auto -0.11rem;
+  width: 0.27rem;
+  height: 0.27rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.bot-body {
+  position: absolute;
+  inset: 1.8rem 0.69rem auto;
+  height: 0.53rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.22rem 0.22rem 0.32rem 0.32rem;
+  background: var(--panel);
+}
+
+.bot-prop {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  border: 1.5px solid currentColor;
+  background: var(--panel);
+}
+
+.bot[data-stage="planning"] .bot-prop {
+  inset: 1.63rem 0.11rem auto auto;
+  display: block;
+  width: 0.77rem;
+  height: 0.8rem;
+  border-radius: 0.15rem;
+  transform: rotate(12deg);
+  animation: bot-read 1.45s ease-in-out infinite alternate;
+}
+
+.bot[data-stage="planning"] .bot-prop::after {
+  position: absolute;
+  inset: 0.19rem 0.14rem auto;
+  height: 0.22rem;
+  border-block: 1px solid;
+  content: "";
+}
+
+.bot[data-stage="editing"] .bot-prop {
+  inset: 1.95rem 0.28rem auto;
+  display: block;
+  height: 0.45rem;
+  border-radius: 0.15rem;
+  animation: bot-type 0.44s ease-in-out infinite alternate;
+}
+
+.bot[data-stage="editing"] .bot-prop::after {
+  position: absolute;
+  inset: 0.1rem 0.18rem auto;
+  border-block-start: 1.5px dotted;
+  content: "";
+}
+
+.bot[data-stage="editing"] .bot-head {
+  animation: bot-type 0.44s ease-in-out infinite alternate-reverse;
+}
+
+.bot[data-stage="testing"] .bot-prop {
+  inset: 0.98rem 0.04rem auto auto;
+  display: block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--panel) 68%, transparent);
+  animation: bot-inspect 1.25s ease-in-out infinite alternate;
+}
+
+.bot[data-stage="testing"] .bot-prop::after {
+  position: absolute;
+  inset: auto -0.08rem -0.24rem auto;
+  width: 2px;
+  height: 0.32rem;
+  border-radius: 1rem;
+  background: currentColor;
+  transform: rotate(-40deg);
+  content: "";
+}
+
+.bot[data-stage="completed"] .bot-prop {
+  inset: 1.64rem 0.04rem auto auto;
+  display: block;
+  width: 0.73rem;
+  height: 0.57rem;
+  border-radius: 0.14rem 0.18rem 0.22rem 0.14rem;
+  transform: rotate(-12deg);
+  animation: bot-cheer 0.5s ease-out both;
+}
+
+.bot[data-stage="completed"] .bot-prop::before {
+  position: absolute;
+  inset: -0.36rem auto auto 0;
+  width: 0.26rem;
+  height: 0.39rem;
+  border: 1.5px solid currentColor;
+  border-block-end: 0;
+  border-radius: 0.2rem 0.2rem 0 0;
+  background: var(--panel);
+  content: "";
+}
+
+.bot[data-stage="completed"] .bot-head {
+  animation: bot-cheer 0.5s ease-out both;
+}
+
+.bot:is([data-stage="stopped"], [data-stage="failed"]) .bot-head::after {
+  transform: rotate(180deg);
+}
+
+.bot:is([data-stage="stopped"], [data-stage="failed"]) .bot-eyes {
+  animation: none;
+}
+
+@keyframes bot-blink {
+  0%, 44%, 48%, 100% { scale: 1; }
+  46% { scale: 1 0.12; }
+}
+
+@keyframes bot-read {
+  from { transform: rotate(8deg); }
+  to { transform: translateY(-2px) rotate(17deg); }
+}
+
+@keyframes bot-type {
+  from { translate: 0 0; }
+  to { translate: 0 2px; }
+}
+
+@keyframes bot-inspect {
+  from { translate: 0 0; }
+  to { translate: -5px 2px; }
+}
+
+@keyframes bot-cheer {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot[data-stage] :is(.bot-eyes, .bot-head, .bot-prop) { animation: none; }
+}

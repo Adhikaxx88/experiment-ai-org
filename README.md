@@ -21,6 +21,8 @@ API key provider dan alias `small`, `medium`, dan `large` masuk saat Step 2. Isi
 
 Buka [Nusa](http://127.0.0.1:1729/). Vite memuat ulang perubahan di `frontend/src/` dan `frontend/index.html`. Uvicorn memuat ulang perubahan Python di `backend/`.
 
+Di mode **Preview**, pilih **Run task** untuk mencoba progres dan hasil sampel. Browser menyimpan riwayat lokal. Eksekusi agent menunggu API run.
+
 Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `--build` setelah dependency, konfigurasi Vite, atau Dockerfile berubah.
 
 ## Dokumentasi proyek

@@ -5,11 +5,13 @@
 1. Browser membuka halaman Nusa di `127.0.0.1:1729`.
 2. React memanggil `GET /api/health` untuk mengambil status backend.
 3. Vite menghapus prefix `/api` dan meneruskan request ke `http://agent:8000/health` lewat jaringan Compose.
-4. FastAPI mengembalikan `{"status":"ok"}`. Halaman menampilkan **Backend: Terhubung**.
+4. FastAPI mengembalikan `{"status":"ok"}`. Sidebar menampilkan **Backend connected**.
 
 Implementasinya ada di [React](../frontend/src/main.tsx), [proxy Vite](../frontend/vite.config.ts), dan [FastAPI](../backend/agent.py).
 
 Compose memanggil `/ready` untuk mengecek kesiapan backend. Endpoint itu menggunakan SQLAlchemy dan `psycopg` untuk membaca tabel `runs`. Lihat [database dan migrasi](database.md).
+
+Saat user memilih **Run task** di mode **Preview**, browser menampilkan progres, subtask, dan diff sampel. **History** menyimpan run dan hubungan sesi di penyimpanan lokal browser.
 
 ## Alur run yang direncanakan
 
