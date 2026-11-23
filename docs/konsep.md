@@ -1,26 +1,34 @@
 # Konsep proyek Nusa
 
-Nusa adalah aplikasi untuk memberi tugas coding ke agent. User menyampaikan tujuan di halaman chat, melihat progres, dan menerima hasil. Untuk tugas yang bisa dibagi, orchestrator membuat rencana dan mendelegasikan bagian-bagiannya ke subagent.
+Dalam desain PDF terbaru, user mengirim dan menghentikan task, mengelola knowledge base (KB), serta membaca hasil melalui frontend web. Container `agent` menyediakan API. CLI dihapus dari desain antarmuka user. Eksekusi task dan **Stop run** di repo masih bekerja dalam mode Preview.
+
+Setiap task menentukan project target saat masuk. Jika target belum jelas, orchestrator bertanya kepada user. Untuk task yang bisa dibagi, orchestrator menyusun rencana dan mendelegasikan bagian-bagiannya ke subagent.
 
 ## Kapan memakai beberapa agent
 
-Pakai satu agent ketika pekerjaan saling bergantung erat atau harus menyentuh bagian kode yang sama. Pertimbangkan beberapa agent ketika tugas bisa dipecah menjadi bagian mandiri dan paralelisme memberi manfaat. Misalnya, perbaikan di dua modul bisa jalan bersamaan jika masing-masing bisa dikerjakan dan diuji sendiri.
+Pilih single-agent ketika pekerjaan saling bergantung erat atau perlu mengubah bagian kode yang sama. Pilih multi-agent ketika task bisa dipecah menjadi bagian mandiri yang bisa dikerjakan dan diuji secara terpisah. Dua perbaikan di modul yang berbeda bisa berjalan paralel jika keduanya tidak saling membutuhkan hasil. Orchestrator menerapkan aturan ini saat call planning.
 
-Orchestrator memberi setiap subagent brief berisi tujuan, scope, tool yang boleh dipakai, format output, dan kriteria selesai. Scheduler menjalankan subtask yang dependency-nya sudah lolos. Setiap subagent coding bekerja di Git worktree sendiri supaya perubahan lokalnya terpisah.
+Brief subtask di Step 5 berisi tujuan, scope, tool yang boleh dipakai, format output, kriteria selesai, serta potongan KB yang relevan dari project target. Dalam rancangan ini, scheduler menjalankan subtask saat dependency-nya sudah lolos. Setiap subagent coding bekerja di Git worktree sendiri.
 
 ## Siapa yang melakukan apa
 
 | Peran | Tanggung jawab |
 | --- | --- |
-| Orchestrator | Memilih jalur single-agent atau multi-agent, menyusun rencana, dan memutuskan tindak lanjut dari hasil evaluasi. |
+| Orchestrator | Memilih jalur single-agent atau multi-agent, menyusun brief, mengambil context project, dan menentukan tujuan hasil run. |
 | Subagent | Mengerjakan satu brief dan mengembalikan ringkasan hasil beserta perubahan yang bisa diuji. |
-| Evaluator | Memeriksa apakah hasil memenuhi kriteria, lalu mengembalikan temuan jika hasil perlu diperbaiki. |
-| Merge queue | Menguji hasil dari beberapa branch sebagai satu batch sebelum masuk ke `main`. |
+| Evaluator | Setiap subagent punya satu evaluator dengan kode yang sama, dipanggil per subtask. Evaluator menilai hasil terhadap kriteria di brief. |
+| Merge queue | Menguji branch dalam satu batch sebelum masuk ke `main`. Queue mengeluarkan branch yang rusak dan melaporkannya ke orchestrator sebagai task baru. |
 
 ## Kualitas dan biaya
 
-Dalam rancangan Nusa, LiteLLM memetakan alias `small`, `medium`, dan `large` ke model yang berbeda. Saat memulai subtask, router memilih tier berdasarkan brief dan budget tersisa. Jika hasil gagal dievaluasi, subagent mencoba lagi dengan temuan dari evaluator. Jika jatah retry habis, sistem bisa naik satu tier untuk percobaan berikutnya.
+Dalam rancangan Nusa, LiteLLM memetakan alias `small`, `medium`, dan `large` ke model yang berbeda. Router mempertimbangkan brief dan sisa budget. Kriteria tier masih **TBD**. Di Step 8, kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Aturan saat ini adalah 1 retry per tier (2 call per tier). Retry membawa context sebelumnya. Jika retry gagal, naik satu tier. Jika retry di tier `large` gagal, hentikan subtask dan laporkan ke orchestrator sebagai task baru.
 
-Nusa mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasilnya untuk menilai kapan routing dan paralelisme efektif.
+Nusa mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasil Step 12 untuk menilai routing dan paralelisme serta menyesuaikan [parameter retry per tier](roadmap.md#parameter-desain).
 
-Konsep ini mengikuti PDF *Multi-Agent Orchestration Konsep End-to-End*. Lihat [flow](flow.md) untuk urutan satu run dan [roadmap](roadmap.md) untuk tahapan implementasi.
+## Knowledge base dan tujuan hasil
+
+Setiap project dalam desain punya repo Git dan KB sendiri. Sumber KB Step 13 mencakup riwayat prompt dan sesi, dokumen user, input user, serta output agent yang berhasil maupun error. User bisa menambah dan mengedit isi KB lewat frontend.
+
+Di Step 14, frontend selalu menampilkan ringkasan dan biaya run ke user. Jika task lolos, perubahan masuk ke merge queue Step 9 untuk digabung ke repo Git target bersama perubahan dari task sebelumnya. Hasil berhasil dan catatan error masuk ke KB project dengan referensi run serta status. Run berikutnya bisa memakai potongan KB yang relevan sebagai context.
+
+Konsep ini mengikuti PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 8 dari user. Lihat [flow](flow.md) untuk urutan satu run dan [roadmap](roadmap.md) untuk pembagian step inti dan tahap lanjut.

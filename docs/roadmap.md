@@ -1,16 +1,24 @@
 # Roadmap multi-agent orchestration
 
-Sumber dokumen *Multi Agent Implementation.pdf*.
+Sumber desain adalah PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 8 dari user. PDF mengelompokkan 14 step dalam fase Setup, Build, Measure, serta Knowledge dan output.
+
+- **Inti:** Step 1, 2, 3, 7, 8, 11, dan 12. Kerangka ini dikerjakan lebih dulu.
+- **Tahap lanjut:** Step 4, 5, 6, 9, 10, 13, dan 14. Mulai setelah step inti stabil.
+
+Lihat [status dan gap Nusa](#status-dan-gap-nusa) untuk kondisi repo dan stack lokal.
 
 ## Setup
 
 ### 1. Prepare
+
+Step inti ini memakai empat container runtime dan satu job migrasi database sekali jalan saat setup. Frontend menyediakan **Stop run**, dengan API di container `agent`. Di repo, tombol baru bekerja untuk Preview.
 
 **Subtask:**
 
 - [x] Install Docker dan Docker Compose.
 - [ ] Siapkan file .env: API key model, master key LiteLLM, password Postgres.
 - [ ] Buat akun LangSmith, ambil API key, isi ke .env.
+- [x] Siapkan frontend (container web) dan endpoint API di container agent.
 - [x] Jalankan semua container lewat docker compose, cek semuanya sehat.
 
 **Done when:** semua container jalan dan siap dipanggil.
@@ -20,7 +28,7 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 **Subtask:**
 
 - [ ] Tulis config LiteLLM: daftar model asli dan alias tier small, medium, large.
-- [ ] Hubungkan LiteLLM ke Postgres untuk budget dan spend log.
+- [x] Hubungkan LiteLLM ke Postgres untuk budget dan spend log.
 - [ ] Tes call ke tiap alias tier lewat satu endpoint.
 
 **Done when:** semua tier bisa dipanggil lewat satu endpoint.
@@ -42,9 +50,9 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 
 **Subtask:**
 
-- [ ] Tulis kriteria "bisa dibagi" (misalnya bagian task menyentuh file atau modul berbeda dan tidak saling butuh hasil).
+- [x] Tulis kriteria "bisa dibagi" (misalnya bagian task menyentuh file atau modul berbeda dan tidak saling butuh hasil).
 - [ ] Tambahkan langkah classify di call planning orchestrator, outputnya single atau multi.
-- [ ] Simpan aturan itu secara tertulis.
+- [x] Simpan aturan itu secara tertulis.
 - [ ] Tes dengan contoh task yang jelas bisa dibagi dan yang tidak.
 
 **Done when:** ada written rule untuk classify itu.
@@ -54,7 +62,7 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 **Subtask:**
 
 - [ ] Aktifkan TodoListMiddleware di orchestrator.
-- [ ] Buat template brief: objective, scope, output format, tool, done criteria.
+- [ ] Buat template brief: objective, scope, output format, tool, done criteria, context (potongan KB).
 - [ ] Buat orchestrator mengisi brief dan dependency tiap subtask.
 - [ ] Bangun scheduler di LangGraph: jalankan subtask yang dependency-nya sudah selesai, paralel maksimal N.
 - [ ] Pasang batas M subtask per run.
@@ -85,11 +93,13 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 
 ### 8. Quality loop
 
+Step inti ini menetapkan satu evaluator per subagent dengan kode yang sama. PDF menyebut evaluator dipanggil sekali per subtask. Evaluasi subtask paralel berjalan terpisah. Kegagalan hanya memicu retry atau eskalasi untuk subtask yang gagal. Revisi Step 8 menetapkan 1 retry per tier (2 call per tier). [Parameter retry](#parameter-desain) bisa disetel dari hasil Step 12.
+
 **Subtask:**
 
 - [ ] Tulis automated check: format valid, output tidak kosong, tidak terpotong.
 - [ ] Tambah Evaluator (RubricMiddleware sebagai titik awal) dengan rubric dari done criteria.
-- [ ] Bangun loop LangGraph: retry di tier yang sama, maksimal 2x, membawa context sebelumnya.
+- [ ] Bangun loop LangGraph dengan 1 retry per tier (2 call per tier). Bawa context sebelumnya saat retry.
 - [ ] Tambah escalate naik 1 tier saat retry habis.
 - [ ] Kalau large masih gagal: stop, lapor ke orchestrator sebagai task baru.
 
@@ -103,7 +113,7 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 - [ ] Bangun antrean: kumpulkan branch yang pass jadi satu batch.
 - [ ] Gabungkan batch, lalu jalankan tes.
 - [ ] Kalau gagal, bagi batch dua dan tes ulang sampai ketemu branch yang rusak.
-- [ ] Keluarkan branch yang rusak, sisanya masuk main.
+- [ ] Keluarkan branch yang rusak dan laporkan ke orchestrator sebagai task baru, sisanya masuk main.
 
 **Done when:** hanya hasil yang pass masuk main.
 
@@ -114,7 +124,6 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 - [ ] Pasang ModelCallLimitMiddleware dan ToolCallLimitMiddleware.
 - [ ] Set retry limit.
 - [ ] Bangun watchdog: deteksi agent tanpa progres, nudge dulu, lalu restart.
-- [ ] Pasang kill switch lewat LangGraph interrupt.
 
 **Done when:** run berhenti saat selesai, stuck, atau melewati limit.
 
@@ -142,9 +151,73 @@ Sumber dokumen *Multi Agent Implementation.pdf*.
 
 **Done when:** ada angka cost dan % task pass.
 
-## Status di Nusa
+## Knowledge dan output
 
-- **1. Prepare.** Postgres, LiteLLM, dan agent sudah bisa dijalankan lewat Compose. Kredensial lokal di `.env` sudah ada. API key provider model serta akun dan API key LangSmith masih tertunda.
-- **2. Model gateway.** Koneksi LiteLLM ke Postgres sudah terverifikasi. Budget dan spend log untuk panggilan model masih perlu dicek.
-- **3. Base agent.** Fork Deep Agents sudah dibuat dan dipasang di image `agent`. Pengaturan peran model, tracing LangSmith, dan uji satu task end-to-end masih terbuka.
-- **Frontend Nusa.** Halaman React sudah tampil dan mengambil status FastAPI. Pengiriman task, tampilan progres, dan hasil agent menjadi bagian dari integrasi UI Nusa. Lihat [arsitektur](arsitektur.md) dan [flow](flow.md).
+### 13. Context project
+
+**Subtask:**
+
+- [ ] Hubungkan sumber KB: history prompt dan session, dokumen yang diinput user, dan output agent.
+- [ ] Ganti image postgres ke versi dengan pgvector, lalu buat penyimpanan KB per project dengan tanda sumber dan status (berhasil atau error).
+- [ ] Tambah alias embedding model di config LiteLLM.
+- [ ] Tulis ingest: pecah dokumen jadi potongan, buat embedding, simpan.
+- [ ] Tulis search: ambil potongan yang relevan per task dan masukkan ke brief (step 5).
+- [ ] Tambah halaman frontend (dan endpoint API di agent): tambah dan edit KB, lihat history dan output agent.
+- [ ] Tes: dokumen yang dimasukkan user ditemukan agent, dan output agent (berhasil dan error) tersimpan di KB.
+
+**Done when:** user bisa mengisi KB lewat frontend, agent menerima potongan KB yang relevan di brief, dan output agent masuk KB.
+
+### 14. Output loop
+
+**Subtask:**
+
+- [ ] Tambah field project target di task: diisi user, atau ditanyakan orchestrator kalau kosong.
+- [ ] Buat daftar project: nama, repo, dan KB-nya.
+- [ ] Tambah langkah pilah hasil di orchestrator setelah done: baca output format di brief, tentukan tujuan.
+- [ ] Sambungkan task yang sudah oke ke merge queue (step 9).
+- [ ] Sambungkan output run, berhasil maupun error, ke KB (step 13).
+- [ ] Tampilkan ringkasan dan cost run ke user di frontend.
+
+**Done when:** tiap hasil run sampai ke tujuan yang benar: tampil ke user, merge ke project, atau masuk KB.
+
+## Status dan gap Nusa
+
+| Step | Desain di PDF | Kondisi di repo | Gap | Bukti file atau folder |
+| --- | --- | --- | --- | --- |
+| 1. Prepare (**Inti**) | Empat container runtime dan satu job migrasi sekali jalan. API berada di `agent`. Frontend menyediakan **Stop run**. | **Sudah jalan.** Empat container sehat dan job `migrate` selesai. API menyediakan health dan readiness. Task dan **Stop run** masih **Preview**. | API aplikasi dan penghentian run live, kredensial model, serta LangSmith. | [Compose](../compose.yaml), [API](../backend/agent.py), [workspace web](../frontend/src/main.tsx) |
+| 2. Model gateway (**Inti**) | LiteLLM memakai Postgres untuk budget dan spend log. Tiga alias tier bisa dipanggil lewat satu endpoint. | **Sudah jalan.** Gateway terhubung ke Postgres. Daftar model kosong saat dicek. | Daftarkan dan uji alias `small`, `medium`, dan `large`. Verifikasi pencatatan spend dari panggilan model. | [Compose LiteLLM](../compose.yaml) |
+| 3. Base agent (**Inti**) | Fork Deep Agents. Orchestrator `large`, subagent `small`, trace LangSmith, dan satu task end-to-end. | **Belum dibuat.** Fork terpasang sebagai dependency. Tracing nonaktif. | Wiring model dan agent, tracing, dan uji end-to-end. | [Dependency](../pyproject.toml), [API](../backend/agent.py), [Compose](../compose.yaml) |
+| 4. Decide (**Tahap lanjut**) | Tentukan single-agent atau multi-agent dalam call planning yang sama dengan Step 5. | **Belum dibuat.** Aturan tertulis dan kolom mode tersedia. | Classifier dan tes kedua jalur. | [Aturan tertulis](konsep.md#kapan-memakai-beberapa-agent), [SQL runs](../migration/versions/0001_create_runs.up.sql), [backend](../backend/) |
+| 5. Plan (**Tahap lanjut**) | TodoListMiddleware, brief dengan potongan KB, dependency, dan scheduler LangGraph. | **Belum dibuat.** Schema punya brief JSONB dan dependency. Subtask UI masih **Preview**. | Planner, template brief, scheduler, retrieval KB, serta batas `M` dan `N` (**TBD**). | [SQL subtask dan dependency](../migration/versions/0002_create_subtasks.up.sql), [Preview](../frontend/src/preview.ts) |
+| 6. Execute (**Tahap lanjut**) | Per subagent, sediakan worktree terisolasi, memory file, summarization, dan cleanup. | **Belum dibuat.** Git tersedia di image. Animasi editing masih **Preview**. | Buat, batasi, dan bersihkan worktree. Hubungkan memory dan summarization ke agent. | [Dockerfile](../Dockerfile), [backend](../backend/), [Preview](../frontend/src/preview.ts) |
+| 7. Smart router (**Inti**) | Middleware per subagent memilih tier dari subtask dan sisa budget. | **Belum dibuat.** Attempt punya kolom tier dan UI menampilkan tier sampel. | Router, prompt, tes pilihan tier, dan kriteria tier (**TBD**). | [SQL attempts](../migration/versions/0002_create_subtasks.up.sql), [Preview](../frontend/src/preview.ts) |
+| 8. Quality loop (**Inti**) | Satu evaluator per subagent. Aturan terbaru adalah 1 retry per tier (2 call per tier). Bawa context saat retry. Jika retry gagal, naik satu tier. Jika retry `large` gagal, hentikan subtask dan lapor ke orchestrator sebagai task baru. | **Belum dibuat** di runtime. Attempt punya evaluasi dan error. UI **Preview** menampilkan `1 retry per tier`. | Evaluator dan loop LangGraph, satu parameter retry per tier, context retry, eskalasi, dan pelaporan kegagalan. | [SQL attempts](../migration/versions/0002_create_subtasks.up.sql), [panel Details](../frontend/src/run-progress.tsx) |
+| 9. Merge queue (**Tahap lanjut**) | Tes batch branch yang lolos. Belah batch gagal, keluarkan branch rusak, dan lapor ke orchestrator sebagai task baru. | **Belum dibuat.** Schema punya branch dan commit. Diff serta hasil tes masih **Preview**. | Antrean, uji batch, isolasi dan pelaporan branch gagal, serta merge hasil lulus ke `main`. | [SQL subtask](../migration/versions/0002_create_subtasks.up.sql), [panel Result](../frontend/src/run-result.tsx) |
+| 10. Run control (**Tahap lanjut**) | Limit panggilan model, panggilan tool, dan retry. Watchdog mengirim nudge lalu restart jika agent masih macet. | **Belum dibuat.** Backend baru menyediakan health dan readiness. | Limit runtime dan watchdog. | [backend](../backend/) |
+| 11. Trace + budget cap (**Inti**) | Trace per run di LangSmith, cap LiteLLM dengan spare margin, dan batas biaya per run di agent. | **Belum dibuat.** Tabel gateway tersedia. Spend log kosong dan tracing nonaktif saat dicek. Angka di UI adalah **Preview**. | Aktifkan trace, konfigurasi dan uji cap, tentukan spare margin (**TBD**), dan tegakkan batas biaya per run. | [Compose](../compose.yaml), [panel Details](../frontend/src/run-progress.tsx) |
+| 12. Benchmark (**Inti**) | Jalankan subset SWE-bench. Ukur pass rate dan biaya untuk menentukan `M` dan `N`. | **Belum dibuat.** Repo belum punya harness atau hasil benchmark Nusa. | Harness, hasil per soal, rangkuman biaya dan pass rate, serta nilai `M` dan `N` dari pengukuran. | [Backend](../backend/), [dependency](../pyproject.toml) |
+| 13. Context project (**Tahap lanjut**) | KB per project dari riwayat prompt dan sesi, dokumen user, input user, serta output agent berhasil atau error. Potongan KB masuk ke brief Step 5. | **Belum dibuat.** History masih **Preview** di browser. Postgres lokal belum punya ekstensi `vector` maupun tabel project dan KB. | pgvector untuk Postgres 16, penyimpanan per project, alias embedding, ingest, search, API, UI KB, dan tes retrieval. | [Image Postgres](../compose.yaml), [revisi SQL](../migration/versions/), [penyimpanan Preview](../frontend/src/preview.ts) |
+| 14. Output loop (**Tahap lanjut**) | Tentukan project saat task masuk dan tanya user jika target belum jelas. Selalu tampilkan ringkasan dan biaya. Jika task lolos, merge ke repo target bersama task sebelumnya melalui Step 9. Tulis hasil dan error ke KB. | **Preview.** Workspace menampilkan repo tetap dan hasil sampel. Output loop **belum dibuat**. | Pemilihan project dan klarifikasi, routing output, biaya aktual, merge, tulis KB, dan pemakaian context di run berikutnya. | [Workspace](../frontend/src/main.tsx), [panel Result](../frontend/src/run-result.tsx), [backend](../backend/) |
+
+### Parameter desain
+
+| Parameter | Status | Dasar penentuan |
+| --- | --- | --- |
+| Jumlah retry per tier | **1** | Satu parameter untuk seluruh tier. Attempt awal dan satu retry memberi maksimal dua call per tier. Nilai bisa disetel dari hasil tes Step 12. |
+| `M`, jumlah maksimum subtask per run | **TBD** | Hasil benchmark Step 12. |
+| `N`, jumlah maksimum subagent paralel | **TBD** | Hasil benchmark Step 12. |
+| Kriteria tier | **TBD** | Step 2 dan 7 menyebut harga, skor benchmark, dan sisa budget. Batas dan contoh per tier masih perlu ditetapkan. |
+| Spare margin budget LiteLLM | **TBD** | Step 11 memerlukan margin. Angka di PDF merupakan contoh. |
+
+### Prioritas implementasi Nusa
+
+1. **Jalankan kerangka inti.** Siapkan API aplikasi dan alur frontend di Step 1. Uji pengiriman task dan pembacaan hasil dengan runner uji sebelum API key tersedia. Setelah provider siap, uji tiga alias LiteLLM dan satu run agent end-to-end. Lanjutkan routing, quality loop, tracing, budget cap, dan benchmark. Lihat [alur UI dan run](flow.md).
+2. **Kerjakan tahap lanjut setelah inti stabil.** Tambahkan klasifikasi, planner, worktree, merge queue, dan watchdog. Siapkan penyimpanan project dan KB. Uji pencarian setelah alias embedding tersedia. Integrasi Step 14 mengikuti kesiapan merge queue dan penyimpanan KB.
+
+## Perlu keputusan
+
+1. **Evaluasi setelah retry.** PDF menyebut evaluator dipanggil sekali per subtask dan juga menetapkan retry jika evaluasi gagal. Perlu ditentukan apakah satu evaluator yang sama menilai ulang setiap attempt, atau pemeriksaan setelah retry dilakukan dengan cara lain.
+2. **Kontrak API dan project target.** Route, payload, cara menyampaikan klarifikasi, serta bentuk pemilihan project di UI masih perlu ditetapkan. Untuk **Stop run** live, tetapkan mekanisme pembatalan di agent dan cara melaporkan statusnya ke frontend.
+3. **Cakupan benchmark inti.** Step 12 ada di inti, sedangkan scheduler paralel dan worktree ada di tahap lanjut. Perlu ditentukan beban uji inti dan kapan mengukur ulang `M` serta `N` setelah eksekusi paralel tersedia.
+4. **Rollout pgvector.** Kandidat untuk mayor 16 adalah `pgvector/pgvector:pg16`. Tentukan tag yang akan dipasang dan cara migrasi volume Alpine yang berisi database `litellm` dan `nusa`. Lihat [database dan migrasi](database.md).
+5. **Salinan PDF revisi.** PDF lokal yang dapat diperiksa masih memuat aturan retry sebelumnya. Docs dan label UI mengikuti revisi Step 8 dalam instruksi terbaru. File PDF yang memuat revisi itu masih perlu dikonfirmasi.

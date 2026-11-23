@@ -46,7 +46,7 @@ function RunDetails({ state }: { state: RunState }) {
           })}
         </ul>
         <dl className="run-limits">
-          <div><dt>Retry limit</dt><dd>2 per subtask</dd></div>
+          <div><dt>Retry limit</dt><dd>1 retry per tier</dd></div>
           <div><dt>Budget limit</dt><dd>$0.50</dd></div>
           <div><dt>Usage</dt><dd>{state.phase === 'planning' ? '$0.00' : '$0.04'}</dd></div>
         </dl>

@@ -11,41 +11,67 @@ Implementasinya ada di [React](../frontend/src/main.tsx), [proxy Vite](../fronte
 
 Compose memanggil `/ready` untuk mengecek kesiapan backend. Endpoint itu menggunakan SQLAlchemy dan `psycopg` untuk membaca tabel `runs`. Lihat [database dan migrasi](database.md).
 
-Saat user memilih **Run task** di mode **Preview**, browser menampilkan progres, subtask, dan diff sampel. **History** menyimpan run dan hubungan sesi di penyimpanan lokal browser.
+Saat user memilih **Run task** di mode **Preview**, browser menampilkan progres, subtask, biaya, dan diff sampel. Tombol **Stop run** menghentikan simulasi. **History** membaca riwayat dan hubungan sesi dari penyimpanan lokal browser. Panel **Details** menampilkan `1 retry per tier` sebagai batas sampel. Lihat [logika Preview](../frontend/src/preview.ts) dan [panel Details](../frontend/src/run-progress.tsx).
 
 ## Alur run yang direncanakan
 
-Satu run dimulai saat user mengirim satu task. Rancangan API memakai `POST /runs` untuk membuat run dan mengembalikan ID. Frontend memakai `GET /runs/{id}` untuk membaca status, progres, dan hasil.
+Saat task masuk lewat frontend web, backend di container `agent` menentukan project target dari input user. Jika target belum jelas, orchestrator bertanya kepada user. Setelah target jelas, orchestrator bisa mengambil context dari knowledge base (KB) project itu. API task, project, dan KB masih dalam rencana. Lihat [keputusan kontrak API](roadmap.md#perlu-keputusan).
+
+Diagram ini menunjukkan alur target saat step inti dan tahap lanjut sudah terhubung.
 
 ```mermaid
 flowchart TD
-    Start[User mengirim task] --> Decide{Ada bagian mandiri?}
+    Start[Task masuk dari frontend] --> Target{Project target jelas?}
+    Target -->|Belum| Ask[Orchestrator bertanya ke user]
+    Ask --> Target
+    Target -->|Ya| Context[Ambil context dari KB project target]
+    Context --> Decide{Ada bagian mandiri?}
     Decide -->|Tidak| Single[Jalankan satu agent]
     Decide -->|Ya| Plan[Buat brief dan dependency]
     Plan --> Schedule[Jadwalkan subtask yang siap]
     Schedule --> Route[Pilih tier]
     Route --> Execute[Kerjakan di worktree]
-    Execute --> Check{Lolos evaluasi?}
-    Check -->|Ya| Merge[Merge queue dan tes gabungan]
-    Check -->|Tidak| Retry{Jatah retry masih ada?}
-    Retry -->|Ya| Execute
-    Retry -->|Habis| Escalate{Ada tier lebih tinggi?}
-    Escalate -->|Ya| Route
-    Escalate -->|Tidak| Replan[Lapor ke orchestrator untuk replan]
-    Merge --> Verify[Periksa hasil milestone]
-    Verify --> Result[Kembalikan hasil run]
+    Execute --> Check{Lolos evaluasi subtask?}
+    Check -->|Ya| Done[Catat hasil subtask]
+    Check -->|Tidak| Retry[1 retry per tier, 2 call per tier. Eskalasi jika retry gagal]
+    Retry -->|Lolos| Done
+    Retry -->|Large tetap gagal| Replan[Hentikan subtask. Lapor sebagai task baru]
+    Done --> Result[Ringkas hasil setelah run selesai]
+    Replan --> Result
     Single --> Result
 ```
 
-1. **Tentukan jalur.** Orchestrator memilih single-agent atau multi-agent saat planning. Di jalur multi-agent, orchestrator menulis brief dan dependency untuk setiap bagian.
-2. **Jadwalkan dan kerjakan.** Scheduler menjalankan subtask setelah dependency-nya lolos. Batas `M` mengatur jumlah subtask per run dan `N` mengatur jumlah subagent yang jalan bersamaan. Router memilih tier dan subagent menulis hasil ke branch miliknya.
-3. **Periksa hasil.** Pemeriksaan otomatis memvalidasi output. Evaluator membandingkan hasil dengan kriteria di brief. Jika gagal, percobaan berikutnya memakai konteks dan temuan sebelumnya.
-4. **Batasi retry.** Setelah percobaan awal, sistem bisa retry maksimal dua kali di tier yang sama. Jika habis, naik satu tier dari `small` ke `medium`, lalu ke `large`. Jika `large` habis, kirim temuan ke orchestrator untuk menentukan rencana berikutnya.
-5. **Gabungkan dan uji.** Merge queue mengumpulkan branch yang lolos, menguji hasil gabungan, dan membagi batch yang gagal untuk mencari penyebabnya. Setelah semua bagian milestone lolos, evaluator memeriksa hasil keseluruhan sebelum orchestrator melanjutkan atau mengakhiri run.
+1. **Tentukan jalur.** Orchestrator memilih single-agent atau multi-agent dalam call planning yang sama dengan Step 5. Di jalur multi-agent, orchestrator menulis brief dan dependency untuk setiap bagian. Setiap brief membawa potongan KB yang relevan untuk subtask tersebut.
+2. **Jadwalkan dan kerjakan.** Scheduler menjalankan subtask setelah dependency-nya lolos. Jumlah subtask per run (`M`) dan batas subagent paralel (`N`) masih **TBD**. Router mempertimbangkan brief dan sisa budget. Subagent menulis hasil ke branch miliknya.
+3. **Periksa hasil.** Pemeriksaan otomatis memvalidasi output. Setiap subagent punya satu evaluator dengan kode yang sama. PDF menyebut evaluator dipanggil sekali per subtask. Subtask paralel dinilai terpisah. Kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Jadwal evaluasi setelah retry masih [perlu keputusan](roadmap.md#perlu-keputusan).
+4. **Batasi retry.** Step 8 memakai 1 retry per tier (2 call per tier). Jika attempt awal gagal, retry sekali di tier yang sama dengan membawa context sebelumnya. Jika retry gagal, naik satu tier dan ulangi dari attempt awal. Jika retry di tier `large` gagal, hentikan subtask, laporkan ke orchestrator sebagai task baru, dan simpan catatan error untuk KB.
+5. **Ringkas hasil.** Setelah run selesai, orchestrator membaca format output di brief untuk menentukan tujuan hasil. Satu run bisa punya beberapa tujuan.
 
-## Kontrol selama run
+Contoh eskalasi dimulai dengan attempt Sonnet yang gagal, lalu satu retry Sonnet yang juga gagal. Tier naik ke Opus. Jika attempt awal dan retry Opus sama-sama gagal, subtask berhenti dan orchestrator menerima laporan sebagai task baru.
 
-- Limit model call, tool call, dan retry membatasi jumlah kerja. Watchdog mengirim pengingat saat progres macet dan me-restart agent bila diperlukan. Rancangan juga menyediakan penghentian manual.
-- LiteLLM menerapkan budget gateway. Backend menghitung batas biaya untuk satu run. LangSmith mencatat model, token, dan biaya tiap panggilan untuk ditelusuri.
+## Tujuan hasil setelah run (Step 14)
+
+```mermaid
+flowchart LR
+    Input[Riwayat prompt dan sesi, dokumen dan input user] --> KB[Knowledge base project]
+    KB --> Run[Context untuk run]
+    Run --> Output[Pilah hasil run]
+    Output --> User[Frontend menampilkan ringkasan dan biaya]
+    Output -->|Perubahan yang lolos| Merge[Merge queue project target]
+    Output -->|Output berhasil dan error| KB
+```
+
+- **Frontend.** Setiap run menampilkan ringkasan hasil dan biaya aktual. User bisa menambah atau mengedit isi KB lewat halaman project.
+- **Repo target.** Queue Step 9 menggabungkan perubahan yang lolos bersama branch task sebelumnya yang masih dalam antrean, lalu menguji batch. Jika batch gagal, queue membagi batch dan menguji ulang untuk mengisolasi branch yang rusak. Queue mengeluarkan branch itu dan melaporkannya ke orchestrator sebagai task baru. Hanya hasil yang lolos masuk ke `main`.
+- **KB project.** Output berhasil dan error masuk ke KB project yang sama bersama sumber, ID run, dan status. Ingest memecah isi menjadi potongan dan membuat embedding melalui alias LiteLLM. Pencarian dengan pgvector mengambil context yang relevan untuk brief pada run berikutnya.
+
+## Stop run di frontend
+
+Step 1 mempertahankan **Stop run** sebagai fitur frontend. Penghentian run live masih menunggu kontrak API dan mekanisme pembatalan di agent. Step 10 tetap mencakup limit runtime dan watchdog.
+
+## Kontrol yang direncanakan selama run
+
+- **Step 10.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
+- **Step 11.** LiteLLM akan menegakkan budget gateway. Spare margin masih **TBD**. Agent akan menegakkan batas biaya per run. LangSmith akan mencatat model, token, dan biaya tiap panggilan.
 
 Urutan implementasi ada di [roadmap](roadmap.md). Pembagian service dan penyimpanannya ada di [arsitektur](arsitektur.md).

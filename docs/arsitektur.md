@@ -1,6 +1,6 @@
 # Arsitektur Nusa
 
-Nusa berjalan lokal dengan empat service aktif dan satu job migrasi di Docker Compose. Frontend dan backend punya container masing-masing. Backend API dan runtime agent berada di service `agent`.
+PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* menetapkan empat container runtime dan satu job migrasi database sekali jalan saat setup. Stack lokal sudah memakai susunan ini di Docker Compose.
 
 ## Service yang berjalan
 
@@ -8,9 +8,10 @@ Nusa berjalan lokal dengan empat service aktif dan satu job migrasi di Docker Co
 | --- | --- | --- | --- |
 | `frontend` | React, TypeScript, Vite, Tailwind | `1729` | Menampilkan workspace, run Preview, dan status backend. Proxy Vite meneruskan `/api/*` ke `agent`. |
 | `agent` | Python 3.12, FastAPI, Uvicorn, SQLAlchemy, psycopg | `4675` | Menjawab `/health`, mengecek tabel `runs` lewat `/ready`, dan menyediakan Swagger di `/docs`. |
-| `litellm` | LiteLLM Proxy | `1234` | Menyediakan gateway model dan UI admin. Readiness memeriksa koneksi ke Postgres. |
-| `postgres` | PostgreSQL 16 | `1029` | Menyimpan database `litellm` dan `nusa` di volume `nusa_postgres_data`. |
-| `migrate` | Python, psycopg, Alembic | Internal | Menyiapkan database `nusa`, menerapkan migrasi schema, lalu keluar. |
+| `litellm` | LiteLLM Proxy | `1234` | Terhubung ke Postgres dan menyediakan UI admin. Daftar model masih kosong. |
+| `postgres` | `postgres:16-alpine` | `1029` | Menyimpan database `litellm` dan `nusa` di volume `nusa_postgres_data`. Ekstensi `vector` belum aktif di database `nusa`. |
+
+`migrate` menjalankan bagian migrasi dari Step 1. Job ini menyiapkan database `nusa`, menerapkan migrasi, lalu keluar dengan status `Exited (0)` jika berhasil.
 
 ```mermaid
 flowchart LR
@@ -19,10 +20,7 @@ flowchart LR
     Gateway[litellm] -->|postgres:5432| Database[postgres]
     Agent -->|Database nusa| Database
     Migrate[migrate] -->|Upgrade schema nusa| Database
-    Agent -. Rencana panggilan model .-> Gateway
 ```
-
-Garis utuh menunjukkan koneksi yang sudah dipakai. Garis putus-putus menunjukkan koneksi yang direncanakan untuk eksekusi task.
 
 Saat startup, Compose menunggu Postgres siap sebelum menjalankan `litellm` dan `migrate`. Agent mulai setelah gateway sehat dan migrasi sukses. Frontend mulai setelah readiness agent lolos.
 
@@ -40,11 +38,15 @@ Saat startup, Compose menunggu Postgres siap sebelum menjalankan `litellm` dan `
 
 Bind mount memberi akses baca ke source lokal dari container. Vite memuat ulang perubahan UI dan Uvicorn memuat ulang perubahan Python. Volume Postgres menyimpan data melintasi restart container. Lihat [panduan menjalankan stack](../README.md).
 
-## Integrasi yang direncanakan
+## Topologi target PDF
 
-- **API dan runtime agent.** FastAPI menerima task dan menyajikan status serta hasil run. Deep Agents dari fork sudah dipasang di image. LangGraph akan mengatur dependency, retry, dan perpindahan antar-langkah.
-- **Model gateway.** Backend akan memanggil alias `small`, `medium`, dan `large` lewat LiteLLM. Kredensial provider dipakai di gateway. UI mengambil progres dan hasil lewat API `agent`.
-- **Penyimpanan run.** Database `nusa` sudah punya tabel untuk run, subtask, dependency, dan percobaan. API run dan scheduler akan memakai tabel tersebut. Checkpointer LangGraph akan menyimpan state workflow agar bisa dilanjutkan. Lihat [database dan migrasi](database.md).
-- **Tracing.** LangSmith direncanakan sebagai layanan cloud untuk trace per run. Tracing saat ini dinonaktifkan di Compose.
+PDF mempertahankan empat container runtime saat fitur KB ditambahkan. Job migrasi tetap berjalan sekali saat setup. LangSmith adalah layanan cloud untuk tracing. CLI dihapus dari desain antarmuka user. Perintah Docker dan migrasi di docs dipakai untuk operasional stack lokal.
 
-Lihat [roadmap](roadmap.md) untuk status tiap task.
+| Container | Peran dalam desain PDF |
+| --- | --- |
+| `litellm` | Gateway untuk alias `small`, `medium`, `large`, dan alias model embedding lewat API provider. LiteLLM mencatat spend dan menegakkan budget cap. |
+| `postgres` | Menyimpan data gateway, checkpoint LangGraph, dan knowledge base (KB) per project. Step 13 mengganti image Postgres dengan image yang menyertakan pgvector. |
+| `agent` | Menyediakan API aplikasi. Orchestrator, subagent dengan evaluator masing-masing, scheduler, quality loop, merge queue, serta ingest dan pencarian KB berjalan di container ini. |
+| `frontend` | Antarmuka web untuk mengirim task, memakai **Stop run**, mengelola KB, dan membaca hasil serta biaya run melalui API di `agent`. **Stop run** saat ini hanya bekerja di Preview. |
+
+Runtime agent, API aplikasi di luar health dan readiness, checkpoint LangGraph, dan KB masih belum dibuat. Tracing LangSmith masih dinonaktifkan di Compose. PDF membagi pekerjaan menjadi step inti dan tahap lanjut. Lihat [roadmap dan status tiap step](roadmap.md).

@@ -15,7 +15,7 @@ Dari komputer lokal, hubungkan klien Postgres ke `127.0.0.1:1029`. Untuk data Nu
 
 Jalankan `docker compose down` untuk menghentikan stack. Data Postgres tetap tersimpan di volume `nusa_postgres_data`.
 
-API key provider dan alias `small`, `medium`, dan `large` masuk saat Step 2. Isi `LANGSMITH_API_KEY` saat siap mengaktifkan tracing di Step 3.
+Setup model memerlukan kredensial provider. Step 2 mendaftarkan alias `small`, `medium`, dan `large` di LiteLLM. Isi `LANGSMITH_API_KEY` saat siap mengaktifkan tracing di Step 3.
 
 ## Edit source lewat bind mount
 
@@ -28,7 +28,7 @@ Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `-
 ## Dokumentasi proyek
 
 - [Konsep](docs/konsep.md) menjelaskan tujuan proyek dan peran agent.
-- [Roadmap](docs/roadmap.md) mencatat task, subtask, dan kriteria selesai dari PDF.
+- [Roadmap](docs/roadmap.md) mencatat 14 step, subtask, kriteria selesai, dan gap berdasarkan *Multi Agent Implementation (1).pdf*.
 - [Arsitektur](docs/arsitektur.md) menjelaskan service, port, dan letak source.
 - [Flow](docs/flow.md) menjelaskan alur request saat ini dan rancangan eksekusi task agent.
-- [Database dan migrasi](docs/database.md) menjelaskan tabel `runs` dan cara menjalankan Alembic.
+- [Database dan migrasi](docs/database.md) menjelaskan tabel aplikasi, kebutuhan schema untuk KB, dan cara menjalankan Alembic.

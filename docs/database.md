@@ -4,7 +4,7 @@ FastAPI mengakses database `nusa` lewat SQLAlchemy 2 dan driver `psycopg`. LiteL
 
 ## Menjalankan migrasi
 
-Pada `docker compose up --build --wait`, service `migrate` menunggu Postgres, membuat user dan database `nusa` jika belum ada, lalu menjalankan `alembic upgrade head`. Compose menunggu job ini sukses sebelum menjalankan agent. Job `migrate` selesai dengan status `Exited (0)`.
+PDF menempatkan migrasi sebagai job sekali jalan di Step 1, di luar empat container runtime. Pada `docker compose up --build --wait`, job `migrate` menunggu Postgres, menyiapkan user dan database `nusa`, lalu menjalankan `alembic upgrade head`. Compose menunggu job selesai dengan status `Exited (0)` sebelum menjalankan agent.
 
 Untuk menerapkan revisi baru pada stack yang sudah dibuild, jalankan dari root proyek.
 
@@ -36,6 +36,22 @@ Revisi `0002` menambahkan tiga tabel untuk menyimpan pekerjaan di dalam sebuah r
 | `subtask_attempts` | Subtask induk, nomor percobaan, tier `small`, `medium`, atau `large`, status, evaluasi, error, dan waktu eksekusi. |
 
 Setiap dependency unik dan hanya boleh menunjuk ke subtask lain. Nomor percobaan dimulai dari 1 dan unik per subtask. Scheduler akan memeriksa siklus dependency antar-subtask dan menentukan apakah hasil prasyarat sudah lolos.
+
+## Penyimpanan yang direncanakan untuk Step 13 dan 14
+
+Revisi lokal `0002` punya tabel run, subtask, dependency, dan attempt. Schema untuk project, sesi, dan knowledge base (KB) serta penyimpanan checkpoint LangGraph belum dibuat.
+
+| Data | Kebutuhan |
+| --- | --- |
+| Project target | Catat nama, repo Git, dan KB milik project. Hubungkan run dengan project target yang ditentukan saat task masuk. |
+| Riwayat prompt dan sesi | Riwayat dari project yang sama menjadi sumber KB. History Preview saat ini tersimpan di browser. |
+| Dokumen dan input user | Simpan dokumen serta input yang user tambah atau edit di KB project. |
+| Output agent | Simpan hasil yang berhasil dan catatan error di KB project yang sama dengan ID asal run dan statusnya. |
+| Potongan dan embedding | Hubungkan setiap potongan ke sumbernya. Cari potongan dengan pgvector dalam KB project target, lalu kembalikan context yang relevan untuk brief subtask. |
+
+Stack lokal memakai `postgres:16-alpine`, yaitu PostgreSQL mayor 16. Kandidat image untuk Step 13 adalah `pgvector/pgvector:pg16` karena memakai mayor Postgres yang sama. [Compose](../compose.yaml) · [Tag resmi pgvector](https://github.com/pgvector/pgvector#docker)
+
+Ekstensi `vector` belum aktif di database `nusa`. Step 13 masih memerlukan revisi SQL untuk mengaktifkan ekstensi di database KB. Cara memindahkan volume dari image Alpine ke image pgvector perlu diputuskan sebelum rollout. Lihat [topologi target PDF](arsitektur.md#topologi-target-pdf) dan [perlu keputusan](roadmap.md#perlu-keputusan).
 
 ## Menambah perubahan schema
 
