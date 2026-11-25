@@ -37,24 +37,81 @@ Revisi `0002` menambahkan tiga tabel untuk menyimpan pekerjaan di dalam sebuah r
 
 Setiap dependency unik dan hanya boleh menunjuk ke subtask lain. Nomor percobaan dimulai dari 1 dan unik per subtask. Scheduler akan memeriksa siklus dependency antar-subtask dan menentukan apakah hasil prasyarat sudah lolos.
 
-## Penyimpanan yang direncanakan untuk Step 13 dan 14
+## Schema yang ditambahkan di revisi 0003 dan 0004
 
-Revisi lokal `0002` punya tabel run, subtask, dependency, dan attempt. Schema untuk project, sesi, dan knowledge base (KB) serta penyimpanan checkpoint LangGraph belum dibuat.
+Revisi baru tersedia di repo. Volume database asli masih di revisi `0002`. Semua kolom tambahan di `runs` dan `subtask_attempts` menerima `NULL` agar baris lama tetap bisa dibaca.
 
-| Data | Kebutuhan |
-| --- | --- |
-| Project target | Catat nama, repo Git, dan KB milik project. Hubungkan run dengan project target yang ditentukan saat task masuk. |
-| Riwayat prompt dan sesi | Riwayat dari project yang sama menjadi sumber KB. History Preview saat ini tersimpan di browser. |
-| Dokumen dan input user | Simpan dokumen serta input yang user tambah atau edit di KB project. |
-| Output agent | Simpan hasil yang berhasil dan catatan error di KB project yang sama dengan ID asal run dan statusnya. |
-| Potongan dan embedding | Hubungkan setiap potongan ke sumbernya. Cari potongan dengan pgvector dalam KB project target, lalu kembalikan context yang relevan untuk brief subtask. |
+| Revisi dan tabel | Kolom | Kegunaan |
+| --- | --- | --- |
+| `0003` · `projects` | `id` UUID, `name` unik, `repo_path`, `default_branch` default `main`, `created_at` default `now()` | Menyimpan repo Git tujuan dan branch default untuk Step 9 dan 14. |
+| `0003` · `runs` | `project_id`, `parent_run_id`, `parent_subtask_id` | Mengaitkan run ke project dan mencatat run atau subtask yang memicu task lanjutan pada Step 8 dan 9. Project boleh kosong selama target belum jelas. |
+| `0003` · `runs` | `langsmith_trace_id`, `total_input_tokens`, `total_output_tokens`, `total_cost_usd` | Menyimpan trace, total token, dan biaya aktual per run untuk Step 11 dan 14. |
+| `0003` · `runs` | `output_shown_at`, `output_merged_at`, `output_kb_saved_at` | Mencatat kapan masing-masing tujuan output Step 14 selesai. |
+| `0003` · `subtask_attempts` | `model`, `input_tokens`, `output_tokens`, `cost_usd`, `langsmith_run_id` | Menyimpan nama model selain tier, penggunaan token, biaya, dan trace tiap attempt untuk Step 8 dan 11. |
+| `0004` · `merge_batches` | `id` UUID, `project_id`, `parent_batch_id`, `status`, `test_result`, `created_at`, `started_at`, `finished_at` | Menyimpan batch Step 9 per project. `parent_batch_id` mencatat batch asal saat batch gagal dibelah. |
+| `0004` · `merge_batch_items` | `batch_id`, `subtask_id`, `position`, `status` | Menyimpan urutan subtask dalam batch dan hasil merge masing-masing. Primary key gabungan adalah `(batch_id, subtask_id)`. |
 
-Stack lokal memakai `postgres:16-alpine`, yaitu PostgreSQL mayor 16. Kandidat image untuk Step 13 adalah `pgvector/pgvector:pg16` karena memakai mayor Postgres yang sama. [Compose](../compose.yaml) · [Tag resmi pgvector](https://github.com/pgvector/pgvector#docker)
+Token memakai `BIGINT`. Biaya dalam USD memakai `NUMERIC(12,6)`. Aplikasi akan mengisi biaya pada attempt dan total pada run di database `nusa`. Perhitungan itu memakai data dari aplikasi karena jeda penulisan spend log LiteLLM belum terkonfirmasi. Batas retry tetap merupakan aturan runtime.
 
-Ekstensi `vector` belum aktif di database `nusa`. Step 13 masih memerlukan revisi SQL untuk mengaktifkan ekstensi di database KB. Cara memindahkan volume dari image Alpine ke image pgvector perlu diputuskan sebelum rollout. Lihat [topologi target PDF](arsitektur.md#topologi-target-pdf) dan [perlu keputusan](roadmap.md#perlu-keputusan).
+Status batch memakai `VARCHAR(16)` dengan pilihan `queued`, `testing`, `passed`, `failed`, dan `split`. Item batch memakai `queued`, `merged`, dan `broken`. Keduanya default `queued`. Batch punya `created_at` wajib dengan default `now()`. `started_at` dan `finished_at` opsional. Semua waktu memakai `TIMESTAMPTZ`.
+
+Index tersedia untuk `runs.project_id`, `runs.parent_run_id`, dan `merge_batch_items.subtask_id`. SQLAlchemy membuat UUID dengan `uuid4()`. Pada insert SQL langsung, pengisi data perlu menentukan UUID.
+
+[SQL 0003](../migration/versions/0003_create_projects_and_run_metadata.up.sql) · [SQL 0004](../migration/versions/0004_create_merge_batches.up.sql) · [Model ORM](../backend/models.py)
+
+### ERD revisi 0004
+
+```mermaid
+erDiagram
+    projects |o--o{ runs : project_target
+    runs |o--o{ runs : parent_run
+    subtasks |o--o{ runs : parent_subtask
+    runs ||--o{ subtasks : memiliki
+    subtasks ||--o{ subtask_attempts : memiliki
+    subtasks ||--o{ subtask_dependencies : menunggu
+    subtasks ||--o{ subtask_dependencies : menjadi_prasyarat
+    projects ||--o{ merge_batches : memiliki
+    merge_batches |o--o{ merge_batches : parent_batch
+    merge_batches ||--o{ merge_batch_items : memuat
+    subtasks ||--o{ merge_batch_items : dilacak
+```
+
+- Jika run atau subtask asal dihapus, referensi `parent_run_id` atau `parent_subtask_id` di run lanjutan menjadi `NULL`.
+- Project dan parent batch yang masih dirujuk dilindungi oleh `ON DELETE NO ACTION`.
+- Jika batch atau subtask dihapus, item batch yang merujuknya ikut dihapus. Orchestrator bisa membaca `subtask_id` dari item `broken` untuk membuat task lanjutan dengan `runs.parent_subtask_id`.
+
+Downgrade ke `0002` menghapus tabel dan kolom yang ditambahkan oleh `0003` dan `0004` beserta isinya. Kolom lama dan data lama di tabel `0002` tetap tersedia.
+
+## Penyimpanan yang direncanakan
+
+### Sesi dan KB (Step 13)
+
+| Tabel | Rencana kolom dan relasi | Status |
+| --- | --- | --- |
+| `sessions` | `id`, `project_id` ke `projects.id`, `created_at`. Satu project bisa punya banyak sesi. | Belum tersedia |
+| `session_messages` | `id`, `session_id` ke `sessions.id`, `role`, `content`, `created_at`. Menyimpan riwayat pesan dan prompt per sesi. | Belum tersedia |
+| `kb_documents` | `id`, `project_id` ke `projects.id`, `source` dengan pilihan `history`, `document`, `user_input`, `agent_output`. `status` `ok` atau `error` untuk output agent. `run_id` dan `session_id` menunjuk ke `runs.id` dan `sessions.id` sebagai sumber jika ada. | Belum tersedia |
+| `kb_chunks` | `id`, `document_id` ke `kb_documents.id`, `chunk_no`, `content`, dan `embedding` bertipe vektor. Satu dokumen bisa punya banyak potongan. | Belum tersedia |
+
+KB masih menunggu tiga hal.
+
+1. Image saat ini `postgres:16-alpine` tanpa pgvector. Kandidat mayor 16 adalah `pgvector/pgvector:pg16`. [Compose](../compose.yaml) · [Tag resmi pgvector](https://github.com/pgvector/pgvector#docker)
+2. Dimensi kolom `embedding` mengikuti model embedding yang dipilih. Model dan dimensi masih **TBD**.
+3. Rollout memakai dump lalu restore database `litellm` dan `nusa` ke volume baru. Volume Alpine yang sekarang tetap tersimpan untuk rollback.
+
+### Hasil benchmark (Step 12)
+
+| Tabel | Rencana kolom dan relasi | Status |
+| --- | --- | --- |
+| `benchmark_runs` | `id`, `benchmark`, `created_at`, `finished_at`. Satu sesi pengukuran bisa punya banyak hasil soal. | Belum tersedia |
+| `benchmark_results` | `id`, `benchmark_run_id` ke `benchmark_runs.id`, `instance_id`, `passed`, `cost_usd`, `run_id` ke `runs.id`. Menyimpan hasil dan biaya per soal. | Belum tersedia |
+
+### Checkpoint LangGraph
+
+Penyimpanan checkpoint **belum tersedia**. Saat integrasi diaktifkan, library checkpointer LangGraph akan membuat dan mengelola tabelnya. Migrasi aplikasi tidak mendefinisikan tabel checkpoint.
 
 ## Menambah perubahan schema
 
 Tambahkan setiap perubahan schema sebagai revisi baru di `migration/versions/`. Tulis perubahan di `*.up.sql` dan operasi rollback di `*.down.sql`. File revisi `.py` dengan nama dasar yang sama menyimpan ID revisi dan memanggil kedua file SQL. Untuk pola pemanggilannya, lihat [revisi 0001](../migration/versions/0001_create_runs.py).
 
-Perbarui model SQLAlchemy sesuai revisi, lalu jalankan migrasi dan `alembic check`. LangGraph akan membuat tabel checkpoint saat penyimpanan state workflow diaktifkan.
+Perbarui model SQLAlchemy sesuai revisi, lalu jalankan migrasi dan `alembic check`.

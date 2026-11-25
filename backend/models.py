@@ -1,12 +1,15 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -20,6 +23,17 @@ class Base(DeclarativeBase):
     pass
 
 
+class Project(Base):
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("name", name="uq_projects_name"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(Text)
+    repo_path: Mapped[str] = mapped_column(Text)
+    default_branch: Mapped[str] = mapped_column(String(64), server_default="main")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
@@ -28,6 +42,8 @@ class Run(Base):
             name="ck_runs_status",
         ),
         CheckConstraint("mode IN ('single', 'multi')", name="ck_runs_mode"),
+        Index("ix_runs_project_id", "project_id"),
+        Index("ix_runs_parent_run_id", "parent_run_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -40,6 +56,22 @@ class Run(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    project_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("projects.id", name="fk_runs_project", ondelete="NO ACTION")
+    )
+    parent_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("runs.id", name="fk_runs_parent_run", ondelete="SET NULL")
+    )
+    parent_subtask_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("subtasks.id", name="fk_runs_parent_subtask", ondelete="SET NULL", use_alter=True)
+    )
+    langsmith_trace_id: Mapped[str | None] = mapped_column(Text)
+    total_input_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    total_output_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    total_cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    output_shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    output_merged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    output_kb_saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Subtask(Base):
@@ -113,3 +145,53 @@ class SubtaskAttempt(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    model: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    output_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    langsmith_run_id: Mapped[str | None] = mapped_column(Text)
+
+
+class MergeBatch(Base):
+    __tablename__ = "merge_batches"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'testing', 'passed', 'failed', 'split')",
+            name="ck_merge_batches_status",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", name="fk_merge_batches_project", ondelete="NO ACTION")
+    )
+    parent_batch_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("merge_batches.id", name="fk_merge_batches_parent", ondelete="NO ACTION")
+    )
+    status: Mapped[str] = mapped_column(String(16), server_default="queued")
+    test_result: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MergeBatchItem(Base):
+    __tablename__ = "merge_batch_items"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'merged', 'broken')",
+            name="ck_merge_batch_items_status",
+        ),
+        Index("ix_merge_batch_items_subtask_id", "subtask_id"),
+    )
+
+    batch_id: Mapped[UUID] = mapped_column(
+        ForeignKey("merge_batches.id", name="fk_merge_batch_items_batch", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    subtask_id: Mapped[UUID] = mapped_column(
+        ForeignKey("subtasks.id", name="fk_merge_batch_items_subtask", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    position: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16), server_default="queued")
