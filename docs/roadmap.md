@@ -1,6 +1,6 @@
 # Roadmap multi-agent orchestration
 
-Sumber desain adalah PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 5 dari user. PDF mengelompokkan 14 step dalam fase Setup, Build, Measure, serta Knowledge dan output.
+Sumber desain adalah PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 5 dari user. Roadmap ini mengelompokkan 14 step dalam fase Setup, Build, Measure, Multi-agent, serta Knowledge dan output.
 
 - **Inti:** Step 1-7. Kerangka ini dikerjakan lebih dulu.
 - **Tahap lanjut:** Step 8-14. Mulai setelah step inti stabil.
@@ -32,6 +32,8 @@ Step inti ini memakai empat container runtime dan satu job migrasi database seka
 - [ ] Tes call ke tiap alias tier lewat satu endpoint.
 
 **Done when:** semua tier bisa dipanggil lewat satu endpoint.
+
+## Build
 
 ### 3. Base agent
 
@@ -93,7 +95,7 @@ Step inti ini menetapkan satu evaluator per subagent dengan kode yang sama. PDF 
 
 **Done when:** ada angka cost dan % task pass.
 
-## Build
+## Multi-agent
 
 ### 8. Decide
 
