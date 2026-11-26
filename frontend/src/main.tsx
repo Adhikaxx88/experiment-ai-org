@@ -6,7 +6,9 @@ import { KnowledgeBase } from './knowledge-base'
 import { ProjectPicker } from './project-picker'
 import { RunProgress } from './run-progress'
 import { RunResult } from './run-result'
+import { Bot } from './bot'
 import './styles.css'
+import './bot.css'
 
 const themes = ['system', 'light', 'dark'] as const
 type Theme = (typeof themes)[number]
@@ -95,7 +97,11 @@ function linkedProject() {
 }
 
 function App() {
-  const [historyOpen, setHistoryOpen] = useState(() => matchMedia('(min-width: 721px)').matches)
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 720px)').matches)
+  const [historyOpen, setHistoryOpen] = useState(!narrow)
+  const drawerOpen = narrow && historyOpen
+  const historyToggle = useRef<HTMLButtonElement>(null)
+  const historyClose = useRef<HTMLButtonElement>(null)
   const [storedRuns, setRuns] = useState(readPreviewRuns)
   const [selectedId, setSelectedId] = useState<string | null>(() => linkedRunId() ?? storedRuns[0]?.id ?? null)
   const [view, setView] = useState<'task' | 'knowledge'>(() => linkedProject() ? 'knowledge' : 'task')
@@ -116,6 +122,26 @@ function App() {
     const current = getRunState(run, now)
     return current.status === 'running' ? [current.nextAt] : []
   }))
+
+  useEffect(() => {
+    const media = matchMedia('(max-width: 720px)')
+    function resize() { setNarrow(media.matches); setHistoryOpen(!media.matches) }
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+
+  function closeDrawer() {
+    setHistoryOpen(false)
+    requestAnimationFrame(() => historyToggle.current?.focus())
+  }
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    historyClose.current?.focus()
+    function escape(event: KeyboardEvent) { if (event.key === 'Escape') closeDrawer() }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [drawerOpen])
 
   useEffect(() => {
     if (!Number.isFinite(nextUpdate)) return
@@ -206,16 +232,42 @@ function App() {
 
   return (
     <div className="app" data-history-open={historyOpen}>
-      <aside className="sidebar" id="history" aria-labelledby="history-title" hidden={!historyOpen}>
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
-          Nusa
+      <header className="topbar" inert={drawerOpen}>
+        <div className="workspace-name">
+          <button
+            className="icon-button"
+            ref={historyToggle}
+            type="button"
+            aria-label={historyOpen ? 'Hide history' : 'Show history'}
+            aria-controls="history"
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen(!historyOpen)}
+          >
+            <span className="sidebar-icon" aria-hidden="true" />
+          </button>
+          <span className="brand"><Bot state="idle" size="sm" />Nusagent</span>
         </div>
+        <ProjectPicker value={view === 'knowledge' ? kbProject : projectId}
+          optional={view === 'task' && (!projectId || !selected)}
+          disabled={view === 'task' && !!selected && state?.status !== 'clarifying'}
+          onChange={id => {
+            if (view === 'knowledge') { if (id) openKnowledge(id) }
+            else if (state?.status === 'clarifying') { if (id) clarify(id) }
+            else setDraftProject(id)
+          }} />
+        <ThemePicker />
+      </header>
+
+      {drawerOpen && <div className="scrim" aria-hidden="true" onClick={closeDrawer} />}
+      <aside className="sidebar" id="history" aria-labelledby="history-title" hidden={!historyOpen}
+        role={drawerOpen ? 'dialog' : undefined} aria-modal={drawerOpen || undefined}>
         <div className="sidebar-body">
+          <div className="section-head"><h2 id="history-title">History</h2>
+            {drawerOpen && <button ref={historyClose} className="icon-button" onClick={closeDrawer} aria-label="Close history">×</button>}
+          </div>
           <button className="quiet-button new-session" type="button" onClick={() => selectRun()} disabled={running}>
             <span aria-hidden="true">+</span> New session
           </button>
-          <h2 id="history-title">History</h2>
           {runs.length === 0 ? <p className="empty-history">No runs yet.</p> : (
             <ul className="history-list">
               {runs.map((run) => (
@@ -239,46 +291,29 @@ function App() {
         <BackendStatusLabel />
       </aside>
 
-      <div className="workspace">
-        <header className="topbar">
-          <div className="workspace-name">
-            <button
-              className="icon-button"
-              type="button"
-              aria-label={historyOpen ? 'Hide history' : 'Show history'}
-              aria-controls="history"
-              aria-expanded={historyOpen}
-              onClick={() => setHistoryOpen(!historyOpen)}
-            >
-              <span className="sidebar-icon" aria-hidden="true" />
-            </button>
-            <span className="workspace-divider" aria-hidden="true" />
-            <nav className="workspace-nav" aria-label="Workspace">
-              <button aria-current={view === 'task' ? 'page' : undefined} onClick={() => {
-                history.replaceState(null, '', selected ? '#run/' + encodeURIComponent(selected.id) : location.pathname + location.search)
-                setView('task')
-              }}>Task</button>
-              <button aria-current={view === 'knowledge' ? 'page' : undefined}
-                onClick={() => openKnowledge(view === 'task' && projectId ? projectId : kbProject)}>Knowledge base</button>
-            </nav>
-          </div>
-          <ThemePicker />
-        </header>
-
-        <main className="main">
-          {view === 'knowledge' ? <KnowledgeBase key={kbProject} projectId={kbProject} onProject={openKnowledge}
-            entries={projectKnowledge(kbProject, entries, runs, now)} onAdd={entry => setEntries(prev => [entry, ...prev])} /> : <>
+      <main className="main" inert={drawerOpen}>
+        <div className="workspace-bar">
+          <nav className="workspace-nav" aria-label="Workspace">
+            <button aria-current={view === 'task' ? 'page' : undefined} onClick={() => {
+              history.replaceState(null, '', selected ? '#run/' + encodeURIComponent(selected.id) : location.pathname + location.search)
+              setView('task')
+            }}>Task</button>
+            <button aria-current={view === 'knowledge' ? 'page' : undefined}
+              onClick={() => openKnowledge(view === 'task' && projectId ? projectId : kbProject)}>Knowledge base</button>
+          </nav>
+          <span className="preview-label"><span className="status-dot" />Preview</span>
+        </div>
+        {view === 'knowledge' ? <KnowledgeBase key={kbProject} projectId={kbProject}
+          entries={projectKnowledge(kbProject, entries, runs, now)} onAdd={entry => setEntries(prev => [entry, ...prev])} /> : <>
           <div className="intro">
-            <div className="preview-label">
-              <span className="badge">Preview</span>
-              <span>Runs use sample data.</span>
-            </div>
-            <h1>What should Nusa work on?</h1>
+            <h1>What should Nusagent work on?</h1>
           </div>
 
           {selected && state?.status === 'clarifying' ? (
             <section className="panel question" aria-labelledby="clarify-title">
-              <p className="result-note">Orchestrator</p><h2 id="clarify-title">Which project is this for?</h2>
+              <div className="bot-line"><Bot state="asking" size="md" />
+                <div aria-live="polite"><p className="result-note">Orchestrator</p><h2 id="clarify-title">Which project is this for?</h2></div>
+              </div>
               <p className="run-task">{selected.task}</p>
               <div className="project-options">{projects.map(project => (
                 <button className="quiet-button" key={project.id} onClick={() => clarify(project.id)}>
@@ -287,21 +322,14 @@ function App() {
               ))}</div>
             </section>
           ) : <form className="panel composer" onSubmit={startRun}>
-            <div className="composer-fields">
-              <ProjectPicker value={projectId} optional={!selected} onChange={setDraftProject} disabled={!!selected} />
-              <label className="field">Preview outcome
-                <select value={running ? selected?.outcome : outcome} disabled={running} onChange={e => setOutcome(outcomes.find(o => o.id === e.target.value)?.id ?? 'merged')}>
-                  {outcomes.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              </label>
-            </div>
-            <label className="sr-only" htmlFor="task">Describe a task</label>
             <textarea
               id="task"
               ref={taskInput}
               placeholder="Describe a task…"
-              value={task}
+              value={running ? selected?.task ?? '' : task}
               rows={4}
+              readOnly={running}
+              aria-label={running ? 'Current task' : 'Describe a task'}
               maxLength={4000}
               onChange={(event) => setTask(event.target.value)}
               onKeyDown={(event) => {
@@ -312,19 +340,25 @@ function App() {
               }}
             />
             <div className="composer-actions">
+              <label className="field">Preview outcome
+                <select value={running ? selected?.outcome : outcome} disabled={running} onChange={e => setOutcome(outcomes.find(o => o.id === e.target.value)?.id ?? 'merged')}>
+                  {outcomes.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
               {selected && !running && <span className="follow-up">Follow up on this run</span>}
-              <kbd className="shortcut">{navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'} + Enter</kbd>
-              <button className="primary-button" type="submit" disabled={running || !task.trim()}>
+              {!running && <kbd className="shortcut">{navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'} + Enter</kbd>}
+              {running ? <button className="quiet-button stop-button" type="button" onClick={stopRun}>
+                <span className="stop-icon" aria-hidden="true" /> Stop run
+              </button> : <button className="primary-button" type="submit" disabled={!task.trim()}>
                 Run task <span aria-hidden="true">↗</span>
-              </button>
+              </button>}
             </div>
           </form>}
 
-          {state?.status !== 'clarifying' && <RunProgress run={selected} state={state} parent={parent} onStop={stopRun} />}
+          {state?.status !== 'clarifying' && <RunProgress run={selected} state={state} parent={parent} />}
           {selected && state && <RunResult key={selected.id} run={selected} state={state} />}
-          </>}
-        </main>
-      </div>
+        </>}
+      </main>
     </div>
   )
 }

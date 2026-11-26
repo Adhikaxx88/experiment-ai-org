@@ -1,4 +1,5 @@
 import { getResult, passedTests, sampleChanges, usd, type PreviewRun, type RunState } from './preview'
+import { Bot } from './bot'
 
 function addedFileDiff(path: string, lines: string[]): string[] {
   return [
@@ -19,11 +20,14 @@ export function RunResult({ run, state }: { run: PreviewRun; state: RunState }) 
       <h2 id="result-title">Result</h2>
       <div className="panel result-panel">
         <div className="result-summary">
+          <Bot size="md" state={result.error ? 'error' : state.status === 'stopped' ? 'stopped' : 'done'} />
           <div><p className="result-note">Sample output</p>
-            <p role={result.error ? 'alert' : undefined} className={result.error ? 'run-error' : undefined}>{result.summary}</p>
+            <p role="status" aria-live="polite" className={result.error ? 'run-error' : undefined}>{result.summary}</p>
           </div>
-          {state.status === 'completed' && !result.error && <span className="badge" data-status="completed">{passedTests}</span>}
         </div>
+        {state.status === 'completed' && <p className="badge" data-status={result.error ? 'failed' : 'completed'}>
+          {result.error ? 'Combined tests failed' : passedTests}
+        </p>}
         <div className="cost-line"><h3>Run cost</h3><strong>{usd(result.cost.total)}</strong></div>
         {result.cost.breakdown.length > 0 && <dl className="tier-costs">{result.cost.breakdown.map(({ tier, amount }) => (
           <div key={tier}><dt>{tier}</dt><dd>{usd(amount)}</dd></div>

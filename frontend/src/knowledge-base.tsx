@@ -1,16 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { projects, saveEntry, type KnowledgeEntry, type ProjectId } from './preview'
-import { ProjectPicker } from './project-picker'
+import { Bot, type BotState } from './bot'
 
-export function KnowledgeBase({ projectId, onProject, entries, onAdd }: {
+export function KnowledgeBase({ projectId, entries, onAdd }: {
   projectId: ProjectId
-  onProject: (id: ProjectId) => void
   entries: KnowledgeEntry[]
   onAdd: (entry: KnowledgeEntry) => void
 }) {
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
-  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState<{ state: BotState; text: string } | null>(null)
   const upload = useRef<HTMLInputElement>(null)
   const filtered = entries.filter(entry =>
     [entry.title, entry.content, entry.source, entry.status, entry.runId].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
@@ -18,10 +17,10 @@ export function KnowledgeBase({ projectId, onProject, entries, onAdd }: {
   function add(source: 'Document' | 'User input', title: string, content: string) {
     try {
       onAdd(saveEntry(projectId, source, title, content))
-      setMessage('Added to ' + project?.name + '.')
+      setFeedback({ state: 'done', text: 'Added to ' + project?.name + '.' })
       return true
     } catch {
-      setMessage('Could not save this entry in browser storage.')
+      setFeedback({ state: 'error', text: 'Could not save this entry in browser storage.' })
       return false
     }
   }
@@ -32,21 +31,22 @@ export function KnowledgeBase({ projectId, onProject, entries, onAdd }: {
   }
   async function addDocument(file: File) {
     if (!/\.(txt|md)$/i.test(file.name)) {
-      setMessage('Choose a plain text or Markdown file.')
+      setFeedback({ state: 'error', text: 'Choose a plain text or Markdown file.' })
       return
     }
     try {
+      setFeedback({ state: 'planning', text: 'Reading document…' })
       const content = await file.text()
-      if (!content.trim()) { setMessage('The document is empty.'); return }
+      if (!content.trim()) { setFeedback({ state: 'error', text: 'The document is empty.' }); return }
       add('Document', file.name, content)
-    } catch { setMessage('Could not read this file.') }
+    } catch { setFeedback({ state: 'error', text: 'Could not read this file.' }) }
   }
   return (
     <>
-      <div className="intro"><p className="preview-label"><span className="badge">Preview</span>Stored in this browser.</p>
+      <div className="intro">
         <h1>Knowledge base</h1>
+        <p className="field-hint">Project notes and documents are stored in this browser.</p>
       </div>
-      <div className="kb-project"><ProjectPicker value={projectId} onChange={id => id && onProject(id)} /></div>
       <form className="panel composer" onSubmit={addNote}>
         <label className="sr-only" htmlFor="note">Project note</label>
         <textarea id="note" value={note} onChange={e => setNote(e.target.value)} placeholder="Write a project note…" rows={3} />
@@ -60,12 +60,16 @@ export function KnowledgeBase({ projectId, onProject, entries, onAdd }: {
           <button className="primary-button" disabled={!note.trim()}>Add note</button>
         </div>
       </form>
-      <p role="status" className="field-hint">{message || 'Documents can be plain text or Markdown.'}</p>
+      <div role="status" aria-live="polite" className="field-hint bot-line">
+        {feedback && <Bot state={feedback.state} size="sm" />}
+        {feedback?.text ?? 'Documents can be plain text or Markdown.'}
+      </div>
       <section className="activity" aria-labelledby="entries-heading">
         <div className="section-head"><h2 id="entries-heading">Entries</h2>
           <input type="search" aria-label="Search entries" placeholder="Search entries" value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        {filtered.length === 0 && <p className="field-hint">No matching entries.</p>}
+        {filtered.length === 0 && <div className="bot-line empty-list"><Bot state="idle" size="md" />
+          <p role="status">No matching entries.</p></div>}
         <ul className="entry-list">{filtered.map(entry => (
           <li className="panel entry" key={entry.id}>
             <div className="entry-meta"><span>{entry.source}</span>

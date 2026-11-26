@@ -23,6 +23,7 @@ const steps = [
 ] as const
 
 type Phase = (typeof steps)[number]['phase']
+export const phases = steps.map(step => step.phase)
 type RunEnd =
   | { status: 'stopped'; at: number }
   | { status: 'failed'; at: number; message: string }

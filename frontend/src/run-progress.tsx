@@ -1,5 +1,11 @@
-import { AgentBot } from './agent-bot'
-import { getAgents, getCost, getLog, retryPerTier, runLabels, sampleAgents, sampleBudget, usd, type PreviewRun, type RunState } from './preview'
+import { Bot, type BotState } from './bot'
+import { getAgents, getCost, getLog, phases, retryPerTier, runLabels, sampleAgents, sampleBudget, usd, type PreviewRun, type RunState } from './preview'
+
+const pose = {
+  idle: 'idle', waiting: 'idle', reported: 'idle', clarifying: 'asking',
+  planning: 'planning', editing: 'editing', testing: 'testing',
+  completed: 'done', failed: 'error', stopped: 'stopped',
+} satisfies Record<keyof typeof runLabels | 'idle' | 'waiting', BotState>
 
 function RunDetails({ run, state, parent }: { run: PreviewRun; state: RunState; parent?: PreviewRun }) {
   return (
@@ -12,7 +18,7 @@ function RunDetails({ run, state, parent }: { run: PreviewRun; state: RunState; 
           <ul className="agent-list">
             {getAgents(run, state).map(({ status, ...agent }) => (
               <li key={agent.name} className="agent-row">
-                <AgentBot stage={status} small />
+                <Bot state={pose[status]} size="sm" />
                 <div>
                   <p className="agent-name">{agent.name}</p>
                   <p className="agent-meta">
@@ -45,34 +51,35 @@ function RunDetails({ run, state, parent }: { run: PreviewRun; state: RunState; 
 export function RunProgress({
   run,
   state,
-  onStop,
   parent,
 }: {
   run: PreviewRun | null
   state: RunState | null
-  onStop: () => void
   parent?: PreviewRun
 }) {
   const status = state?.status === 'running' ? state.phase : (state?.status ?? 'idle')
   const label = status === 'idle' ? 'Waiting for a task' : runLabels[status]
+  const finishedPhases = state?.status === 'completed' ? phases.length : state ? phases.indexOf(state.phase) : 0
 
   return (
     <section className="activity" aria-labelledby="progress-title">
       <h2 id="progress-title">Progress</h2>
       <div className="panel progress-panel" data-status={status}>
-        <AgentBot stage={status} />
+        <div className="bot-stage"><Bot state={pose[status]} size="lg" /></div>
         <div className="progress-copy">
-          <div role="status" aria-label="Run status">
+          <div role="status" aria-live="polite" aria-atomic="true" aria-label="Run status">
             <p className="progress-label">{label}</p>
             {status === 'editing' && <p className="editing-file">{sampleAgents[0].file}</p>}
           </div>
-          {run && <p className="run-task">{run.task}</p>}
+          {run && state?.status !== 'running' && <p className="run-task">{run.task}</p>}
+          {state && state.status !== 'reported' && (
+            <div className="phase-track" role="progressbar" aria-label="Run progress" aria-valuemin={0}
+              aria-valuemax={phases.length} aria-valuenow={finishedPhases} aria-valuetext={label}>
+              {phases.map((phase, index) => <span key={phase} data-mark={index < finishedPhases ? 'passed' :
+                state.status === 'running' && phase === state.phase ? 'current' : undefined} />)}
+            </div>
+          )}
         </div>
-        {state?.status === 'running' && (
-          <button className="quiet-button stop-button" type="button" onClick={onStop}>
-            <span className="stop-icon" aria-hidden="true" /> Stop run
-          </button>
-        )}
       </div>
       {run && state && <RunDetails key={run.id} run={run} state={state} parent={parent} />}
     </section>
