@@ -11,7 +11,7 @@ Lihat [status dan gap Nusa](#status-dan-gap-nusa) untuk kondisi repo dan stack l
 
 ### 1. Prepare
 
-Step inti ini memakai empat container runtime dan satu job migrasi database sekali jalan saat setup. Frontend menyediakan **Stop run**, dengan API di container `agent`. Di repo, tombol baru bekerja untuk Preview.
+Step inti ini memakai empat container runtime dan satu job migrasi database sekali jalan saat setup. Frontend menyediakan **Stop run**, dengan API di container `agent`. Di frontend Nusagent, tombol **Run task** berubah menjadi **Stop run** saat Preview berjalan. Pemilih project dan tema ada di header. Bot, label status dan bar tahap mengikuti data sampel. Status live menunggu integrasi API. [Komponen bot](../frontend/src/bot.tsx)
 
 **Subtask:**
 

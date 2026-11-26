@@ -1,4 +1,6 @@
-# Konsep proyek Nusa
+# Nusagent
+
+Nusagent adalah nama produk web. Repo dan folder project bernama `Nusa`.
 
 Dalam desain PDF terbaru, user mengirim dan menghentikan task, mengelola knowledge base (KB), serta membaca hasil melalui frontend web. Container `agent` menyediakan API. CLI dihapus dari desain antarmuka user. Eksekusi task dan **Stop run** di repo masih bekerja dalam mode Preview.
 
@@ -6,7 +8,9 @@ Setiap task menentukan project target saat masuk. Jika target belum jelas, orche
 
 ## Mencoba alur di Preview
 
-Di **Task**, pilih project beserta repo atau biarkan **Choose later**. Kirim instruksi tanpa project untuk membuka pertanyaan **Which project is this for?** Run menunggu sampai user memilih project. Follow-up memakai sesi dan project yang sama. **New session** membuka pilihan project lagi.
+Di header **Task**, pilih project beserta repo atau biarkan **Choose later**. Kirim instruksi tanpa project untuk membuka pertanyaan **Which project is this for?** Run menunggu sampai user memilih project. Follow-up memakai sesi dan project yang sama. **New session** membuka pilihan project lagi.
+
+Bot SVG di header juga menjadi penanda status kerja. Di **Progress**, bot menunggu, membuka catatan, mengetik di file yang disebutkan, atau membaca hasil tes. Kartu klarifikasi memakai pose bertanya. Result menampilkan jempol saat berhasil, ekspresi sedih saat gagal, dan mata tertutup saat dihentikan. Label teks mengumumkan status ke pembaca layar. Saat reduced motion aktif, tiap pose tetap terlihat tanpa animasi. **Run task** berubah menjadi **Stop run** selama run berjalan.
 
 **Preview outcome** menentukan contoh yang ingin dilihat. Buka **Details** untuk membaca tier, urutan attempt, dan penilaian evaluator masing-masing subagent. Pada contoh retry habis, subagent tes mencoba Medium, mengulang dengan context sebelumnya, lalu melakukan hal yang sama di Large. Pada contoh branch rusak, kedua evaluator lolos tetapi tes gabungan gagal. Kedua contoh menautkan task baru ke run induk melalui **History** dan **Details**. Task yang dilaporkan menunggu orchestrator.
 
@@ -29,9 +33,9 @@ Brief subtask di Step 5 berisi tujuan, scope, tool yang boleh dipakai, format ou
 
 ## Kualitas dan biaya
 
-Dalam rancangan Nusa, LiteLLM memetakan alias `small`, `medium`, dan `large` ke model yang berbeda. Router mempertimbangkan brief dan sisa budget. Kriteria tier masih **TBD**. Di Step 8, kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Aturan saat ini adalah 1 retry per tier (2 call per tier). Retry membawa context sebelumnya. Jika retry gagal, naik satu tier. Jika retry di tier `large` gagal, hentikan subtask dan laporkan ke orchestrator sebagai task baru.
+Dalam rancangan Nusagent, LiteLLM memetakan alias `small`, `medium`, dan `large` ke model yang berbeda. Router mempertimbangkan brief dan sisa budget. Kriteria tier masih **TBD**. Di Step 8, kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Aturan saat ini adalah 1 retry per tier (2 call per tier). Retry membawa context sebelumnya. Jika retry gagal, naik satu tier. Jika retry di tier `large` gagal, hentikan subtask dan laporkan ke orchestrator sebagai task baru.
 
-Nusa mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasil Step 12 untuk menilai routing dan paralelisme serta menyesuaikan [parameter retry per tier](roadmap.md#parameter-desain).
+Nusagent mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasil Step 12 untuk menilai routing dan paralelisme serta menyesuaikan [parameter retry per tier](roadmap.md#parameter-desain).
 
 ## Knowledge base dan tujuan hasil
 
