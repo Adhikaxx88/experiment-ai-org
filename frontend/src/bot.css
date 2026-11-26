@@ -1,0 +1,37 @@
+.bot { display: block; flex: none; color: var(--text); }
+.bot[data-size="sm"] { width: 40px; height: 36px; }
+.bot[data-size="md"] { width: 60px; height: 56px; }
+.bot[data-size="lg"] { width: 96px; height: 88px; }
+.bot-shell { fill: var(--panel); }
+.antenna-tip { fill: var(--accent); stroke: var(--accent); }
+.bot-detail, .question-mark { stroke: var(--accent); }
+.prop-fill { fill: var(--accent-soft); }
+.bot-head { transform-origin: 42px 55px; }
+.bot-eyes { transform-origin: 42px 40px; }
+.bot[data-state="asking"] .bot-head { transform: rotate(-9deg); }
+.bot[data-state="testing"] .bot-head { transform: translate(-3px, -1px) rotate(6deg); }
+.bot[data-state="testing"] .bot-face { transform: translate(3px, 2px); }
+.bot[data-state="planning"] .bot-face { transform: translateY(2px); }
+.bot[data-state="error"] .bot-head { transform: translateY(3px) rotate(-5deg); }
+.bot[data-state="stopped"] .bot-head { transform: translateY(4px); }
+.bot-thumb { transform-origin: 64px 55px; }
+.bot-book { transform-origin: 48px 68px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bot[data-state="idle"] .bot-eyes { animation: blink 6s infinite; }
+  .bot-book { animation: open-book 1s ease-out; }
+  .hand-left, .hand-right { animation: keypress 0.85s ease-in-out infinite alternate; }
+  .hand-right { animation-direction: alternate-reverse; }
+  .bot[data-state="testing"] .bot-face { animation: read-screen 1.8s ease-in-out infinite alternate; }
+  .bot-thumb { animation: thumbs-up 0.6s ease-out; }
+  .question-mark { animation: ask 0.45s ease-out; }
+  .bot[data-state="error"] .bot-head { animation: head-dip 0.45s ease-out; }
+  .app:has(textarea:focus) .bot[data-state="idle"] .bot-eyes { animation: none; }
+}
+@keyframes blink { 0%, 92%, 96%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.14); } }
+@keyframes open-book { from { transform: scaleX(0.55) rotate(8deg); } }
+@keyframes keypress { from { transform: translateY(-2px); } to { transform: translateY(1px); } }
+@keyframes read-screen { to { transform: translate(5px, 3px); } }
+@keyframes thumbs-up { from { transform: rotate(24deg); } }
+@keyframes ask { from { opacity: 0; transform: translateY(3px); } }
+@keyframes head-dip { from { transform: rotate(0); } }
