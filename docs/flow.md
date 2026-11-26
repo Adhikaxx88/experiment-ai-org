@@ -41,10 +41,10 @@ flowchart TD
     Single --> Result
 ```
 
-1. **Tentukan jalur.** Orchestrator memilih single-agent atau multi-agent dalam call planning yang sama dengan Step 5. Di jalur multi-agent, orchestrator menulis brief dan dependency untuk setiap bagian. Setiap brief membawa potongan KB yang relevan untuk subtask tersebut.
+1. **Tentukan jalur.** Orchestrator memilih single-agent atau multi-agent dalam call planning yang sama dengan Step 9. Di jalur multi-agent, orchestrator menulis brief dan dependency untuk setiap bagian. Setiap brief membawa potongan KB yang relevan untuk subtask tersebut.
 2. **Jadwalkan dan kerjakan.** Scheduler menjalankan subtask setelah dependency-nya lolos. Jumlah subtask per run (`M`) dan batas subagent paralel (`N`) masih **TBD**. Router mempertimbangkan brief dan sisa budget. Subagent menulis hasil ke branch miliknya.
 3. **Periksa hasil.** Pemeriksaan otomatis memvalidasi output. Setiap subagent punya satu evaluator dengan kode yang sama. PDF menyebut evaluator dipanggil sekali per subtask. Subtask paralel dinilai terpisah. Kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Jadwal evaluasi setelah retry masih [perlu keputusan](roadmap.md#perlu-keputusan).
-4. **Batasi retry.** Step 8 memakai 1 retry per tier (2 call per tier). Jika attempt awal gagal, retry sekali di tier yang sama dengan membawa context sebelumnya. Jika retry gagal, naik satu tier dan ulangi dari attempt awal. Jika retry di tier `large` gagal, hentikan subtask, laporkan ke orchestrator sebagai task baru, dan simpan catatan error untuk KB.
+4. **Batasi retry.** Step 5 memakai 1 retry per tier (2 call per tier). Jika attempt awal gagal, retry sekali di tier yang sama dengan membawa context sebelumnya. Jika retry gagal, naik satu tier dan ulangi dari attempt awal. Jika retry di tier `large` gagal, hentikan subtask, laporkan ke orchestrator sebagai task baru, dan simpan catatan error untuk KB.
 5. **Ringkas hasil.** Setelah run selesai, orchestrator membaca format output di brief untuk menentukan tujuan hasil. Satu run bisa punya beberapa tujuan.
 
 Contoh eskalasi dimulai dengan attempt Sonnet yang gagal, lalu satu retry Sonnet yang juga gagal. Tier naik ke Opus. Jika attempt awal dan retry Opus sama-sama gagal, subtask berhenti dan orchestrator menerima laporan sebagai task baru.
@@ -62,16 +62,16 @@ flowchart LR
 ```
 
 - **Frontend.** Setiap run menampilkan ringkasan hasil dan biaya aktual. User bisa menambah atau mengedit isi KB lewat halaman project.
-- **Repo target.** Queue Step 9 menggabungkan perubahan yang lolos bersama branch task sebelumnya yang masih dalam antrean, lalu menguji batch. Jika batch gagal, queue membagi batch dan menguji ulang untuk mengisolasi branch yang rusak. Queue mengeluarkan branch itu dan melaporkannya ke orchestrator sebagai task baru. Hanya hasil yang lolos masuk ke `main`.
+- **Repo target.** Queue Step 11 menggabungkan perubahan yang lolos bersama branch task sebelumnya yang masih dalam antrean, lalu menguji batch. Jika batch gagal, queue membagi batch dan menguji ulang untuk mengisolasi branch yang rusak. Queue mengeluarkan branch itu dan melaporkannya ke orchestrator sebagai task baru. Hanya hasil yang lolos masuk ke `main`.
 - **KB project.** Output berhasil dan error masuk ke KB project yang sama bersama sumber, ID run, dan status. Ingest memecah isi menjadi potongan dan membuat embedding melalui alias LiteLLM. Pencarian dengan pgvector mengambil context yang relevan untuk brief pada run berikutnya.
 
 ## Stop run di frontend
 
-Step 1 mempertahankan **Stop run** sebagai fitur frontend. Penghentian run live masih menunggu kontrak API dan mekanisme pembatalan di agent. Step 10 tetap mencakup limit runtime dan watchdog.
+Step 1 mempertahankan **Stop run** sebagai fitur frontend. Penghentian run live masih menunggu kontrak API dan mekanisme pembatalan di agent. Step 12 tetap mencakup limit runtime dan watchdog.
 
 ## Kontrol yang direncanakan selama run
 
-- **Step 10.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
-- **Step 11.** LiteLLM akan menegakkan budget gateway. Spare margin masih **TBD**. Agent akan menegakkan batas biaya per run. LangSmith akan mencatat model, token, dan biaya tiap panggilan.
+- **Step 12.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
+- **Step 6.** LiteLLM akan menegakkan budget gateway. Spare margin masih **TBD**. Agent akan menegakkan batas biaya per run. LangSmith akan mencatat model, token, dan biaya tiap panggilan.
 
 Urutan implementasi ada di [roadmap](roadmap.md). Pembagian service dan penyimpanannya ada di [arsitektur](arsitektur.md).

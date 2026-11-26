@@ -43,12 +43,12 @@ Revisi baru tersedia di repo. Volume database asli masih di revisi `0002`. Semua
 
 | Revisi dan tabel | Kolom | Kegunaan |
 | --- | --- | --- |
-| `0003` · `projects` | `id` UUID, `name` unik, `repo_path`, `default_branch` default `main`, `created_at` default `now()` | Menyimpan repo Git tujuan dan branch default untuk Step 9 dan 14. |
-| `0003` · `runs` | `project_id`, `parent_run_id`, `parent_subtask_id` | Mengaitkan run ke project dan mencatat run atau subtask yang memicu task lanjutan pada Step 8 dan 9. Project boleh kosong selama target belum jelas. |
-| `0003` · `runs` | `langsmith_trace_id`, `total_input_tokens`, `total_output_tokens`, `total_cost_usd` | Menyimpan trace, total token, dan biaya aktual per run untuk Step 11 dan 14. |
+| `0003` · `projects` | `id` UUID, `name` unik, `repo_path`, `default_branch` default `main`, `created_at` default `now()` | Menyimpan repo Git tujuan dan branch default untuk Step 11 dan 14. |
+| `0003` · `runs` | `project_id`, `parent_run_id`, `parent_subtask_id` | Mengaitkan run ke project dan mencatat run atau subtask yang memicu task lanjutan pada Step 5 dan 11. Project boleh kosong selama target belum jelas. |
+| `0003` · `runs` | `langsmith_trace_id`, `total_input_tokens`, `total_output_tokens`, `total_cost_usd` | Menyimpan trace, total token, dan biaya aktual per run untuk Step 6 dan 14. |
 | `0003` · `runs` | `output_shown_at`, `output_merged_at`, `output_kb_saved_at` | Mencatat kapan masing-masing tujuan output Step 14 selesai. |
-| `0003` · `subtask_attempts` | `model`, `input_tokens`, `output_tokens`, `cost_usd`, `langsmith_run_id` | Menyimpan nama model selain tier, penggunaan token, biaya, dan trace tiap attempt untuk Step 8 dan 11. |
-| `0004` · `merge_batches` | `id` UUID, `project_id`, `parent_batch_id`, `status`, `test_result`, `created_at`, `started_at`, `finished_at` | Menyimpan batch Step 9 per project. `parent_batch_id` mencatat batch asal saat batch gagal dibelah. |
+| `0003` · `subtask_attempts` | `model`, `input_tokens`, `output_tokens`, `cost_usd`, `langsmith_run_id` | Menyimpan nama model selain tier, penggunaan token, biaya, dan trace tiap attempt untuk Step 5 dan 6. |
+| `0004` · `merge_batches` | `id` UUID, `project_id`, `parent_batch_id`, `status`, `test_result`, `created_at`, `started_at`, `finished_at` | Menyimpan batch Step 11 per project. `parent_batch_id` mencatat batch asal saat batch gagal dibelah. |
 | `0004` · `merge_batch_items` | `batch_id`, `subtask_id`, `position`, `status` | Menyimpan urutan subtask dalam batch dan hasil merge masing-masing. Primary key gabungan adalah `(batch_id, subtask_id)`. |
 
 Token memakai `BIGINT`. Biaya dalam USD memakai `NUMERIC(12,6)`. Aplikasi akan mengisi biaya pada attempt dan total pada run di database `nusa`. Perhitungan itu memakai data dari aplikasi karena jeda penulisan spend log LiteLLM belum terkonfirmasi. Batas retry tetap merupakan aturan runtime.
@@ -99,7 +99,7 @@ KB masih menunggu tiga hal.
 2. Dimensi kolom `embedding` mengikuti model embedding yang dipilih. Model dan dimensi masih **TBD**.
 3. Rollout memakai dump lalu restore database `litellm` dan `nusa` ke volume baru. Volume Alpine yang sekarang tetap tersimpan untuk rollback.
 
-### Hasil benchmark (Step 12)
+### Hasil benchmark (Step 7)
 
 | Tabel | Rencana kolom dan relasi | Status |
 | --- | --- | --- |
