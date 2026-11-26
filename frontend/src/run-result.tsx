@@ -1,4 +1,4 @@
-import { sampleAgents, type RunState } from './preview'
+import { getResult, passedTests, sampleChanges, usd, type PreviewRun, type RunState } from './preview'
 
 function addedFileDiff(path: string, lines: string[]): string[] {
   return [
@@ -11,53 +11,33 @@ function addedFileDiff(path: string, lines: string[]): string[] {
   ]
 }
 
-const sampleChanges = [
-  {
-    path: sampleAgents[0].file,
-    lines: [
-      'export function isValidEmail(email: string) {',
-      '  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())',
-      '}',
-    ],
-  },
-  {
-    path: sampleAgents[1].file,
-    lines: [
-      "import assert from 'node:assert/strict'",
-      "import { test } from 'node:test'",
-      "import { isValidEmail } from './email.ts'",
-      '',
-      "test('accepts an email address', () => {",
-      "  assert.equal(isValidEmail('user@example.com'), true)",
-      '})',
-      '',
-      "test('rejects an address with no domain', () => {",
-      "  assert.equal(isValidEmail('user@'), false)",
-      '})',
-      '',
-      "test('rejects an empty address', () => {",
-      "  assert.equal(isValidEmail(''), false)",
-      '})',
-    ],
-  },
-]
-
-export function RunResult({ state }: { state: Exclude<RunState, { status: 'running' }> }) {
+export function RunResult({ run, state }: { run: PreviewRun; state: RunState }) {
+  const result = getResult(run, state)
+  if (!result) return null
   return (
     <section className="activity result" aria-labelledby="result-title">
       <h2 id="result-title">Result</h2>
       <div className="panel result-panel">
-        {state.status === 'failed' && <p role="alert" className="run-error">{state.message}</p>}
-        {state.status === 'stopped' && <p>The run stopped before it produced a result.</p>}
+        <div className="result-summary">
+          <div><p className="result-note">Sample output</p>
+            <p role={result.error ? 'alert' : undefined} className={result.error ? 'run-error' : undefined}>{result.summary}</p>
+          </div>
+          {state.status === 'completed' && !result.error && <span className="badge" data-status="completed">{passedTests}</span>}
+        </div>
+        <div className="cost-line"><h3>Run cost</h3><strong>{usd(result.cost.total)}</strong></div>
+        {result.cost.breakdown.length > 0 && <dl className="tier-costs">{result.cost.breakdown.map(({ tier, amount }) => (
+          <div key={tier}><dt>{tier}</dt><dd>{usd(amount)}</dd></div>
+        ))}</dl>}
+        <dl className="destinations">
+          <div><dt>Shown to you</dt><dd>Yes</dd></div>
+          <div><dt>Merged to git <small className="agent-meta">via merge queue</small></dt><dd data-status={result.merge}>{result.merge}</dd></div>
+          <div><dt>Saved to KB</dt><dd>{result.saved ? 'Yes' : 'No'}</dd></div>
+        </dl>
+        {result.brokenBranch && <p className="run-error">Broken branch · <code>{result.brokenBranch}</code></p>}
+        {result.childId && <div className="report-note"><p>Reported to orchestrator as a new task</p>
+          <a className="text-link" href={'#run/' + encodeURIComponent(result.childId)}>Open new task</a></div>}
         {state.status === 'completed' && (
           <>
-            <div className="result-summary">
-              <div>
-                <p className="result-note">Sample output</p>
-                <p>Added email validation and covered valid and invalid inputs.</p>
-              </div>
-              <span className="badge" data-status="completed">3 tests passed</span>
-            </div>
             <h3>Files changed</h3>
             <div className="changed-files">
               {sampleChanges.map(({ path, lines }) => (

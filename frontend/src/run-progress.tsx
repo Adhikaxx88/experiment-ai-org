@@ -1,58 +1,41 @@
 import { AgentBot } from './agent-bot'
-import { runLabels, sampleAgents, type PreviewRun, type RunState } from './preview'
+import { getAgents, getCost, getLog, retryPerTier, runLabels, sampleAgents, sampleBudget, usd, type PreviewRun, type RunState } from './preview'
 
-type AgentStatus = 'waiting' | 'editing' | 'testing' | 'completed' | 'failed' | 'stopped'
-
-function getAgentStatus(state: RunState, index: number): AgentStatus {
-  if (state.status === 'completed') return 'completed'
-  if (state.phase === 'planning') return 'waiting'
-  if (state.phase === 'testing' && index === 0) return 'completed'
-  if (state.status === 'running') return state.phase
-  return state.status
-}
-
-function RunDetails({ state }: { state: RunState }) {
-  const logs = ['Planning two subtasks.']
-  if (state.phase !== 'planning') logs.push('Two agents started working in parallel.')
-  if (state.phase === 'testing') logs.push('Started the email validation tests.')
-  if (state.status === 'completed') logs.push('All tests passed.')
-  if (state.status === 'stopped') logs.push('You stopped the run.')
-  if (state.status === 'failed') logs.push(state.message)
-
+function RunDetails({ run, state, parent }: { run: PreviewRun; state: RunState; parent?: PreviewRun }) {
   return (
     <details className="panel run-details">
       <summary>Details</summary>
       <div className="details-body">
-        <h3>Subtasks</h3>
-        <ul className="agent-list">
-          {sampleAgents.map((agent, index) => {
-            const status = getAgentStatus(state, index)
-            return (
+        {parent && <p>Parent run · <a className="text-link" href={'#run/' + encodeURIComponent(parent.id)}>{parent.task}</a></p>}
+        {state.status === 'reported' ? <p>Waiting for the orchestrator to assign this task.</p> : <>
+          <h3>Subagents</h3>
+          <ul className="agent-list">
+            {getAgents(run, state).map(({ status, ...agent }) => (
               <li key={agent.name} className="agent-row">
                 <AgentBot stage={status} small />
                 <div>
                   <p className="agent-name">{agent.name}</p>
                   <p className="agent-meta">
-                    {agent.tier} tier
-                    {status !== 'waiting' && ' · 0 retries'}
-                    {status === 'completed' && ' · Evaluation passed'}
+                    {agent.tier} tier · {agent.tiers.length} {agent.tiers.length === 1 ? 'attempt' : 'attempts'}
                   </p>
+                  <p className="agent-meta">{agent.evaluator} · {agent.evaluation}</p>
+                  {agent.tiers.length > 1 && <p className="agent-meta">Attempts · {agent.tiers.join(' → ')}</p>}
                 </div>
                 <span className="badge" data-status={status}>
                   {status === 'waiting' ? 'Waiting' : runLabels[status]}
                 </span>
               </li>
-            )
-          })}
-        </ul>
-        <dl className="run-limits">
-          <div><dt>Retry limit</dt><dd>1 retry per tier</dd></div>
-          <div><dt>Budget limit</dt><dd>$0.50</dd></div>
-          <div><dt>Usage</dt><dd>{state.phase === 'planning' ? '$0.00' : '$0.04'}</dd></div>
-        </dl>
+            ))}
+          </ul>
+          <dl className="run-limits">
+            <div><dt>Retry limit</dt><dd>{retryPerTier} {retryPerTier === 1 ? 'retry' : 'retries'} per tier</dd></div>
+            <div><dt>Budget limit</dt><dd>{usd(sampleBudget)}</dd></div>
+            <div><dt>Usage</dt><dd>{usd(getCost(run, state).total)}</dd></div>
+          </dl>
+        </>}
         <h3>Run log</h3>
         <ol className="run-log">
-          {logs.map((log, index) => <li key={index}>{log}</li>)}
+          {getLog(run, state).map(log => <li key={log}>{log}</li>)}
         </ol>
       </div>
     </details>
@@ -63,10 +46,12 @@ export function RunProgress({
   run,
   state,
   onStop,
+  parent,
 }: {
   run: PreviewRun | null
   state: RunState | null
   onStop: () => void
+  parent?: PreviewRun
 }) {
   const status = state?.status === 'running' ? state.phase : (state?.status ?? 'idle')
   const label = status === 'idle' ? 'Waiting for a task' : runLabels[status]
@@ -89,7 +74,7 @@ export function RunProgress({
           </button>
         )}
       </div>
-      {run && state && <RunDetails key={run.id} state={state} />}
+      {run && state && <RunDetails key={run.id} run={run} state={state} parent={parent} />}
     </section>
   )
 }

@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { getRunState, isPreviewRunKey, readPreviewRuns, savePreviewRun, type PreviewRun } from './preview'
+import { createRun, getRunState, isEntryKey, isPreviewRunKey, outcomes, projectKnowledge, projects,
+  readEntries, readPreviewRuns, savePreviewRun, withReportedTasks, type Outcome, type PreviewRun, type ProjectId } from './preview'
+import { KnowledgeBase } from './knowledge-base'
+import { ProjectPicker } from './project-picker'
 import { RunProgress } from './run-progress'
 import { RunResult } from './run-result'
 import './styles.css'
@@ -83,26 +86,46 @@ function BackendStatusLabel() {
   )
 }
 
+function linkedRunId() {
+  return location.hash.startsWith('#run/') ? location.hash.slice(5) : null
+}
+
+function linkedProject() {
+  return projects.find(project => location.hash === '#knowledge/' + project.id)
+}
+
 function App() {
   const [historyOpen, setHistoryOpen] = useState(() => matchMedia('(min-width: 721px)').matches)
-  const [runs, setRuns] = useState(readPreviewRuns)
-  const [selectedId, setSelectedId] = useState<string | null>(() => runs[0]?.id ?? null)
+  const [storedRuns, setRuns] = useState(readPreviewRuns)
+  const [selectedId, setSelectedId] = useState<string | null>(() => linkedRunId() ?? storedRuns[0]?.id ?? null)
+  const [view, setView] = useState<'task' | 'knowledge'>(() => linkedProject() ? 'knowledge' : 'task')
+  const [draftProject, setDraftProject] = useState<ProjectId | null>(null)
+  const [kbProject, setKbProject] = useState<ProjectId>(() => linkedProject()?.id ?? projects[0].id)
+  const [entries, setEntries] = useState(readEntries)
+  const [outcome, setOutcome] = useState<Outcome>('merged')
   const [task, setTask] = useState('')
   const [now, setNow] = useState(Date.now)
   const taskInput = useRef<HTMLTextAreaElement>(null)
+  const runs = withReportedTasks(storedRuns, now)
   const selected = runs.find(({ id }) => id === selectedId) ?? null
+  const parent = selected?.parentId ? runs.find(run => run.id === selected.parentId) : undefined
+  const projectId = selected ? selected.projectId : draftProject
   const state = selected ? getRunState(selected, now) : null
-  const nextUpdate = state?.status === 'running' ? state.nextAt : null
-  const running = nextUpdate !== null
+  const running = state?.status === 'running'
+  const nextUpdate = Math.min(...storedRuns.flatMap(run => {
+    const current = getRunState(run, now)
+    return current.status === 'running' ? [current.nextAt] : []
+  }))
 
   useEffect(() => {
-    if (nextUpdate === null) return
+    if (!Number.isFinite(nextUpdate)) return
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, nextUpdate - Date.now()) + 10)
     return () => window.clearTimeout(timer)
   }, [nextUpdate])
 
   useEffect(() => {
     function syncRuns(event: StorageEvent) {
+      if (event.key === null || isEntryKey(event.key)) setEntries(readEntries())
       if (event.key === null || isPreviewRunKey(event.key)) {
         setRuns(readPreviewRuns())
         setNow(Date.now())
@@ -112,7 +135,38 @@ function App() {
     return () => window.removeEventListener('storage', syncRuns)
   }, [])
 
+  useEffect(() => {
+    function followLink() {
+      const project = linkedProject()
+      if (project) {
+        setKbProject(project.id)
+        setView('knowledge')
+        return
+      }
+      setSelectedId(linkedRunId())
+      setView('task')
+      setTask('')
+      setOutcome('merged')
+      setNow(Date.now())
+      if (matchMedia('(max-width: 720px)').matches) setHistoryOpen(false)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', followLink)
+    return () => window.removeEventListener('hashchange', followLink)
+  }, [])
+
+  function openKnowledge(id: ProjectId) {
+    history.replaceState(null, '', '#knowledge/' + id)
+    setKbProject(id)
+    setView('knowledge')
+    if (matchMedia('(max-width: 720px)').matches) setHistoryOpen(false)
+  }
+
   function selectRun(run?: PreviewRun) {
+    history.replaceState(null, '', run ? '#run/' + encodeURIComponent(run.id) : location.pathname + location.search)
+    setView('task')
+    setOutcome('merged')
+    setDraftProject(null)
     setSelectedId(run?.id ?? null)
     setTask('')
     setNow(Date.now())
@@ -125,14 +179,18 @@ function App() {
     const goal = task.trim()
     if (!goal || running) return
 
-    const id = crypto.randomUUID()
-    const startedAt = Date.now()
-    const run = { id, sessionId: selected?.sessionId ?? id, task: goal, startedAt }
+    const run = createRun(goal, projectId, outcome, selected?.sessionId)
     savePreviewRun(run)
     setRuns((previous) => [run, ...previous])
-    setSelectedId(run.id)
-    setNow(startedAt)
-    setTask('')
+    selectRun(run)
+  }
+
+  function clarify(id: ProjectId) {
+    if (!selected || selected.projectId) return
+    const updated = { ...selected, projectId: id, startedAt: Date.now() }
+    savePreviewRun(updated)
+    setRuns(previous => previous.map(run => run.id === updated.id ? updated : run))
+    setNow(updated.startedAt)
   }
 
   function stopRun() {
@@ -165,11 +223,12 @@ function App() {
                   <button
                     type="button"
                     className="history-item"
-                    aria-current={run.id === selectedId ? 'true' : undefined}
+                    aria-current={view === 'task' && run.id === selectedId ? 'true' : undefined}
                     disabled={running}
                     onClick={() => selectRun(run)}
                   >
                     <span className="history-task">{run.task}</span>
+                    {run.parentId && <span className="parent-caption">Parent · {runs.find(item => item.id === run.parentId)?.task}</span>}
                     <time dateTime={new Date(run.startedAt).toISOString()}>{runDate.format(run.startedAt)}</time>
                   </button>
                 </li>
@@ -194,14 +253,21 @@ function App() {
               <span className="sidebar-icon" aria-hidden="true" />
             </button>
             <span className="workspace-divider" aria-hidden="true" />
-            <span className="folder-icon" aria-hidden="true" />
-            <span className="sr-only">Repository</span>
-            <span>nusa</span>
+            <nav className="workspace-nav" aria-label="Workspace">
+              <button aria-current={view === 'task' ? 'page' : undefined} onClick={() => {
+                history.replaceState(null, '', selected ? '#run/' + encodeURIComponent(selected.id) : location.pathname + location.search)
+                setView('task')
+              }}>Task</button>
+              <button aria-current={view === 'knowledge' ? 'page' : undefined}
+                onClick={() => openKnowledge(view === 'task' && projectId ? projectId : kbProject)}>Knowledge base</button>
+            </nav>
           </div>
           <ThemePicker />
         </header>
 
         <main className="main">
+          {view === 'knowledge' ? <KnowledgeBase key={kbProject} projectId={kbProject} onProject={openKnowledge}
+            entries={projectKnowledge(kbProject, entries, runs, now)} onAdd={entry => setEntries(prev => [entry, ...prev])} /> : <>
           <div className="intro">
             <div className="preview-label">
               <span className="badge">Preview</span>
@@ -210,7 +276,25 @@ function App() {
             <h1>What should Nusa work on?</h1>
           </div>
 
-          <form className="panel composer" onSubmit={startRun}>
+          {selected && state?.status === 'clarifying' ? (
+            <section className="panel question" aria-labelledby="clarify-title">
+              <p className="result-note">Orchestrator</p><h2 id="clarify-title">Which project is this for?</h2>
+              <p className="run-task">{selected.task}</p>
+              <div className="project-options">{projects.map(project => (
+                <button className="quiet-button" key={project.id} onClick={() => clarify(project.id)}>
+                  {project.name}<span className="agent-meta">{project.repo}</span>
+                </button>
+              ))}</div>
+            </section>
+          ) : <form className="panel composer" onSubmit={startRun}>
+            <div className="composer-fields">
+              <ProjectPicker value={projectId} optional={!selected} onChange={setDraftProject} disabled={!!selected} />
+              <label className="field">Preview outcome
+                <select value={running ? selected?.outcome : outcome} disabled={running} onChange={e => setOutcome(outcomes.find(o => o.id === e.target.value)?.id ?? 'merged')}>
+                  {outcomes.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            </div>
             <label className="sr-only" htmlFor="task">Describe a task</label>
             <textarea
               id="task"
@@ -234,10 +318,11 @@ function App() {
                 Run task <span aria-hidden="true">↗</span>
               </button>
             </div>
-          </form>
+          </form>}
 
-          <RunProgress run={selected} state={state} onStop={stopRun} />
-          {selected && state && state.status !== 'running' && <RunResult key={selected.id} state={state} />}
+          {state?.status !== 'clarifying' && <RunProgress run={selected} state={state} parent={parent} onStop={stopRun} />}
+          {selected && state && <RunResult key={selected.id} run={selected} state={state} />}
+          </>}
         </main>
       </div>
     </div>
