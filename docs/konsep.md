@@ -4,6 +4,14 @@ Dalam desain PDF terbaru, user mengirim dan menghentikan task, mengelola knowled
 
 Setiap task menentukan project target saat masuk. Jika target belum jelas, orchestrator bertanya kepada user. Untuk task yang bisa dibagi, orchestrator menyusun rencana dan mendelegasikan bagian-bagiannya ke subagent.
 
+## Mencoba alur di Preview
+
+Di **Task**, pilih project beserta repo atau biarkan **Choose later**. Kirim instruksi tanpa project untuk membuka pertanyaan **Which project is this for?** Run menunggu sampai user memilih project. Follow-up memakai sesi dan project yang sama. **New session** membuka pilihan project lagi.
+
+**Preview outcome** menentukan contoh yang ingin dilihat. Buka **Details** untuk membaca tier, urutan attempt, dan penilaian evaluator masing-masing subagent. Pada contoh retry habis, subagent tes mencoba Medium, mengulang dengan context sebelumnya, lalu melakukan hal yang sama di Large. Pada contoh branch rusak, kedua evaluator lolos tetapi tes gabungan gagal. Kedua contoh menautkan task baru ke run induk melalui **History** dan **Details**. Task yang dilaporkan menunggu orchestrator.
+
+**Result** menampilkan total biaya sampel, rincian per tier, dan status **Shown to you**, **Merged to git**, serta **Saved to KB**. Buka **Knowledge base** untuk mencari dokumen, catatan, prompt, atau output per project. Output menyimpan label **OK** atau **Error** dan tautan ke run asal. Di Preview, user bisa menambah catatan atau membaca file teks dan Markdown dari perangkat. Riwayat dan entri ini tersimpan di browser. Eksekusi agent, merge Git, dan ingest KB di backend masih direncanakan.
+
 ## Kapan memakai beberapa agent
 
 Pilih single-agent ketika pekerjaan saling bergantung erat atau perlu mengubah bagian kode yang sama. Pilih multi-agent ketika task bisa dipecah menjadi bagian mandiri yang bisa dikerjakan dan diuji secara terpisah. Dua perbaikan di modul yang berbeda bisa berjalan paralel jika keduanya tidak saling membutuhkan hasil. Orchestrator menerapkan aturan ini saat call planning.
