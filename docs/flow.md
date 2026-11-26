@@ -71,7 +71,7 @@ Step 1 mempertahankan **Stop run** sebagai fitur frontend. Penghentian run live 
 
 ## Kontrol yang direncanakan selama run
 
-- **Step 12.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
 - **Step 6.** LiteLLM akan menegakkan budget gateway. Spare margin masih **TBD**. Agent akan menegakkan batas biaya per run. LangSmith akan mencatat model, token, dan biaya tiap panggilan.
+- **Step 12.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
 
 Urutan implementasi ada di [roadmap](roadmap.md). Pembagian service dan penyimpanannya ada di [arsitektur](arsitektur.md).
