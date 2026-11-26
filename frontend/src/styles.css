@@ -1,6 +1,27 @@
 @import "tailwindcss";
 @import "./theme.css";
 
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("./fonts/google-sans-flex.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("./fonts/google-sans-code.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, monospace;
+}
+
 :root {
   --shadow: 0 2px 4px var(--shadow-color);
   --r-sm: 8px;
@@ -9,14 +30,14 @@
   --gutter: clamp(16px, 4vw, 40px);
 }
 
-body { background: var(--page); color: var(--text); font: 400 0.9375rem/1.5 "Inter", "Segoe UI", system-ui, sans-serif; }
+body { background: var(--page); color: var(--text); font: 400 0.9375rem/1.5 var(--font-sans); }
 button, select, summary { cursor: pointer; }
 button:disabled, select:disabled { cursor: default; }
 button, a, select, summary { -webkit-tap-highlight-color: transparent; }
 :where(button, a, summary, select, input, textarea, pre):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button, select { transition: background-color 140ms, border-color 140ms; }
 h1, h2, h3, strong, b, dt + dd, .brand, button { font-weight: 600; }
-h1 { font: 400 clamp(2rem, 4vw, 3rem)/1.12 "Instrument Serif", Georgia, serif; letter-spacing: -0.045em; text-wrap: balance; }
+h1 { font: 400 clamp(2rem, 4vw, 3rem)/1.12 var(--font-sans); letter-spacing: -0.045em; text-wrap: balance; }
 h2 { font-size: 1.0625rem; }
 h3 { font-size: 0.875rem; }
 
