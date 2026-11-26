@@ -1,4 +1,6 @@
 .env
+/backups/
+/deepagents/
 .venv/
 __pycache__/
 frontend/dist/

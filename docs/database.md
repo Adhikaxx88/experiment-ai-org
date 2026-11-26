@@ -39,7 +39,7 @@ Setiap dependency unik dan hanya boleh menunjuk ke subtask lain. Nomor percobaan
 
 ## Schema yang ditambahkan di revisi 0003 dan 0004
 
-Revisi baru tersedia di repo. Volume database asli masih di revisi `0002`. Semua kolom tambahan di `runs` dan `subtask_attempts` menerima `NULL` agar baris lama tetap bisa dibaca.
+Database aktif di volume `nusa_postgres_pgvector_data` sudah mencapai revisi `0004`. Volume Alpine lama dipertahankan di revisi `0002`. Semua kolom tambahan di `runs` dan `subtask_attempts` menerima `NULL` agar baris lama tetap bisa dibaca.
 
 | Revisi dan tabel | Kolom | Kegunaan |
 | --- | --- | --- |
@@ -93,11 +93,29 @@ Downgrade ke `0002` menghapus tabel dan kolom yang ditambahkan oleh `0003` dan `
 | `kb_documents` | `id`, `project_id` ke `projects.id`, `source` dengan pilihan `history`, `document`, `user_input`, `agent_output`. `status` `ok` atau `error` untuk output agent. `run_id` dan `session_id` menunjuk ke `runs.id` dan `sessions.id` sebagai sumber jika ada. | Belum tersedia |
 | `kb_chunks` | `id`, `document_id` ke `kb_documents.id`, `chunk_no`, `content`, dan `embedding` bertipe vektor. Satu dokumen bisa punya banyak potongan. | Belum tersedia |
 
-KB masih menunggu tiga hal.
+Pemilihan model embedding dan dimensi vektor dilakukan saat implementasi Step 13. Tabel dan isi KB backend belum dibuat.
 
-1. Image saat ini `postgres:16-alpine` tanpa pgvector. Kandidat mayor 16 adalah `pgvector/pgvector:pg16`. [Compose](../compose.yaml) · [Tag resmi pgvector](https://github.com/pgvector/pgvector#docker)
-2. Dimensi kolom `embedding` mengikuti model embedding yang dipilih. Model dan dimensi masih **TBD**.
-3. Rollout memakai dump lalu restore database `litellm` dan `nusa` ke volume baru. Volume Alpine yang sekarang tetap tersimpan untuk rollback.
+### Uji restore pgvector
+
+Pada 26 November 2026, volume Compose `nusa_postgres_data` menjalankan PostgreSQL 16.15 Alpine dengan Alembic `0002`. Restore memakai image `pgvector/pgvector:pg16` (PostgreSQL 16.15 Debian) dan volume baru `nusa_postgres_pgvector_data`.
+
+1. Dengan seluruh service aplikasi berhenti, jalankan hanya Postgres sumber. Catat jumlah baris tiap tabel dengan `count(*)` dan periksa sesi lain yang bisa menulis.
+2. Gunakan `pg_dump -U litellm -Fc --create -d <database>` untuk `litellm` dan `nusa`. Simpan stdout sebagai byte ke host. Dump, daftar isi dari `pg_restore --list`, dan hitungan baris tersimpan di `backups/20261126-214949/` yang diabaikan Git.
+3. Inisialisasi volume tujuan dengan superuser `litellm` dan database awal `postgres`. Salin role memakai `pg_dumpall --roles-only` melalui memori. Lewati perintah pembuatan role `litellm` yang sudah ada dan pertahankan atribut role serta verifier password asli. Jalankan `pg_restore --exit-on-error --create -U litellm -d postgres` untuk masing-masing dump.
+4. Cocokkan owner database, ekstensi awal, revisi Alembic dan jumlah baris per tabel. Salinan identik pada 108 tabel LiteLLM (235 baris) dan 5 tabel Nusa (1 baris). Jalankan `CREATE EXTENSION IF NOT EXISTS vector` di `nusa`. Uji jarak dengan dua baris di tabel sementara dalam transaksi, lalu lakukan rollback. Hasil jarak L2 adalah 1 dan 5. Database `litellm` hanya memiliki `plpgsql`.
+5. Setelah restore di revisi `0002` lolos, hentikan Postgres sementara dan arahkan service `postgres` ke image serta volume baru. Jalankan `docker compose up -d --no-deps --wait postgres` dan periksa mount serta revisi sebelum memulai service lain.
+6. Dengan persetujuan untuk volume baru, jalankan `docker compose up -d --no-deps migrate` lalu `docker wait nusa-migrate-1`. Exit code `0` dan revisi `0004` mengonfirmasi upgrade. Tabel baru `projects`, `merge_batches`, dan `merge_batch_items` kosong. Seluruh 113 tabel asal masih cocok hitungan barisnya.
+7. Mulai LiteLLM, agent, dan frontend. Periksa keempat healthcheck, status koneksi DB di LiteLLM, respons agent pada `/health` dan `/ready`, serta frontend pada `/` dan `/api/health`. Hentikan kembali service untuk memulihkan kondisi semula.
+
+Hitungan sebelum backup, setelah restore, setelah migrasi, dan setelah penghentian service disimpan masing-masing dalam `rows-before.json`, `rows-restored.json`, `rows-after-migrate.json`, dan `rows-after-health.json` di folder backup. Satu baris `LiteLLM_ProxyWorkerHeartbeat` masih ada setelah restore dan migrasi. Tabel ini mencatat worker aktif. LiteLLM v1.110.2 membersihkan baris worker saat shutdown dan memangkas heartbeat yang kedaluwarsa. Penurunan dari satu baris ke nol setelah uji operasional konsisten dengan perilaku ini. Hitungan semua tabel lain tetap sama. [Kode heartbeat](https://github.com/BerriAI/litellm/blob/v1.110.2/litellm/proxy/db/proxy_worker_heartbeat.py#L23-L52) · [Handler shutdown](https://github.com/BerriAI/litellm/blob/v1.110.2/litellm/proxy/proxy_server.py#L1441-L1447)
+
+Simpan volume Alpine `nusa_postgres_data` dan backup sampai knowledge base Step 13 terverifikasi berfungsi di volume baru. Pertahankan `/backups/` di `.gitignore` karena dump LiteLLM dapat memuat konfigurasi atau kredensial.
+
+**Pemeriksaan integritas di volume baru.** Sebelum menjalankan job migrasi, pastikan revisi hasil restore adalah `0002` dan daftar tabel beserta hitungan setiap tabel cocok dengan catatan sebelum backup. Hentikan proses jika salah satu berbeda. Pada revisi `0004`, keempat tabel kerja lama masih kosong. Uji dengan role aplikasi `nusa` di dalam transaksi memastikan 10 kolom baru di `runs` dan 5 kolom baru di `subtask_attempts` menerima `NULL` saat insert hanya mengisi kolom lama.
+
+Insert dengan relasi valid berhasil. Status ilegal pada `merge_batches` dan `merge_batch_items` ditolak dengan SQLSTATE `23514`. Referensi ke project yang tidak ada pada `runs` dan `merge_batches` ditolak dengan `23503`. Setelah `ROLLBACK`, jumlah baris setiap tabel Nusa sama dengan sebelum pengujian.
+
+**Pemulihan volume lama.** Hentikan penulisan sebelum mengalihkan Compose kembali ke `postgres:16-alpine` dan `nusa_postgres_data`. Volume ini mencerminkan kondisi sebelum peralihan. Jika sudah ada penulisan aplikasi baru, simpan dan rekonsiliasi data tersebut sebelum rollback. Untuk mempertahankan revisi `0002`, gunakan checkout kode dan direktori migrasi dari sebelum `0003` dan `0004`. Job normal menerapkan `head` dari checkout tersebut. [Job migrasi](../migration/upgrade.py) · [Readiness](../backend/agent.py)
 
 ### Hasil benchmark (Step 7)
 

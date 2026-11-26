@@ -2,7 +2,7 @@ name: nusa
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: litellm
       POSTGRES_DB: litellm
@@ -10,7 +10,7 @@ services:
     ports:
       - "127.0.0.1:1029:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_pgvector_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litellm", "-d", "litellm"]
       interval: 5s
@@ -98,4 +98,4 @@ services:
       retries: 5
 
 volumes:
-  postgres_data:
+  postgres_pgvector_data:

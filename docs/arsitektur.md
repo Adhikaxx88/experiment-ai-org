@@ -9,9 +9,11 @@ PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* menetapk
 | `frontend` | React, TypeScript, Vite, Tailwind | `1729` | Menampilkan workspace, run Preview, dan status backend. Proxy Vite meneruskan `/api/*` ke `agent`. |
 | `agent` | Python 3.12, FastAPI, Uvicorn, SQLAlchemy, psycopg | `4675` | Menjawab `/health`, mengecek tabel `runs` lewat `/ready`, dan menyediakan Swagger di `/docs`. |
 | `litellm` | LiteLLM Proxy | `1234` | Terhubung ke Postgres dan menyediakan UI admin. Daftar model masih kosong. |
-| `postgres` | `postgres:16-alpine` | `1029` | Menyimpan database `litellm` dan `nusa` di volume `nusa_postgres_data`. Ekstensi `vector` belum aktif di database `nusa`. |
+| `postgres` | `pgvector/pgvector:pg16` | `1029` | PostgreSQL 16.15 Debian menyimpan `litellm` dan `nusa` pada volume `nusa_postgres_pgvector_data`. Ekstensi `vector` 0.8.6 aktif hanya di `nusa`. |
 
 `migrate` menjalankan bagian migrasi dari Step 1. Job ini menyiapkan database `nusa`, menerapkan migrasi, lalu keluar dengan status `Exited (0)` jika berhasil.
+
+Pada 26 November 2026, Compose beralih ke volume hasil restore setelah hitungan baris dan revisi `0002` terverifikasi. Job migrasi kemudian menerapkan revisi `0003` dan `0004` pada volume baru. Volume Alpine `nusa_postgres_data` disimpan di revisi `0002`. Tabel KB masih direncanakan. [Catatan restore](database.md#uji-restore-pgvector)
 
 ```mermaid
 flowchart LR
@@ -45,7 +47,7 @@ PDF mempertahankan empat container runtime saat fitur KB ditambahkan. Job migras
 | Container | Peran dalam desain PDF |
 | --- | --- |
 | `litellm` | Gateway untuk alias `small`, `medium`, `large`, dan alias model embedding lewat API provider. LiteLLM mencatat spend dan menegakkan budget cap. |
-| `postgres` | Menyimpan data gateway, checkpoint LangGraph, dan knowledge base (KB) per project. Step 13 mengganti image Postgres dengan image yang menyertakan pgvector. |
+| `postgres` | Menyimpan data gateway, checkpoint LangGraph, dan knowledge base (KB) per project. Infrastruktur pgvector Step 13 sudah tersedia. Penyimpanan checkpoint dan tabel KB masih direncanakan. |
 | `agent` | Menyediakan API aplikasi. Orchestrator, subagent dengan evaluator masing-masing, scheduler, quality loop, merge queue, serta ingest dan pencarian KB berjalan di container ini. |
 | `frontend` | Antarmuka web untuk mengirim task, memakai **Stop run**, mengelola KB, dan membaca hasil serta biaya run melalui API di `agent`. **Stop run** saat ini hanya bekerja di Preview. |
 
