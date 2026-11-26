@@ -7,11 +7,15 @@ import { ProjectPicker } from './project-picker'
 import { RunProgress } from './run-progress'
 import { RunResult } from './run-result'
 import { Bot } from './bot'
+import favicon from './favicon.svg?raw'
+import themeTokens from './theme.css?inline'
 import './styles.css'
 import './bot.css'
 
 const themes = ['system', 'light', 'dark'] as const
 type Theme = (typeof themes)[number]
+// A favicon is a separate SVG document and cannot inherit the page's custom properties.
+const iconWithTokens = favicon.replace('</svg>', '<style>' + themeTokens + '</style></svg>')
 type BackendStatus = 'checking' | 'connected' | 'unavailable'
 
 const backendLabels: Record<BackendStatus, string> = {
@@ -45,6 +49,9 @@ function ThemePicker() {
 
   return (
     <div className="theme-picker" role="group" aria-label="Theme">
+      <link rel="icon" type="image/svg+xml" href={'data:image/svg+xml,' + encodeURIComponent(
+        iconWithTokens.replace('<svg ', '<svg data-theme="' + theme + '" '),
+      )} />
       {themes.map((choice) => (
         <button
           key={choice}
@@ -311,7 +318,7 @@ function App() {
 
           {selected && state?.status === 'clarifying' ? (
             <section className="panel question" aria-labelledby="clarify-title">
-              <div className="bot-line"><Bot state="asking" size="md" />
+              <div className="bot-line"><div className="bot-stage"><Bot state="asking" size="lg" /></div>
                 <div aria-live="polite"><p className="result-note">Orchestrator</p><h2 id="clarify-title">Which project is this for?</h2></div>
               </div>
               <p className="run-task">{selected.task}</p>

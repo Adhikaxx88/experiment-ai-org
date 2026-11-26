@@ -2,10 +2,11 @@
 .bot[data-size="sm"] { width: 40px; height: 36px; }
 .bot[data-size="md"] { width: 60px; height: 56px; }
 .bot[data-size="lg"] { width: 96px; height: 88px; }
-.bot-shell { fill: var(--panel); }
+.bot-shell { fill: var(--panel); stroke: var(--bot-outline); }
+.bot-face { stroke: var(--text); }
 .antenna-tip { fill: var(--accent); stroke: var(--accent); }
 .bot-detail, .question-mark { stroke: var(--accent); }
-.prop-fill { fill: var(--accent-soft); }
+.prop-fill, .bot-thumb { fill: var(--accent-soft); }
 .bot-head { transform-origin: 42px 55px; }
 .bot-eyes { transform-origin: 42px 40px; }
 .bot[data-state="asking"] .bot-head { transform: rotate(-9deg); }
