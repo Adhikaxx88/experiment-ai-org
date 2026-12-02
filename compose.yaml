@@ -79,7 +79,24 @@ services:
     volumes:
       - ./backend:/app/backend:ro
       - ./migration:/app/migration:ro
-    command: ["python", "-m", "migration.upgrade"]
+    command:
+      - python
+      - -c
+      - |
+        import os
+        import psycopg
+        from backend.database import database_url
+        from migration.upgrade import upgrade
+
+        upgrade()
+        target = database_url()
+        with psycopg.connect(
+            host=target.host, port=target.port, dbname=target.database,
+            user=os.environ["POSTGRES_ADMIN_USER"],
+            password=os.environ["POSTGRES_ADMIN_PASSWORD"], connect_timeout=5,
+        ) as connection:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext('nusa:pgvector'))")
+            connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
   frontend:
     build: ./frontend
