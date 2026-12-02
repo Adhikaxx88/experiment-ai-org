@@ -1,0 +1,19 @@
+services:
+  fake:
+    entrypoint: ["python", "-B", "-m", "gateway.cost_trace_fakes", "provider"]
+    environment:
+      PYTHONPATH: /:/fixtures
+    volumes:
+      - ${GATEWAY_SLICE_PATH:?required}:/gateway:ro
+
+  trace:
+    image: nusa-foundation-t04-agent
+    entrypoint: ["python", "-B", "-m", "gateway.cost_trace_fakes", "receiver"]
+    environment:
+      PYTHONPATH: /
+      PYTHONDONTWRITEBYTECODE: "1"
+      DATABASE_URL: postgresql://fixture:fixture@postgres:5432/fixture
+      LITELLM_MASTER_KEY: sk-local-budget-fixture
+    volumes:
+      - ${GATEWAY_SLICE_PATH:?required}:/gateway:ro
+      - ${GATEWAY_CONTRACTS_PATH:?required}:/contracts:ro
