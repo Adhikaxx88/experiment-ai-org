@@ -34,3 +34,25 @@ docker compose -p nusa-t02-native -f docker/fixtures/budget-compose.yaml down
 In the tested image, `litellm/proxy/auth/user_api_key_auth.py` passes `general_settings.fail_closed_budget_enforcement` to the native reservation path. With strict enforcement off, `_apply_over_budget_reservation_policy` in `litellm/proxy/spend_tracking/budget_reservation.py` can lower a hold to the remaining balance. That is consistent with the observed dispatch. The same source exposes a strict branch that should reject when the full estimate does not fit. It is the smallest follow-up to validate after approval. If it fails the required cases, enforce an atomic check and reservation in a proxy pre-call callback or a wrapper shared by every model call, with reconciliation to actual cost afterward.
 
 Testing stopped after the over-cap request was dispatched. Strict mode remains untested. T05-a and Phase 1 remain held pending Adhika's decision.
+
+### T02 recovery · Native strict mode
+
+**Pass in the isolated fixture.** LiteLLM `v1.110.2` ran with `general_settings.fail_closed_budget_enforcement: true`. The active Compose and model settings were unchanged.
+
+| Case | Observable result |
+| --- | --- |
+| USD 1.98 spent, USD 0.05 requested, USD 2.00 cap | HTTP 422 `budget_exceeded`, reported estimate USD 0.05, zero fake-provider calls. |
+| Two concurrent USD 0.05 requests on one key at USD 1.95 | The fake provider paused the first response. The second request returned HTTP 422 `budget_exceeded` at reported spend USD 2.00 while the first was still pending. Exactly one downstream call. After release, the first returned HTTP 200. |
+| Settlement | The first response reported one output token. Key spend moved from USD 1.95 to USD 1.9505, the fixture's USD 0.0005 actual cost. A subsequent USD 0.0495 request on the same key returned HTTP 200, bringing the downstream count to two. This shows the original USD 0.05 hold no longer consumed capacity. |
+
+From the repository root in PowerShell:
+
+```powershell
+$env:COMPOSE_DISABLE_ENV_FILE = '1'
+$env:BUDGET_FIXTURE_CONFIG = 'budget-strict.yaml'
+docker compose -p nusa-t02-strict -f docker/fixtures/budget-compose.yaml up -d --pull never --wait --wait-timeout 150
+docker compose -p nusa-t02-strict -f docker/fixtures/budget-compose.yaml exec -T proxy python -u /fixtures/budget_probe.py strict
+docker compose -p nusa-t02-strict -f docker/fixtures/budget-compose.yaml down
+```
+
+The strict probe exited 0. Use the native strict path for this tested configuration. The fallback guard was unnecessary. T05-a and Phase 1 remain held for PM verification.
