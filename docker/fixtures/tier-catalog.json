@@ -1,0 +1,162 @@
+[
+  {
+    "tier": "small",
+    "name": "Qwen3.7 Flash",
+    "deck": "0.040",
+    "cache": ".006",
+    "input": ".028",
+    "output": ".11",
+    "source": "qwen-flash",
+    "basis": "Global <=32K, implicit cache"
+  },
+  {
+    "tier": "small",
+    "name": "DeepSeek V4 Flash 0731",
+    "deck": "0.056",
+    "cache": ".022",
+    "input": ".22",
+    "output": ".66",
+    "source": "qwen+cache",
+    "basis": "Alibaba Singapore off-peak snapshot"
+  },
+  {
+    "tier": "small",
+    "name": "Gemini 2.5 Flash-Lite",
+    "deck": "0.067",
+    "cache": ".01",
+    "input": ".10",
+    "output": ".40",
+    "source": "google",
+    "basis": "Standard text"
+  },
+  {
+    "tier": "small",
+    "name": "Claude Haiku 5.5",
+    "deck": "0.077",
+    "cache": ".01",
+    "input": ".10",
+    "output": ".50",
+    "source": "claude",
+    "basis": "Standard global <=100K"
+  },
+  {
+    "tier": "small",
+    "name": "GPT-6 Luna",
+    "deck": "0.077",
+    "cache": ".01",
+    "input": ".10",
+    "output": ".50",
+    "source": "luna",
+    "basis": "Standard"
+  },
+  {
+    "tier": "small",
+    "name": "GPT-5 nano",
+    "deck": "0.085",
+    "cache": ".005",
+    "input": ".05",
+    "output": ".40",
+    "source": "nano",
+    "basis": "Standard"
+  },
+  {
+    "tier": "small",
+    "name": "DeepSeek V4.1 Flash 1017",
+    "deck": "0.187",
+    "cache": ".006",
+    "input": ".30",
+    "output": "1.20",
+    "source": "deepseek",
+    "basis": "Peak"
+  },
+  {
+    "tier": "medium",
+    "name": "Qwen3.5 Plus",
+    "deck": "0.600",
+    "cache": ".023",
+    "input": ".115",
+    "output": ".688",
+    "source": "qwen+cache",
+    "basis": "<=128K, implicit cache at 20%"
+  },
+  {
+    "tier": "medium",
+    "name": "DeepSeek V4 Pro",
+    "deck": "0.688",
+    "cache": ".044",
+    "input": "1.32",
+    "output": "3.96",
+    "source": "deepseek",
+    "basis": "V4-Pro-0813 peak"
+  },
+  {
+    "tier": "medium",
+    "name": "GPT-6.1 Terra",
+    "deck": "0.735",
+    "cache": ".05",
+    "input": "1",
+    "output": "5",
+    "source": "openai",
+    "basis": "Standard"
+  },
+  {
+    "tier": "medium",
+    "name": "Qwen4 Max",
+    "deck": "0.799",
+    "cache": null,
+    "input": "1.413",
+    "output": "4.24",
+    "source": "qwen+cache",
+    "basis": "Global. Separate cache price exists, exact rate unverified"
+  },
+  {
+    "tier": "large",
+    "name": "GPT-6.1 Sol",
+    "deck": "1.470",
+    "cache": ".10",
+    "input": "2",
+    "output": "10",
+    "source": "openai",
+    "basis": "Standard"
+  },
+  {
+    "tier": "large",
+    "name": "Claude Sonnet 5.5",
+    "deck": "1.470",
+    "cache": ".10",
+    "input": "2",
+    "output": "10",
+    "source": "claude",
+    "basis": "Standard global"
+  },
+  {
+    "tier": "large",
+    "name": "Gemini 3.1 Pro",
+    "deck": "1.740",
+    "cache": ".20",
+    "input": "2",
+    "output": "12",
+    "source": "google",
+    "basis": "3.1 Pro Preview, standard <=200K"
+  },
+  {
+    "tier": "large",
+    "name": "Gemini 4 Neon",
+    "deck": "2.205",
+    "cache": ".15",
+    "input": "3",
+    "output": "15",
+    "source": "google",
+    "basis": "Standard"
+  },
+  {
+    "tier": "large",
+    "name": "Claude Opus 5.5",
+    "deck": "2.940",
+    "cache": ".20",
+    "input": "4",
+    "output": "20",
+    "source": "claude",
+    "basis": "Standard global"
+  }
+]

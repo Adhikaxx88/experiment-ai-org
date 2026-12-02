@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: fixture
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fixture", "-d", "fixture"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  fake:
+    image: nusa-foundation-t04-agent
+    entrypoint: ["python", "/fixtures/budget_probe.py", "serve"]
+    volumes:
+      - .:/fixtures:ro
+
+  proxy:
+    image: docker.litellm.ai/berriai/litellm:v1.110.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake:
+        condition: service_started
+    command: ["--config", "/fixtures/${BUDGET_FIXTURE_CONFIG:-budget-config.yaml}", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://fixture:fixture@postgres:5432/fixture
+      LITELLM_MASTER_KEY: sk-local-budget-fixture
+      LITELLM_SALT_KEY: local-budget-fixture-salt
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    volumes:
+      - .:/fixtures:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:4000/health/readiness', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      start_period: 90s
+      retries: 6
+
+networks:
+  default:
+    internal: true
