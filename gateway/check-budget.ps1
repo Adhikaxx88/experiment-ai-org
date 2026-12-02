@@ -1,6 +1,7 @@
 param(
     [switch]$EarlySlice,
-    [ValidateSet('roles', 'window')][string]$ExpandedScenario
+    [ValidateSet('roles', 'window')][string]$ExpandedScenario,
+    [switch]$NearBoundary
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,6 +9,10 @@ $PSNativeCommandUseErrorActionPreference = $false
 
 if ($EarlySlice -and $ExpandedScenario) {
     throw 'Choose either EarlySlice or ExpandedScenario'
+}
+
+if ($NearBoundary -and $ExpandedScenario -ne 'window') {
+    throw 'NearBoundary requires ExpandedScenario window'
 }
 
 $project = 'nusa-gateway-t08-' + [guid]::NewGuid().ToString('N')
@@ -46,7 +51,7 @@ try {
 
     if ($ExpandedScenario -eq 'window') {
         $timed = $strict.Replace("general_settings:", "general_settings:`n  proxy_budget_rescheduler_min_time: 2`n  proxy_budget_rescheduler_max_time: 2`n  proxy_batch_write_at: 30")
-        $windowCap = "litellm_settings:`n  max_budget: 0.00075`n  budget_duration: 90s`n"
+        $windowCap = "litellm_settings:`n  max_budget: 0.00075`n  budget_duration: 120s`n"
         [IO.File]::WriteAllText((Join-Path $fixture 'budget-window.yaml'), $timed + "`n" + $windowCap)
     }
 
@@ -56,6 +61,9 @@ try {
         $probe = @('-m', 'gateway.budget_stop_probe')
         if ($ExpandedScenario) {
             $probe = @('-m', 'gateway.budget_window_probe', $ExpandedScenario)
+        }
+        if ($NearBoundary) {
+            $probe += '--near-boundary'
         }
         if ($EarlySlice) {
             docker @compose exec -T proxy python -u /fixtures/budget_probe.py strict

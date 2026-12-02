@@ -19,6 +19,11 @@ MODEL = "budget-fixture"
 PROXY = "http://127.0.0.1:4000"
 ACTUAL = Decimal("0.0005")
 GLOBAL_CAP = Decimal("0.00075")
+WINDOW_DURATION = "120s"
+WINDOW_WAIT_TIMEOUT = 130
+# The proxy flushes every 30 to 35 seconds. Allow for a skipped flush.
+SETTLEMENT_TIMEOUT = 75
+MIN_WINDOW_HEADROOM = SETTLEMENT_TIMEOUT + 10
 
 
 def eventually(read, matches, seconds, description):
@@ -96,12 +101,17 @@ def proxy_checkpoint(connection):
 def checkpoint(connection, label, http):
     state = proxy_checkpoint(connection)
     now, spend, cap, duration, reset_at = state
-    assert cap == GLOBAL_CAP and duration == "90s"
+    assert cap == GLOBAL_CAP and duration == WINDOW_DURATION
     print(
         f"{label} utc={now.isoformat()} reset_at={reset_at.isoformat()} "
         f"spend={spend} cap={cap} duration={duration} http={http} fake_calls={len(provider_calls())}"
     )
     return state
+
+
+def window_seconds_left(state):
+    now, _, _, _, reset_at = state
+    return (reset_at - now).total_seconds()
 
 
 def check_window(gateway):
@@ -113,15 +123,33 @@ def check_window(gateway):
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
         read = lambda: proxy_checkpoint(connection)
         eventually(read, lambda row: row is not None and row[4] is not None, 10, "proxy budget row")
+        if "--near-boundary" in sys.argv[2:]:
+            eventually(
+                read, lambda row: 0 < window_seconds_left(row) <= 40,
+                WINDOW_WAIT_TIMEOUT, "startup in the last 40 seconds of a native window",
+            )
+            checkpoint(connection, "near-boundary-start", "-")
+        observed = checkpoint(connection, "window-observed", "-")
+        assert observed[1] == 0
+        if window_seconds_left(observed) < MIN_WINDOW_HEADROOM:
+            # Wait for the scheduler to advance the actual DB window before dispatch.
+            checkpoint(connection, "window-waiting-for-reset", "-")
+            eventually(
+                read,
+                lambda row: row[4] > observed[4] and row[1] == 0
+                and window_seconds_left(row) >= MIN_WINDOW_HEADROOM,
+                WINDOW_WAIT_TIMEOUT, "fresh native window with settlement headroom",
+            )
         now, spend, _, _, boundary = checkpoint(connection, "window-start", "-")
-        assert spend == 0 and (boundary - now).total_seconds() > 40
+        assert spend == 0 and len(provider_calls()) == 0
+        assert (boundary - now).total_seconds() > SETTLEMENT_TIMEOUT
 
         first_id = call(gateway, keys[0], "window-run-a", 1)
         checkpoint(connection, "window-run-a", 200)
         second_id = call(gateway, keys[1], "window-run-b", 1)
         checkpoint(connection, "window-run-b", 200)
         assert first_id != second_id and len(provider_calls()) == 2
-        eventually(read, lambda row: row[1] == ACTUAL * 2, 45, "aggregate from two run keys")
+        eventually(read, lambda row: row[1] == ACTUAL * 2, SETTLEMENT_TIMEOUT, "aggregate from two run keys")
         now, _, _, _, reset_at = checkpoint(connection, "window-aggregate", "-")
         assert now < reset_at == boundary and [key_spend(key) for key in keys] == [ACTUAL, ACTUAL]
 
@@ -129,16 +157,19 @@ def check_window(gateway):
         now, _, _, _, reset_at = checkpoint(connection, "window-refusal", 422)
         assert now < reset_at == boundary and len(provider_calls()) == 2
 
-        eventually(read, lambda row: row[4] > boundary and row[1] == 0, 100, "native scheduled reset")
+        eventually(read, lambda row: row[4] > boundary and row[1] == 0, WINDOW_WAIT_TIMEOUT, "native scheduled reset")
         now, _, _, _, reset_at = checkpoint(connection, "next-window-reset", "-")
         assert boundary <= now < reset_at
+        assert (reset_at - now).total_seconds() > SETTLEMENT_TIMEOUT
+        next_boundary = reset_at
         assert [key_spend(key) for key in keys] == [ACTUAL, ACTUAL]
 
         third_id = call(gateway, keys[0], "next-window-run-a", 1)
         checkpoint(connection, "next-window-admitted", 200)
         assert third_id not in {first_id, second_id} and len(provider_calls()) == 3
-        eventually(read, lambda row: row[1] == ACTUAL, 45, "next-window settlement")
-        checkpoint(connection, "next-window-settled", "-")
+        eventually(read, lambda row: row[1] == ACTUAL, SETTLEMENT_TIMEOUT, "next-window settlement")
+        now, _, _, _, reset_at = checkpoint(connection, "next-window-settled", "-")
+        assert now < reset_at == next_boundary
         assert [key_spend(key) for key in keys] == [ACTUAL * 2, ACTUAL]
 
 
