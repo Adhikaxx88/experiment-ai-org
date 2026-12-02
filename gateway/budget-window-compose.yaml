@@ -1,0 +1,7 @@
+services:
+  fake:
+    entrypoint: ["python", "-B", "-m", "gateway.budget_window_provider"]
+    environment:
+      PYTHONPATH: /:/fixtures
+    volumes:
+      - ${GATEWAY_SLICE_PATH:?required}:/gateway:ro

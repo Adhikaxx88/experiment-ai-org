@@ -1,0 +1,3 @@
+litellm_settings:
+  max_budget: 0.00025
+  budget_duration: 30d
