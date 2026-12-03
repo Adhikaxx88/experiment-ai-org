@@ -15,6 +15,10 @@ class BudgetStop(Exception):
     """Gateway refused dispatch under the run cap."""
 
 
+class ProposalError(Exception):
+    """Execution returned no usable candidate."""
+
+
 @dataclass(frozen=True)
 class Candidate:
     patch: str
@@ -24,8 +28,8 @@ class Candidate:
 @dataclass(frozen=True)
 class Evaluation:
     verdict: Verdict
-    cost_usd: Decimal
-    trace_id: str
+    cost_usd: Decimal | None
+    trace_id: str | None
 
 
 Check = Callable[[Candidate], str | None]
@@ -43,7 +47,7 @@ class QualityChecks:
 class QualityResult:
     status: Literal["passed", "new_task", "held_for_review", "stopped_budget"]
     tier: Tier
-    candidate: Candidate
+    candidate: Candidate | None
     checks: tuple[str, ...]
     failures: tuple[str, ...]
     evaluations: tuple[Evaluation, ...]
@@ -59,10 +63,20 @@ def run_quality(
     failures: list[str] = []
     evaluations: list[Evaluation] = []
     attempt = 0
+    candidate = None
+    passed: list[str] = []
     for tier in TIERS[TIERS.index(initial_tier):]:
         for _ in range(2):
             attempt += 1
-            candidate = propose(tier, attempt, failures[-1] if failures else None)
+            try:
+                candidate = propose(tier, attempt, failures[-1] if failures else None)
+            except BudgetStop:
+                return QualityResult("stopped_budget", tier, candidate, tuple(passed),
+                                     tuple(failures), tuple(evaluations))
+            except ProposalError as error:
+                passed = []
+                failures.append(f"execution: {error}")
+                continue
             passed = []
             for stage in ("patch_scope", "build_lint", "done_when", "regression"):
                 error = getattr(checks, stage)(candidate)

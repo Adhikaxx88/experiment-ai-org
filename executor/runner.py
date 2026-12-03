@@ -25,16 +25,10 @@ class ExecutionResult:
     summary: str
 
 
-def run_subtask(
-    subtask: Subtask,
-    repository: Path,
-    checkout: Path,
-    run_base: str,
-    *,
-    base_url: str,
-    parents: tuple[PassingParent, ...] = (),
-) -> ExecutionResult:
-    """Run the calculator fixture with the context and tier from the plan."""
+def prepare_checkout(
+    subtask: Subtask, repository: Path, checkout: Path, run_base: str,
+    parents: tuple[PassingParent, ...],
+) -> None:
     by_id = {parent.subtask_id: parent.branch for parent in parents}
     dependencies = subtask.depends_on
     if len(by_id) != len(parents) or len(set(dependencies)) != len(dependencies):
@@ -47,6 +41,19 @@ def run_subtask(
     if len(branches) > 1:
         run_base = combine_parents(repository, run_base, branches, checkout.parent)
     create_worktree(repository, checkout, subtask.id, run_base, parent_branch=parent_branch)
+
+
+def run_subtask(
+    subtask: Subtask,
+    repository: Path,
+    checkout: Path,
+    run_base: str,
+    *,
+    base_url: str,
+    parents: tuple[PassingParent, ...] = (),
+) -> ExecutionResult:
+    """Run the calculator fixture with the context and tier from the plan."""
+    prepare_checkout(subtask, repository, checkout, run_base, parents)
     model = ChatOpenAI(
         model=subtask.tier,
         base_url=base_url,

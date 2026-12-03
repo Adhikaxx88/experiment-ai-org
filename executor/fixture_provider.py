@@ -38,6 +38,40 @@ def quality_response(model, message):
 
 
 
+def integration_response(payload):
+    if payload["role"] == "evaluator":
+        return {"verdict": "satisfied"}
+    goal = payload["goal"]
+    operations = (
+        "def add(a, b):\n    return a + b\n\n"
+        "def subtract(a, b):\n    return a - b\n\n"
+        "def multiply(a, b):\n    return a * b\n\n"
+    )
+    if goal == "Expose the four calculator operations":
+        source = operations + "def divide(a, b):\n    return a / b if b else None\n"
+        return {"summary": goal, "files": {"calculator.py": source}}
+    if goal == "Reject division by zero":
+        source = operations + (
+            "def divide(a, b):\n    if b == 0:\n"
+            "        raise ZeroDivisionError('division by zero')\n    return a / b\n"
+        )
+        return {"summary": goal, "files": {"calculator.py": source}}
+    if goal == "Add passing calculator tests":
+        source = (
+            "import unittest\nfrom calculator import add, subtract, multiply, divide\n\n"
+            "class CalculatorTests(unittest.TestCase):\n"
+            "    def test_operations(self):\n"
+            "        self.assertEqual((add(6, 2), subtract(6, 2), multiply(6, 2), divide(6, 2)), (8, 4, 12, 3))\n"
+            "    def test_zero(self):\n"
+            "        with self.assertRaises(ZeroDivisionError):\n"
+            "            divide(1, 0)\n"
+        )
+        return {"summary": goal, "files": {"test_calculator.py": source}}
+    if goal == "Invalid fixture output":
+        return {"summary": goal, "files": {"unexpected.py": "bad\n"}}
+    return {}
+
+
 class Provider(BaseHTTPRequestHandler):
     calls = []
 
@@ -69,6 +103,8 @@ class Provider(BaseHTTPRequestHandler):
             except ValueError as error:
                 self.send_error(400, str(error))
                 return
+        elif isinstance(message, str) and '"fixture": "calculator-t14"' in message:
+            content = integration_response(json.loads(message))
         elif model in RESPONSES:
             content = RESPONSES[model]
         else:

@@ -72,6 +72,19 @@ def build_lint(checked):
     return None
 
 
+def seed_budget(models, run_id, spend, cap):
+    request = Request(
+        f"{PROXY}/key/generate",
+        data=json.dumps({
+            "models": models, "max_budget": float(cap), "spend": float(spend),
+            "metadata": {"run_id": str(run_id)},
+        }).encode(),
+        headers={"Authorization": f"Bearer {MASTER}", "Content-Type": "application/json"},
+    )
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)["key"]
+
+
 def assert_seeded_budget(key, spend):
     request = Request(f"{PROXY}/key/info", headers={"Authorization": f"Bearer {key}"})
     with urlopen(request, timeout=10) as response:
@@ -88,10 +101,7 @@ def verify_case(name, *, fault=None, verdicts=(), budget=False):
     starting_spend = Decimal("1.98") if budget else Decimal("0.00")
     models = ["small", "medium", "large", "evaluator-medium"]
     if budget:
-        key = GATEWAY._post("/key/generate", MASTER, {
-            "models": models, "max_budget": float(CAP), "spend": float(starting_spend),
-            "metadata": {"run_id": str(record.id)},
-        })["key"]
+        key = seed_budget(models, record.id, starting_spend, CAP)
         assert_seeded_budget(key, starting_spend)
     else:
         key = GATEWAY.create_run_key(record, models, CAP)
