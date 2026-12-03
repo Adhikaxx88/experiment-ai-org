@@ -82,6 +82,15 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(scheduler.active, ())
         self.assertEqual([task.status for task in scheduler.subtasks], ["failed", "queued"])
 
+    def test_exhausted_large_intake_uses_the_executor_final_tier(self):
+        scheduler = Scheduler(RUN, (job(A, ("calculator.py",)),))
+        scheduler.step()
+        scheduler.step(ExhaustedLarge(A, "Try a different implementation", final_tier="large"))
+        original, followup = scheduler.subtasks
+        self.assertEqual((original.tier, original.status), ("small", "failed"))
+        self.assertEqual((followup.tier, followup.status), ("large", "running"))
+
+
     def test_budget_stop_cancels_active_jobs_and_keeps_dispatch_closed(self):
         scheduler = Scheduler(RUN, (
             job(A, ("calculator.py",)),

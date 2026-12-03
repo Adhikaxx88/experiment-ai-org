@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 
 from langgraph.graph import END, START, StateGraph
 
-from contracts import Subtask
+from contracts import Subtask, Tier
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,7 @@ class Completion:
 class ExhaustedLarge:
     task_id: UUID
     followup_goal: str
+    final_tier: Tier | None = None
 
 
 @dataclass(frozen=True)
@@ -111,7 +112,7 @@ def apply_reports(state: State) -> dict:
                 if jobs[followup_id].task.goal != report.followup_goal:
                     raise ValueError("Conflicting exhausted-large report")
                 continue
-            if task.tier != "large" or not report.followup_goal.strip():
+            if (report.final_tier or task.tier) != "large" or not report.followup_goal.strip():
                 raise ValueError("Exhausted-large intake requires a large task and a follow-up goal")
         if task.status != "running":
             raise ValueError(f"Task {task.id} is not active")
@@ -121,7 +122,8 @@ def apply_reports(state: State) -> dict:
         jobs[task.id] = replace(job, task=replace(task, status=status))
         trace.append(TraceEntry(state["step"], task.id, status))
         if isinstance(report, ExhaustedLarge):
-            followup = replace(task, id=followup_id, goal=report.followup_goal, status="queued")
+            followup = replace(task, id=followup_id, goal=report.followup_goal,
+                               tier="large", status="queued")
             jobs[followup_id] = replace(job, task=followup)
             trace.append(TraceEntry(state["step"], followup_id, "intake_exhausted_large", task.id))
     return {"jobs": jobs, "trace": tuple(trace), "reports": ()}
