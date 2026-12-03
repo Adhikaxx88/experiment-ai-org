@@ -4,7 +4,7 @@ from dataclasses import asdict
 from uuid import UUID
 
 from orchestrator.test_fixture import contracts
-from orchestrator.scheduler import Completion, ExhaustedLarge, Job, Scheduler
+from orchestrator.scheduler import BudgetStop, Completion, ExhaustedLarge, Job, Scheduler
 
 
 RUN = UUID(int=100)
@@ -81,6 +81,57 @@ class SchedulerTests(unittest.TestCase):
         scheduler.step(Completion(A, passed=False))
         self.assertEqual(scheduler.active, ())
         self.assertEqual([task.status for task in scheduler.subtasks], ["failed", "queued"])
+
+    def test_budget_stop_cancels_active_jobs_and_keeps_dispatch_closed(self):
+        scheduler = Scheduler(RUN, (
+            job(A, ("calculator.py",)),
+            job(B, ("test_calculator.py",), depends_on=(A,), tier="large"),
+            job(C, ("README.md",)),
+            job(D, ("calculator.py",)),
+        ))
+        scheduler.step()
+        scheduler.step(Completion(A, passed=True))
+        self.assertEqual(scheduler.active, (B, C))
+
+        refusal = BudgetStop(RUN, C)
+        scheduler.step(ExhaustedLarge(B, "Try again"), refusal)
+        self.assertEqual(scheduler.stop_reason, "budget")
+        self.assertEqual(scheduler.active, ())
+        self.assertEqual(
+            [task.status for task in scheduler.subtasks],
+            ["succeeded", "cancelled", "cancelled", "queued"],
+        )
+        self.assertEqual(
+            [(entry.task_id, entry.event) for entry in scheduler.trace if entry.step == 3],
+            [(C, "stopped_budget"), (B, "cancelled_budget"), (C, "cancelled_budget")],
+        )
+
+        trace = scheduler.trace
+        scheduler.step(refusal, BudgetStop(RUN, B))
+        scheduler.step(Completion(B, passed=True), Completion(C, passed=False))
+        scheduler.step()
+        self.assertEqual(scheduler.trace, trace)
+        self.assertEqual(scheduler.active, ())
+        self.assertEqual(scheduler.stop_reason, "budget")
+        self.assertEqual(scheduler.subtasks[-1].status, "queued")
+        self.show_trace(scheduler)
+
+    def test_budget_stop_validates_run_and_active_task_before_mutating_state(self):
+        scheduler = Scheduler(RUN, (
+            job(A, ("calculator.py",)),
+            job(B, ("test_calculator.py",), depends_on=(A,)),
+        ))
+        scheduler.step()
+        trace = scheduler.trace
+        for refusal in (BudgetStop(UUID(int=101), A), BudgetStop(RUN, C), BudgetStop(RUN, B)):
+            with self.subTest(refusal=refusal), self.assertRaises(ValueError):
+                scheduler.step(Completion(A, passed=True), refusal)
+            self.assertIsNone(scheduler.stop_reason)
+            self.assertEqual(scheduler.active, (A,))
+            self.assertEqual(scheduler.trace, trace)
+        scheduler.step(Completion(A, passed=True))
+        self.assertEqual(scheduler.active, (B,))
+
 
     def show_trace(self, scheduler):
         print(json.dumps([asdict(entry) for entry in scheduler.trace], default=str))

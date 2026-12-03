@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 from graphlib import TopologicalSorter
-from typing import TypedDict
+from typing import Literal, TypedDict
 from uuid import UUID, uuid5
 
 from langgraph.graph import END, START, StateGraph
@@ -29,6 +29,16 @@ class ExhaustedLarge:
 
 
 @dataclass(frozen=True)
+class BudgetStop:
+    run_id: UUID
+    task_id: UUID
+
+
+Report = Completion | ExhaustedLarge | BudgetStop
+StopReason = Literal["budget"]
+
+
+@dataclass(frozen=True)
 class TraceEntry:
     step: int
     task_id: UUID
@@ -40,10 +50,39 @@ class State(TypedDict):
     jobs: dict[UUID, Job]
     trace: tuple[TraceEntry, ...]
     step: int
-    reports: tuple[Completion | ExhaustedLarge, ...]
+    reports: tuple[Report, ...]
+    run_id: UUID
+    stop_reason: StopReason | None
+
+
+def latch_budget_stop(state: State) -> dict:
+    stops = [report for report in state["reports"] if isinstance(report, BudgetStop)]
+    if not stops:
+        return {}
+    jobs = state["jobs"]
+    expected_status = "cancelled" if state["stop_reason"] else "running"
+    for report in stops:
+        if report.run_id != state["run_id"]:
+            raise ValueError("Budget stop belongs to another run")
+        job = jobs.get(report.task_id)
+        if job is None or job.task.status != expected_status:
+            raise ValueError("Budget stop must identify a dispatched task in this run")
+    if state["stop_reason"]:
+        return {}
+
+    jobs = jobs.copy()
+    trace = list(state["trace"])
+    trace.append(TraceEntry(state["step"], stops[0].task_id, "stopped_budget"))
+    for task_id, job in jobs.items():
+        if job.task.status == "running":
+            jobs[task_id] = replace(job, task=replace(job.task, status="cancelled"))
+            trace.append(TraceEntry(state["step"], task_id, "cancelled_budget"))
+    return {"jobs": jobs, "trace": tuple(trace), "stop_reason": "budget"}
 
 
 def apply_reports(state: State) -> dict:
+    if state["stop_reason"]:
+        return {"reports": ()}
     jobs = state["jobs"].copy()
     trace = list(state["trace"])
     for report in state["reports"]:
@@ -74,6 +113,8 @@ def apply_reports(state: State) -> dict:
 
 
 def release_ready(state: State) -> dict:
+    if state["stop_reason"]:
+        return {}
     jobs = state["jobs"].copy()
     trace = list(state["trace"])
     active = [job for job in jobs.values() if job.task.status == "running"]
@@ -99,9 +140,11 @@ def release_ready(state: State) -> dict:
 
 
 graph = StateGraph(State)
+graph.add_node("latch_budget_stop", latch_budget_stop)
 graph.add_node("apply_reports", apply_reports)
 graph.add_node("release_ready", release_ready)
-graph.add_edge(START, "apply_reports")
+graph.add_edge(START, "latch_budget_stop")
+graph.add_edge("latch_budget_stop", "apply_reports")
 graph.add_edge("apply_reports", "release_ready")
 graph.add_edge("release_ready", END)
 cycle = graph.compile()
@@ -120,12 +163,19 @@ class Scheduler:
         tuple(TopologicalSorter({
             job.task.id: job.task.depends_on for job in jobs
         }).static_order())
-        self._state: State = {"jobs": by_id, "trace": (), "step": 0, "reports": ()}
+        self._state: State = {
+            "jobs": by_id, "trace": (), "step": 0, "reports": (),
+            "run_id": run_id, "stop_reason": None,
+        }
 
-    def step(self, *reports: Completion | ExhaustedLarge) -> None:
+    def step(self, *reports: Report) -> None:
         self._state = cycle.invoke({
             **self._state, "step": self._state["step"] + 1, "reports": reports,
         })
+
+    @property
+    def stop_reason(self) -> StopReason | None:
+        return self._state["stop_reason"]
 
     @property
     def subtasks(self) -> tuple[Subtask, ...]:
