@@ -56,12 +56,14 @@ class State(TypedDict):
 
 
 def latch_budget_stop(state: State) -> dict:
-    stops = [report for report in state["reports"] if isinstance(report, BudgetStop)]
+    reports = state["reports"]
+    stops = [(index, report) for index, report in enumerate(reports)
+             if isinstance(report, BudgetStop)]
     if not stops:
         return {}
     jobs = state["jobs"]
     expected_status = "cancelled" if state["stop_reason"] else "running"
-    for report in stops:
+    for _, report in stops:
         if report.run_id != state["run_id"]:
             raise ValueError("Budget stop belongs to another run")
         job = jobs.get(report.task_id)
@@ -72,7 +74,20 @@ def latch_budget_stop(state: State) -> dict:
 
     jobs = jobs.copy()
     trace = list(state["trace"])
-    trace.append(TraceEntry(state["step"], stops[0].task_id, "stopped_budget"))
+    first_stop, refusal = stops[0]
+    refused_ids = {report.task_id for _, report in stops}
+    for report in reports[:first_stop]:
+        if not isinstance(report, Completion) or not report.passed:
+            continue
+        job = jobs.get(report.task_id)
+        if job is None:
+            raise ValueError(f"Unknown task {report.task_id}")
+        if job.task.status != "running" or report.task_id in refused_ids:
+            continue
+        jobs[report.task_id] = replace(job, task=replace(job.task, status="succeeded"))
+        trace.append(TraceEntry(state["step"], report.task_id, "succeeded"))
+
+    trace.append(TraceEntry(state["step"], refusal.task_id, "stopped_budget"))
     for task_id, job in jobs.items():
         if job.task.status == "running":
             jobs[task_id] = replace(job, task=replace(job.task, status="cancelled"))

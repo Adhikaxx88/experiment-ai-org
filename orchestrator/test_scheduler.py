@@ -94,7 +94,8 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(scheduler.active, (B, C))
 
         refusal = BudgetStop(RUN, C)
-        scheduler.step(ExhaustedLarge(B, "Try again"), refusal)
+        scheduler.step(Completion(B, passed=False), ExhaustedLarge(B, "Try again"),
+                       refusal, Completion(B, passed=True))
         self.assertEqual(scheduler.stop_reason, "budget")
         self.assertEqual(scheduler.active, ())
         self.assertEqual(
@@ -115,6 +116,29 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(scheduler.stop_reason, "budget")
         self.assertEqual(scheduler.subtasks[-1].status, "queued")
         self.show_trace(scheduler)
+
+    def test_budget_stop_preserves_success_reported_before_stop_in_same_batch(self):
+        scheduler = Scheduler(RUN, (
+            job(A, ("calculator.py",)),
+            job(B, ("test_calculator.py",), depends_on=(A,)),
+            job(C, ("README.md",)),
+        ))
+        scheduler.step()
+        self.assertEqual(scheduler.active, (A, C))
+        scheduler.step(Completion(A, passed=True), BudgetStop(RUN, C))
+        self.assertEqual([task.status for task in scheduler.subtasks],
+                         ["succeeded", "queued", "cancelled"])
+        self.assertEqual(scheduler.stop_reason, "budget")
+        self.assertEqual(scheduler.active, ())
+        self.assertEqual(
+            [(entry.task_id, entry.event) for entry in scheduler.trace if entry.step == 2],
+            [(A, "succeeded"), (C, "stopped_budget"), (C, "cancelled_budget")],
+        )
+        scheduler.step(Completion(C, passed=True))
+        self.assertEqual([task.status for task in scheduler.subtasks],
+                         ["succeeded", "queued", "cancelled"])
+        self.assertEqual(scheduler.active, ())
+
 
     def test_budget_stop_validates_run_and_active_task_before_mutating_state(self):
         scheduler = Scheduler(RUN, (
