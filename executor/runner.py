@@ -10,7 +10,7 @@ from deepagents import create_deep_agent
 from deepagents.backends import StateBackend
 from langchain_openai import ChatOpenAI
 
-from executor.worktrees import _git, commit_worktree, create_worktree
+from executor.worktrees import _git, combine_parents, commit_worktree, create_worktree
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,19 +32,21 @@ def run_subtask(
     run_base: str,
     *,
     base_url: str,
-    parent: PassingParent | None = None,
+    parents: tuple[PassingParent, ...] = (),
 ) -> ExecutionResult:
     """Run the calculator fixture with the context and tier from the plan."""
-    passed_ids = () if parent is None else (parent.subtask_id,)
-    if len(subtask.depends_on) > 1:
-        raise ValueError("The base for multiple passing parents is undecided")
-    if subtask.depends_on != passed_ids:
-        raise ValueError("The passing parent must match the planned dependency")
+    by_id = {parent.subtask_id: parent.branch for parent in parents}
+    dependencies = subtask.depends_on
+    if len(by_id) != len(parents) or len(set(dependencies)) != len(dependencies):
+        raise ValueError("Duplicate passing parent or planned dependency")
+    if by_id.keys() != set(dependencies):
+        raise ValueError("Passing parents must match the planned dependencies")
 
-    create_worktree(
-        repository, checkout, subtask.id, run_base,
-        parent_branch=None if parent is None else parent.branch,
-    )
+    branches = tuple(by_id[dependency] for dependency in dependencies)
+    parent_branch = branches[0] if len(branches) == 1 else None
+    if len(branches) > 1:
+        run_base = combine_parents(repository, run_base, branches, checkout.parent)
+    create_worktree(repository, checkout, subtask.id, run_base, parent_branch=parent_branch)
     model = ChatOpenAI(
         model=subtask.tier,
         base_url=base_url,

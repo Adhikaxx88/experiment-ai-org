@@ -13,6 +13,10 @@ RESPONSES = {
         "source": "def add(left, right):\n    return left + right + OFFSET\n",
         "summary": "Implemented addition using the parent offset.",
     },
+    "fixture-calculator-large": {
+        "source": "from bonus import BONUS\n\ndef add(left, right):\n    return left + right + OFFSET + BONUS\n",
+        "summary": "Implemented addition using both passing parents.",
+    },
 }
 
 
