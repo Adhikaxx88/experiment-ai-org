@@ -1,0 +1,37 @@
+services:
+  agent:
+    extends:
+      file: "${T18_BASE_COMPOSE:?}"
+      service: fake
+    environment:
+      PYTHONPATH: /project:/app
+    volumes:
+      - ${T18_ROUTES:?}/t18_fixture.py:/app/backend/routes/t18_fixture.py:ro
+    entrypoint: ["python", "-B", "-u", "-m", "backend.routes.t18_fixture"]
+    depends_on:
+      proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  frontend:
+    image: nusa-foundation-t04-frontend:latest
+    pull_policy: never
+    environment:
+      CI: "1"
+    volumes:
+      - ${T18_FRONTEND:?}/src:/app/src:ro
+      - ${T18_FRONTEND:?}/vite.config.ts:/app/vite.config.ts:ro
+    networks: [default, browser]
+    ports:
+      - "127.0.0.1:24188:8080"
+    depends_on:
+      agent:
+        condition: service_healthy
+
+networks:
+  browser:
+    driver: bridge

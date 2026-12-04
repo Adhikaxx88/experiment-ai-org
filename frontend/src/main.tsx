@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { createRoot } from 'react-dom/client'
 import { createRun, getRunState, isEntryKey, isPreviewRunKey, outcomes, projectKnowledge, projects,
   readEntries, readPreviewRuns, savePreviewRun, withReportedTasks, type Outcome, type PreviewRun, type ProjectId } from './preview'
+import { FixtureWorkspace } from './fixture-workspace'
 import { KnowledgeBase } from './knowledge-base'
 import { ProjectPicker } from './project-picker'
 import { RunProgress } from './run-progress'
@@ -373,4 +374,5 @@ function App() {
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root element')
 
-createRoot(root).render(<App />)
+const fixture = import.meta.env.DEV && new URLSearchParams(location.search).get('fixture') === 't18'
+createRoot(root).render(fixture ? <FixtureWorkspace /> : <App />)
