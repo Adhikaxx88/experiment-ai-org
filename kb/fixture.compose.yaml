@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    pull_policy: never
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: fixture
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fixture", "-d", "fixture"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  fake:
+    <<: &python
+      image: nusa-foundation-t04-agent:latest
+      pull_policy: never
+      working_dir: /project
+      environment:
+        PYTHONPATH: /project
+        PYTHONDONTWRITEBYTECODE: "1"
+        LANGSMITH_TRACING: "false"
+      volumes:
+        - ./orchestrator:/project/orchestrator:ro
+        - ./contracts:/project/contracts:ro
+        - ${T17_KB:?}:/project/kb:ro
+        - ./gateway:/project/gateway:ro
+        - ./executor:/project/executor:ro
+    entrypoint: ["python", "-B", "-m", "kb.provider"]
+
+  trace:
+    <<: *python
+    entrypoint: ["python", "-B", "-m", "gateway.cost_trace_fakes", "receiver"]
+
+  proxy:
+    image: docker.litellm.ai/berriai/litellm:v1.110.2
+    pull_policy: never
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake:
+        condition: service_started
+    command: ["--config", "/fixture.yaml", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://fixture:fixture@postgres:5432/fixture
+      LITELLM_MASTER_KEY: sk-local-t12-fixture
+      LITELLM_SALT_KEY: local-t14-fixture-salt
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    volumes:
+      - ./proxy.yaml:/fixture.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:4000/health/readiness', timeout=3).close()"]
+      interval: 3s
+      timeout: 4s
+      start_period: 90s
+      retries: 10
+
+  probe:
+    <<: *python
+    entrypoint: ["python", "-B", "-u", "-m", "kb.probe"]
+    profiles: ["probe"]
+
+networks:
+  default:
+    internal: true
