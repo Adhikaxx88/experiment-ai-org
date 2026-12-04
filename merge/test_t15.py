@@ -51,3 +51,24 @@ class MergeQueueTests(unittest.TestCase):
                     self.assertTrue(repo.combined_test())
                     self.assertFalse(repo.promote(owner_approved=True))
                     self.assertEqual(repo.git("rev-parse", "simulated-target"), repo.base)
+
+
+    def test_bisects_combined_regression_and_reports_blocked_dependents(self):
+        with fixture() as repo:
+            repo.seed_calculator(break_combined=True)
+            batch = repo.integrate()
+            self.assertEqual(tuple(batch), ("A", "B", "C"))
+            self.assertFalse(repo.combined_test())
+            self.assertFalse(repo.promote(owner_approved=True))
+            survivors = repo.bisect_failure(batch)
+            self.assertEqual(repo.bisect_checks, [("B", False), ("A", True)])
+            self.assertEqual(repo.report, {"B": "combined regression", "C": "depends on B"})
+            self.assertEqual(survivors, {"A": batch["A"]})
+            self.assertTrue(repo.combined_test())
+            for key in ("B", "C"):
+                self.assertEqual(repo.git_result(
+                    "merge-base", "--is-ancestor", batch[key], "integration",
+                ).returncode, 1)
+            self.assertFalse(repo.promote(owner_approved=True))
+            self.assertEqual(repo.git("rev-parse", "simulated-target"), repo.base)
+        self.assertFalse(repo.path.exists())

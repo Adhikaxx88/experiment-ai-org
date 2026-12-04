@@ -60,6 +60,7 @@ class Fixture:
         self.tasks = {}
         self.run_id = uuid4()
         self.tested = None
+        self.failed_combined = None
         self.report = {}
         self.contracts = pinned("contracts")
         self.plan = pinned("calculator_plan", contracts=self.contracts).CALCULATOR
@@ -91,7 +92,7 @@ class Fixture:
             cwd=self.path, capture_output=True, text=True,
         )
 
-    def seed_calculator(self):
+    def seed_calculator(self, *, break_combined=False):
         for outcome, tier, check in zip(
             self.plan.outcomes, ("small", "small", "medium"),
             (IMPORT_CHECK, ZERO_CHECK, "import unittest; unittest.main(module='test_calculator')"),
@@ -106,6 +107,8 @@ class Fixture:
             self.git("switch", "-c", f"candidate-{outcome.key}", parent_sha)
             response = self.provider.integration_response({"role": "execution", "goal": task.goal})
             for path, source in response["files"].items():
+                if break_combined and outcome.key == "B" and path == "calculator.py":
+                    source = source.replace("return a - b", "return a - b if a >= 0 else a + b")
                 (self.path / path).write_text(source, encoding="utf-8")
                 self.git("add", "--", path)
             result = self.python(check)
@@ -188,13 +191,14 @@ class Fixture:
         )
         return quality.run_quality("small", None, propose, checks, None)
 
-    def integrate(self, *, resolver_passes=None):
+    def integrate(self, *, resolver_passes=None, excluded=()):
         self.tested = None
+        self.failed_combined = None
         self.git("switch", "-C", "integration", self.base)
         batch = {}
         passed_ids = set()
         remaining = {key: item for key, item in self.tasks.items()
-                     if item.task.status == "succeeded"}
+                     if item.task.status == "succeeded" and key not in excluded}
         while remaining:
             ready = next((key for key, item in remaining.items()
                           if set(item.task.depends_on) <= passed_ids), None)
@@ -230,18 +234,56 @@ class Fixture:
         return batch
 
     def combined_test(self):
+        self.tested = self.failed_combined = None
+        head = self.git("rev-parse", "HEAD")
         result = self.python(
             "from calculator import add, subtract, multiply, divide\n"
             "assert (add(6, 2), subtract(6, 2), multiply(6, 2), divide(6, 2)) == (8, 4, 12, 3)\n"
+            "if subtract(-6, 2) != -8:\n"
+            "    print('combined regression: subtract(-6, 2) should be -8')\n"
+            "    raise SystemExit(42)\n"
             "from pathlib import Path\n"
             "if Path('test_calculator.py').exists():\n"
             "    import unittest\n"
             "    unittest.main(module='test_calculator')\n"
         )
+        if (result.returncode == 42 and not result.stderr
+                and result.stdout.strip() == "combined regression: subtract(-6, 2) should be -8"):
+            self.failed_combined = head
+            return False
         if result.returncode:
             raise RuntimeError(f"combined test: {result.stdout}{result.stderr}")
-        self.tested = self.git("rev-parse", "HEAD")
+        self.tested = head
         return True
+
+    def bisect_failure(self, batch):
+        """Bisect dependency-ordered prefixes of the single-regression fixture."""
+        checkpoints = list(batch.items())
+        if not checkpoints or self.failed_combined != checkpoints[-1][1]:
+            raise ValueError("Bisection requires a failing combined test at the batch head")
+        self.bisect_checks = []
+        low, high = 0, len(checkpoints) - 1
+        while low < high:
+            mid = (low + high) // 2
+            name, commit = checkpoints[mid]
+            self.git("switch", "--detach", commit)
+            passed = self.combined_test()
+            self.bisect_checks.append((name, passed))
+            if passed:
+                low = mid + 1
+            else:
+                high = mid
+
+        broken, _ = checkpoints[low]
+        self.report = {broken: "combined regression"}
+        blocked = {self.tasks[broken].task.id}
+        for name, _ in checkpoints[low + 1:]:
+            task = self.tasks[name].task
+            if blocked.intersection(task.depends_on):
+                self.report[name] = f"depends on {broken}"
+                blocked.add(task.id)
+        return self.integrate(excluded=self.report)
+
 
     def promote(self, *, owner_approved):
         head = self.git("rev-parse", "integration")
