@@ -30,6 +30,14 @@ else:
 """
 
 
+def next_ready(tasks, passed_ids):
+    return next((key for key, task in tasks if set(task.depends_on) <= passed_ids), None)
+
+
+def promotion_allowed(*, owner_approved, tested_commit, integration_commit):
+    return owner_approved and tested_commit is not None and tested_commit == integration_commit
+
+
 def pinned(name, **imports):
     rev, path = PINS[name]
     source = subprocess.check_output(["git", "show", f"{rev}:{path}"], cwd=ROOT)
@@ -200,8 +208,7 @@ class Fixture:
         remaining = {key: item for key, item in self.tasks.items()
                      if item.task.status == "succeeded" and key not in excluded}
         while remaining:
-            ready = next((key for key, item in remaining.items()
-                          if set(item.task.depends_on) <= passed_ids), None)
+            ready = next_ready(((key, item.task) for key, item in remaining.items()), passed_ids)
             if ready is None:
                 break
             item = remaining.pop(ready)
@@ -287,7 +294,8 @@ class Fixture:
 
     def promote(self, *, owner_approved):
         head = self.git("rev-parse", "integration")
-        if not owner_approved or self.tested != head or any(
+        if not promotion_allowed(owner_approved=owner_approved, tested_commit=self.tested,
+                                 integration_commit=head) or any(
             item.task.status != "succeeded" or
             self.git_result("merge-base", "--is-ancestor", item.commit, head).returncode
             for item in self.tasks.values()
