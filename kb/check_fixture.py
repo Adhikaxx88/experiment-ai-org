@@ -12,10 +12,10 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 PINS = {
-    "contracts": "0d11e3b",
-    "orchestrator": "6ba0fa2",
-    "gateway": "70d1861",
-    "executor": "631c8a1",
+    "contracts": "0d11e3b93eed725bd6ca70b21d64a0f0a2a58274",
+    "orchestrator": "de114d35dedd5b562f8b04db8e58b63a981d5ac9",
+    "gateway": "70d186167e2acfa7f3c777f09a0d71c4adba62b1",
+    "executor": "88eabbad0eecd598bdd999e24e187e08d7e85f54",
 }
 
 

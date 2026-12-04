@@ -1,7 +1,8 @@
-"""Project-scoped storage and artifact handoff used only by T17-a."""
+"""Project-scoped storage and Git artifact verification used only by T17-a."""
 
 import json
 from math import isfinite
+import subprocess
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -64,8 +65,16 @@ def read_run(db, project, run_id):
     """, (project, run_id)).fetchone()
 
 
-def handoff(root, source):
-    path = root / "src" / "calculator.py"
-    path.parent.mkdir()
-    path.write_bytes(source)
-    return path
+def verify_commit(repo, artifact, parent, expected_paths):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).splitlines()
+
+    commit = artifact.commit
+    assert artifact.base == parent, (artifact.base, parent)
+    assert git("rev-list", "--parents", "-n", "1", commit) == [f"{commit} {parent}"]
+    tracked = git("ls-tree", "-r", "--name-only", commit)
+    assert "calculator.py" not in tracked, f"Unexpected root calculator.py in {commit}"
+    assert "src/calculator.py" in tracked, f"Missing nested calculator in {commit}"
+    changed = git("diff-tree", "--no-commit-id", "--name-only", "-r", parent, commit)
+    assert tuple(changed) == artifact.changed_files == expected_paths, (commit, changed, artifact)
+    print(f"Verified artifact commit={commit} parent={parent} changed={changed}")

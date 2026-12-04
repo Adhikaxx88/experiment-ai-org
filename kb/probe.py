@@ -10,12 +10,13 @@ from tempfile import TemporaryDirectory
 
 import psycopg
 
-from executor.integration_probe import OPERATIONS, ZERO, configured_repo
+from executor.integration_probe import configured_repo
 from gateway.cost_trace import create_ledger
-from orchestrator.coordinator import Coordinator, plan_calculator
-from orchestrator.coordinator_probe import Audit, fake, request_with_rubric, specs
+from orchestrator.coordinator import Coordinator, calculator_specs, plan_calculator
+from orchestrator.coordinator_probe import Audit, RUBRIC, STAGES, fake
+from orchestrator.fixture import NESTED_CALCULATOR_PATH, calculator_request
 
-from kb.fixture import ALIAS, WIDTH, handoff, ingest, initialize, read_run, search
+from kb.fixture import ALIAS, WIDTH, ingest, initialize, read_run, search, verify_commit
 
 
 RULE = "For the calculator, use Python 3.12 and put code in src/."
@@ -31,18 +32,27 @@ def calculator(db, root, context):
         payload["kb_context"] = context
         return audit.transport(alias, [{"role": "user", "content": json.dumps(payload)}], maximum)
 
-    parsed = plan_calculator(audit.run.id, request_with_rubric(), planning_transport, audit.record_plan)
-    tasks = tuple(replace(task, context=(*task.context, context)) for task in parsed.subtasks)
-    coordinator = Coordinator(audit.run.id, specs(tasks), repo, root, base, audit.transport)
-    results = []
+    request = calculator_request(nested=True)
+    request = replace(request, outcomes=(*request.outcomes[:-1],
+                                         replace(request.outcomes[-1], rubric=RUBRIC)))
+    parsed = plan_calculator(audit.run.id, request, planning_transport, audit.record_plan)
+    planned_specs = calculator_specs(parsed.subtasks, nested=True)
+    specs = tuple((replace(task, context=(*task.context, context)), files, checks)
+                  for task, files, checks in planned_specs)
+    expected = ((NESTED_CALCULATOR_PATH,), (NESTED_CALCULATOR_PATH,), ("test_calculator.py",))
+    assert tuple(files for _, files, _ in specs) == expected
+    coordinator = Coordinator(audit.run.id, specs, repo, root, base, audit.transport)
+    parent = base
     coordinator.scheduler.step()
-    for task in tasks:
+    for task, files, _ in specs:
         assert coordinator.scheduler.active == (task.id,)
         result = coordinator.execute(task.id)
         assert result.quality.status == "passed", result.quality
+        assert result.quality.checks == STAGES and result.artifact is not None, result
+        verify_commit(repo, result.artifact, parent, files)
+        parent = result.artifact.commit
         coordinator.report(task.id, result)
         audit.record_result(result)
-        results.append(result)
     assert not coordinator.scheduler.active
     assert all(task.status == "succeeded" for task in coordinator.scheduler.subtasks)
 
@@ -54,18 +64,19 @@ def calculator(db, root, context):
     print(f"Planner and {len(executions)} executions received retrieved rule: {context}")
 
     audit.verify(5)
-    source_commit = results[1].artifact.commit
-    source = subprocess.check_output(["git", "show", f"{source_commit}:calculator.py"], cwd=repo)
-    path = handoff(root, source)
-    assert path.read_bytes() == source
-    python_check = (OPERATIONS + "\n" + ZERO).replace("from calculator import", "from src.calculator import")
-    subprocess.run([sys.executable, "-B", "-c", python_check], cwd=root, check=True)
+    final_task, _, _ = specs[-1]
+    checkout = root / str(final_task.id)
+    assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout,
+                                   text=True).strip() == parent
+    assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=checkout)
+    assert not (checkout / "calculator.py").exists()
     assert sys.version_info[:2] == (3, 12)
-    print(f"Python {sys.version.split()[0]} passed nested artifact checks at "
-          f"{path.relative_to(root)} from disposable commit {source_commit}")
+    subprocess.run([sys.executable, "-B", "-m", "unittest", "-v", "test_calculator"],
+                   cwd=checkout, check=True)
+    print(f"Python {sys.version.split()[0]} passed tests against {NESTED_CALCULATOR_PATH} at {parent}")
     cost = sum(value[1] for value in audit.expected.values())
     assert cost == Decimal("0.0025"), cost
-    return audit.run.id, path.relative_to(root).as_posix(), cost, [
+    return audit.run.id, NESTED_CALCULATOR_PATH, cost, [
         value[0].id for value in audit.expected.values()
     ]
 
@@ -93,6 +104,7 @@ def verify(db, root):
         db.execute("INSERT INTO kb_runs VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                    ("A", run_id, *record))
         result_chunk = ingest(db, "A", summary, run_id)
+    assert db.execute("SELECT project, id FROM kb_runs").fetchall() == [("A", run_id)]
     assert read_run(db, "A", run_id) == record
     assert read_run(db, "B", run_id) is None
     a_rows = search(db, "A", QUERY)
