@@ -102,10 +102,11 @@ assert module is not None and Path(module.__file__).resolve() == Path("src/calcu
 
 
 class Coordinator:
-    def __init__(self, run_id, specs, repository, root, base, transport):
+    def __init__(self, run_id, specs, repository, root, base, transport, *, executor=None):
         self.run_id = run_id
         self.repository, self.root, self.base = repository, root, base
         self.transport = transport
+        self.executor = executor
         self.specs = {task.id: (files, checks) for task, files, checks in specs}
         self.scheduler = Scheduler(run_id, tuple(Job(task, files) for task, files, _ in specs))
         self.passing = {}
@@ -117,7 +118,7 @@ class Coordinator:
         parents = tuple(PassingParent(parent_id, self.passing[parent_id].branch)
                         for parent_id in task.depends_on)
         files, checks = self.specs[task_id]
-        return execute_fixture(
+        return (self.executor or execute_fixture)(
             task, self.repository, self.root / str(task_id), self.base,
             transport=self.complete, allowed_files=files, checks=checks, parents=parents,
         )
