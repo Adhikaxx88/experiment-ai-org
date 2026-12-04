@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import stat
 import subprocess
 from tempfile import TemporaryDirectory
 from typing import Literal
@@ -68,6 +69,50 @@ def _response_object(content: str) -> dict:
     return response
 
 
+def _checked_path(path: Path, *, directory: bool) -> bool:
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError:
+        return False
+    if (
+        stat.S_ISLNK(metadata.st_mode)
+        or getattr(metadata, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise ValueError(f"Fixture path cannot contain a symlink or reparse point: {path.name}")
+    valid_type = stat.S_ISDIR if directory else stat.S_ISREG
+    if not valid_type(metadata.st_mode) or (not directory and metadata.st_nlink > 1):
+        raise ValueError(f"Fixture path has an invalid file type: {path.name}")
+    return True
+
+
+def _check_checkout_root(checkout: Path) -> None:
+    absolute = checkout.absolute()
+    if ".." in absolute.parts:
+        raise ValueError("Fixture checkout must have a canonical path")
+    for directory in (*reversed(absolute.parents), absolute):
+        _checked_path(directory, directory=True)
+
+
+def _check_targets(checkout: Path, paths: tuple[str, ...]) -> None:
+    _check_checkout_root(checkout)
+    for name in paths:
+        current = checkout
+        parts = name.split("/")
+        for index, part in enumerate(parts):
+            if current.is_dir() and any(
+                entry.name != part and entry.name.casefold() == part.casefold()
+                for entry in current.iterdir()
+            ):
+                raise ValueError(f"Fixture path has an ambiguous spelling: {name}")
+            current = current / part
+            if not _checked_path(current, directory=index < len(parts) - 1):
+                break
+    # Git can materialize a tracked symlink as a regular file on Windows.
+    entries = _git(checkout, "ls-files", "--stage", "--", *paths)
+    if any(entry.startswith("120000 ") for entry in entries.splitlines()):
+        raise ValueError("Tracked fixture targets must not be symlinks")
+
+
 def execute_fixture(
     subtask: Subtask,
     repository: Path,
@@ -83,21 +128,27 @@ def execute_fixture(
     allowed = set(allowed_files)
     if (
         not allowed or len(allowed) != len(allowed_files) or not allowed <= set(subtask.context)
-        or any(not re.fullmatch(r"[a-z_][a-z_0-9]*\.py", path) for path in allowed)
+        or any(
+            path != "src/calculator.py" and (
+                not re.fullmatch(r"[a-z_][a-z_0-9]*\.py", path)
+                or re.fullmatch(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\.py", path)
+            )
+            for path in allowed
+        )
     ):
         raise ValueError("Writable paths must be unique fixture Python files in planned context")
+    _check_checkout_root(checkout)
     prepare_checkout(subtask, repository, checkout, run_base, parents)
     base = _git(checkout, "rev-parse", "HEAD")
     branch = _git(checkout, "branch", "--show-current")
     targets = {path: checkout / path for path in allowed_files}
-    if any(target.is_symlink() or (target.exists() and not target.is_file())
-           for target in targets.values()):
-        raise ValueError("Approved targets must be regular files")
+    _check_targets(checkout, allowed_files)
     calls: list[CallRecord] = []
     attempt_ids: dict[int, UUID] = {}
     artifact = None
 
     def call(role, tier, attempt, payload, parse, evaluator_attempt=None):
+        _check_targets(checkout, allowed_files)
         if role == "execution":
             attempt_ids[attempt] = uuid4()
         attempt_id = attempt_ids[attempt]
@@ -140,7 +191,10 @@ def execute_fixture(
             "goal": subtask.goal, "done_when": subtask.done_when,
             "context": subtask.context, "allowed_files": allowed_files, "feedback": feedback,
         }, parse_proposal)
+        _check_targets(checkout, allowed_files)
         for path, source in files.items():
+            if targets[path].parent != checkout:
+                targets[path].parent.mkdir(exist_ok=True)
             targets[path].write_text(source, encoding="utf-8", newline="\n")
         _git(checkout, "add", "--", *files)
         if not _git(checkout, "diff", "--cached", "--name-only", base):
@@ -181,11 +235,12 @@ def execute_fixture(
         def patch_scope(candidate):
             if artifact is None or not set(artifact.changed_files) <= allowed:
                 return "Patch is outside approved paths"
-            _git(verified, "reset", "--hard", base)
-            # Remove only fixture-approved newly added files left by a prior check.
-            for path in allowed:
-                if not _git(verified, "ls-files", "--", path):
-                    (verified / path).unlink(missing_ok=True)
+            _check_targets(verified, allowed_files)
+            tracked = _git(verified, "ls-files", "--", *allowed_files).splitlines()
+            if tracked:
+                _git(verified, "restore", f"--source={base}", "--worktree", "--", *tracked)
+            for path in allowed.difference(tracked):
+                (verified / path).unlink(missing_ok=True)
             applied = subprocess.run(
                 ["git", "-C", str(verified), "apply", "-"], input=candidate.patch,
                 text=True, capture_output=True, timeout=10,

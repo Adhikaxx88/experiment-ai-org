@@ -42,6 +42,9 @@ def integration_response(payload):
     if payload["role"] == "evaluator":
         return {"verdict": "satisfied"}
     goal = payload["goal"]
+    nested_path = "src/calculator.py"
+    calculator_path = nested_path if payload.get("allowed_files") == [nested_path] else "calculator.py"
+    calculator_module = "src.calculator" if nested_path in payload.get("context", ()) else "calculator"
     operations = (
         "def add(a, b):\n    return a + b\n\n"
         "def subtract(a, b):\n    return a - b\n\n"
@@ -49,16 +52,16 @@ def integration_response(payload):
     )
     if goal == "Expose the four calculator operations":
         source = operations + "def divide(a, b):\n    return a / b if b else None\n"
-        return {"summary": goal, "files": {"calculator.py": source}}
+        return {"summary": goal, "files": {calculator_path: source}}
     if goal == "Reject division by zero":
         source = operations + (
             "def divide(a, b):\n    if b == 0:\n"
             "        raise ZeroDivisionError('division by zero')\n    return a / b\n"
         )
-        return {"summary": goal, "files": {"calculator.py": source}}
+        return {"summary": goal, "files": {calculator_path: source}}
     if goal == "Add passing calculator tests":
         source = (
-            "import unittest\nfrom calculator import add, subtract, multiply, divide\n\n"
+            f"import unittest\nfrom {calculator_module} import add, subtract, multiply, divide\n\n"
             "class CalculatorTests(unittest.TestCase):\n"
             "    def test_operations(self):\n"
             "        self.assertEqual((add(6, 2), subtract(6, 2), multiply(6, 2), divide(6, 2)), (8, 4, 12, 3))\n"
