@@ -12,6 +12,7 @@ from kb.web_fixture import Fixture, PROJECTS, TERMINAL
 
 class Handler(BaseHTTPRequestHandler):
     fixture: Fixture
+    prefix = "t18"
 
     def respond(self, status, payload):
         body = json.dumps(payload).encode()
@@ -33,14 +34,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and path == ["health"]:
             self.respond(200, {"status": "ok"})
             return
-        if len(path) < 2 or path[0] != "t18" or path[1] not in PROJECTS:
+        if len(path) < 2 or path[0] != self.prefix or path[1] not in PROJECTS:
             self.respond(404, {"error": "Choose a fixture project"})
             return
         _, project, *action = path
         try:
             if self.command == "GET" and not action:
-                query = parse_qs(url.query).get("q", [""])[0].strip()
-                result = self.fixture.view(project, query)
+                result = self.get_view(project, parse_qs(url.query))
             elif self.command == "POST":
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 65536:
@@ -55,6 +55,9 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(400, {"error": str(error)})
         else:
             self.respond(200, result)
+
+    def get_view(self, project, params):
+        return self.fixture.view(project, params.get("q", [""])[0].strip())
 
     def write(self, project, action, body):
         if action == ["runs"]:

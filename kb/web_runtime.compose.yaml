@@ -1,0 +1,14 @@
+services:
+  fake:
+    entrypoint: ["python", "-B", "-m", "kb.runtime_web_provider"]
+
+  agent:
+    entrypoint: ["python", "-B", "-u", "-m", "backend.routes.t19_fixture"]
+    volumes:
+      - ${T18_ROUTES:?}/t19_fixture.py:/app/backend/routes/t19_fixture.py:ro
+      - ${T19_SNAPSHOT:?}/contracts:/project/contracts:ro
+      - ${T19_SNAPSHOT:?}/orchestrator:/project/orchestrator:ro
+      - ${T19_SNAPSHOT:?}/gateway:/project/gateway:ro
+      - ${T19_SNAPSHOT:?}/executor:/project/executor:ro
+      - ${T19_SNAPSHOT:?}/control:/project/control:ro
+      - ${T19_SNAPSHOT:?}/merge:/project/merge:ro

@@ -1,7 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 type Project = 'A' | 'B'
-type Outcome = 'pass' | 'fail' | 'manual'
+export type FixtureMode = 't18' | 't19'
+const baseOutcomes = [{ id: 'pass', label: 'Pass' }, { id: 'manual', label: 'Manual stop' }]
+const outcomes = {
+  t18: [...baseOutcomes.slice(0, 1), { id: 'fail', label: 'Fail' }, baseOutcomes[1]],
+  t19: [...baseOutcomes, { id: 'budget', label: 'Budget stop' },
+    { id: 'model-limit', label: 'Model limit' }, { id: 'tool-limit', label: 'Tool limit' },
+    { id: 'combined-fail', label: 'Combined test failure' }, { id: 'invalid-plan', label: 'Invalid plan' }],
+}
+type RuntimeRun = Run & {
+  stop_reason: 'budget' | 'limit' | 'user' | null
+  stop_ready: boolean
+  model_limit: number
+  tool_limit: number
+  model_calls: number
+  tool_calls: number
+  total_spend: string
+}
 type Status = 'running' | 'passed' | 'failed' | 'stopped'
 type Entry = { id: string; body: string; run_id: string | null }
 type QueueItem = { id: string; branch: string; commit: string }
@@ -41,8 +57,17 @@ function readView(value: unknown): View {
   return { entries: value.entries, runs: value.runs, queue: value.queue }
 }
 
-async function request(project: Project, path: string, data?: Record<string, string>): Promise<unknown> {
-  const response = await fetch('/api/t18/' + project + path, data && {
+function isRuntimeRun(value: unknown): value is RuntimeRun {
+  return object(value) && 'stop_reason' in value
+    && (value.stop_reason === null || value.stop_reason === 'budget' || value.stop_reason === 'limit'
+      || value.stop_reason === 'user')
+    && typeof value.stop_ready === 'boolean' && typeof value.total_spend === 'string'
+    && typeof value.model_limit === 'number' && typeof value.tool_limit === 'number'
+    && typeof value.model_calls === 'number' && typeof value.tool_calls === 'number' && isRun(value)
+}
+
+async function request(mode: FixtureMode, project: Project, path: string, data?: Record<string, string>): Promise<unknown> {
+  const response = await fetch('/api/' + mode + '/' + project + path, data && {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   })
   const body: unknown = await response.json()
@@ -52,7 +77,7 @@ async function request(project: Project, path: string, data?: Record<string, str
   return body
 }
 
-export function FixtureWorkspace() {
+export function FixtureWorkspace({ mode }: { mode: FixtureMode }) {
   const [project, setProject] = useState<Project | null>(null)
   const [draft, setDraft] = useState('')
   const [needsProject, setNeedsProject] = useState(false)
@@ -69,7 +94,7 @@ export function FixtureWorkspace() {
       setSubmitting(true)
       setError('')
       try {
-        await request(id, '/runs', { task: draft, outcome: 'pass' })
+        await request(mode, id, '/runs', { task: draft, outcome: 'pass' })
         setDraft('')
         setNeedsProject(false)
       } catch (failure) {
@@ -97,7 +122,7 @@ export function FixtureWorkspace() {
         <span className="preview-label">Local fixture</span>
       </header>
       <main className="main">
-        {project ? <ProjectWorkspace key={project} project={project} initialTask={draft} /> : (
+        {project ? <ProjectWorkspace key={project} project={project} mode={mode} initialTask={draft} /> : (
           <>
             <div className="intro"><h1>What should Nusagent work on?</h1></div>
             <form className="panel composer" onSubmit={event => {
@@ -120,10 +145,12 @@ export function FixtureWorkspace() {
   )
 }
 
-function ProjectWorkspace({ project, initialTask }: { project: Project; initialTask: string }) {
+function ProjectWorkspace({ project, initialTask, mode }: {
+  project: Project; initialTask: string; mode: FixtureMode
+}) {
   const [view, setView] = useState<View>()
   const [task, setTask] = useState(initialTask)
-  const [outcome, setOutcome] = useState<Outcome>('pass')
+  const [outcome, setOutcome] = useState('pass')
   const [document, setDocument] = useState('')
   const [editId, setEditId] = useState<string>()
   const [query, setQuery] = useState('')
@@ -134,7 +161,7 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
 
   useEffect(() => {
     let current = true
-    void request(project, '').then(readView).then(initial => {
+    void request(mode, project, mode === 't19' ? '?runs=1' : '').then(readView).then(initial => {
       if (current) setView(initial)
     }).catch(() => {
       if (current) setError('Could not load the fixture project.')
@@ -142,10 +169,24 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
       if (current) setBusy(false)
     })
     return () => { current = false }
-  }, [project])
+  }, [mode, project])
 
-  async function refresh(search = '') {
-    setView(readView(await request(project, '?q=' + encodeURIComponent(search))))
+  useEffect(() => {
+    if (mode !== 't19' || section !== 'task' || !running || busy) return
+    let current = true
+    const timer = window.setTimeout(() => {
+      void request(mode, project, '?runs=1').then(readView).then(next => {
+        if (current) setView(next)
+      }).catch(failure => {
+        if (current) setError(failure instanceof Error ? failure.message : 'Fixture polling failed.')
+      })
+    }, 700)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [mode, project, section, running, busy])
+
+  async function refresh(search = '', target = section) {
+    const path = mode === 't19' && target === 'task' ? '?runs=1' : '?q=' + encodeURIComponent(search)
+    setView(readView(await request(mode, project, path)))
   }
 
   async function perform(action: () => Promise<void>) {
@@ -159,7 +200,7 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
   function begin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void perform(async () => {
-      await request(project, '/runs', { task, outcome })
+      await request(mode, project, '/runs', { task, outcome })
       setTask('')
       await refresh()
     })
@@ -168,7 +209,7 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void perform(async () => {
-      await request(project, editId ? '/documents/' + encodeURIComponent(editId) : '/documents',
+      await request(mode, project, editId ? '/documents/' + encodeURIComponent(editId) : '/documents',
         { text: document })
       setEditId(undefined)
       setDocument('')
@@ -180,7 +221,7 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
   function navigate(next: 'task' | 'knowledge') {
     setSection(next)
     setQuery('')
-    void perform(() => refresh())
+    void perform(() => refresh('', next))
   }
 
   return (
@@ -202,17 +243,16 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
           <div className="composer-actions">
             <label className="field">Fixture outcome
               <select value={outcome} disabled={busy || !!running} onChange={event => {
-                const value = event.target.value
-                if (value === 'pass' || value === 'fail' || value === 'manual') setOutcome(value)
+                const selected = outcomes[mode].find(item => item.id === event.target.value)
+                if (selected) setOutcome(selected.id)
               }}>
-                <option value="pass">Pass</option>
-                <option value="fail">Fail</option>
-                <option value="manual">Manual stop</option>
+                {outcomes[mode].map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
-            {running ? <button className="quiet-button stop-button" type="button" disabled={busy}
+            {running ? <button className="quiet-button stop-button" type="button"
+              disabled={busy || (isRuntimeRun(running) && (!running.stop_ready || !!running.stop_reason))}
               onClick={() => void perform(async () => {
-                await request(project, '/stop', { id: running.id })
+                await request(mode, project, '/stop', { id: running.id })
                 await refresh()
               })}>Stop run</button> : (
               <button className="primary-button" disabled={busy || !task.trim()}>Run task</button>
@@ -223,10 +263,15 @@ function ProjectWorkspace({ project, initialTask }: { project: Project; initialT
           {view?.runs.slice().reverse().map(run => (
             <article className="panel entry" key={run.id}>
               <h2>{run.task}</h2>
-              <p className="badge" data-status={run.status === 'passed' ? 'completed' : run.status}>{run.status}</p>
+              <p className="badge" data-status={run.status === 'passed' ? 'completed' : run.status}>{run.status}{isRuntimeRun(run) && run.stop_reason ? ', ' + run.stop_reason : ''}</p>
               <p role="status">{run.summary}</p>
               <dl className="destinations">
                 <div><dt>Synthetic cost</dt><dd>USD {run.cost_usd}</dd></div>
+                {isRuntimeRun(run) && <>
+                  <div><dt>Total synthetic spend</dt><dd>USD {run.total_spend}</dd></div>
+                  <div><dt>Model calls</dt><dd>{run.model_calls} / {run.model_limit}</dd></div>
+                  <div><dt>Tool calls</dt><dd>{run.tool_calls} / {run.tool_limit}</dd></div>
+                </>}
                 <div><dt>Merge queue</dt><dd>{run.queued ? 'Queued' : 'Not queued'}</dd></div>
                 <div><dt>Work retained</dt><dd>{run.retained ? 'Yes' : 'No'}</dd></div>
               </dl>

@@ -1,4 +1,4 @@
-"""Start or remove a disposable T18 browser fixture on loopback port 24188."""
+"""Start or remove a disposable T18 or T19 browser fixture."""
 
 from io import BytesIO
 import json
@@ -12,21 +12,34 @@ from zipfile import ZipFile
 from check_fixture import HERE, PINS
 
 
-def main(action):
-    root = HERE / ".t18-browser"
+RUNTIME_PINS = {
+    **PINS,
+    "orchestrator": "5e9f97bfb1929c9f687e25ad078a66df57a69371",
+    "executor": "a33fa8a3a4230c468e1543e6d28b5f31bdbbbbea",
+    "merge": "9f9958c3901326ca8d842154a7ed9fb2071b02c3",
+    "control": "cf2d854eea899dcf57f684710273dc1708783138",
+}
+
+
+def main(action, mode):
+    root = HERE / f".{mode}-browser"
+    port = "24189" if mode == "t19" else "24188"
+    prefix = f"nusa-kb-{mode}-"
     state = root / "project"
     if action == "up":
         root.mkdir()
-        state.write_text(f"nusa-kb-t18-{uuid4().hex}", encoding="ascii")
+        state.write_text(f"{prefix}{uuid4().hex}", encoding="ascii")
     project = state.read_text(encoding="ascii")
-    if not project.startswith("nusa-kb-t18-") or len(project) != len("nusa-kb-t18-") + 32:
+    if not project.startswith(prefix) or len(project) != len(prefix) + 32:
         raise ValueError("Unexpected Compose project name")
     env = {key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")}
-    env.update(T17_KB=str(HERE), T18_FRONTEND=str(HERE.parent / "frontend"),
+    env.update(T19_SNAPSHOT=str(root), T18_PORT=port, T17_KB=str(HERE), T18_FRONTEND=str(HERE.parent / "frontend"),
                T18_ROUTES=str(HERE.parent / "backend" / "routes"),
                T18_BASE_COMPOSE=str(HERE / "fixture.compose.yaml"), COMPOSE_DISABLE_ENV_FILE="1")
     compose = ["docker", "compose", "-p", project, "--project-directory", str(root),
                "-f", str(HERE / "fixture.compose.yaml"), "-f", str(HERE / "web_fixture.compose.yaml")]
+    if mode == "t19":
+        compose.extend(("-f", str(HERE / "web_runtime.compose.yaml")))
 
     def run(*args):
         print(subprocess.list2cmdline([*compose, *args]), flush=True)
@@ -49,7 +62,7 @@ def main(action):
 
     configured = False
     try:
-        for folder, revision in PINS.items():
+        for folder, revision in (RUNTIME_PINS if mode == "t19" else PINS).items():
             archive = subprocess.check_output(
                 ["git", "archive", "--format=zip", revision, folder], cwd=HERE.parent
             )
@@ -58,8 +71,10 @@ def main(action):
         (root / "proxy.yaml").write_bytes((HERE / "proxy.yaml").read_bytes())
         run("config", "--services")
         configured = True
-        run("up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "150",
-            "postgres", "fake", "proxy", "agent", "frontend")
+        services = ["postgres", "fake", "proxy", "agent", "frontend"]
+        if mode == "t19":
+            services.append("trace")
+        run("up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "150", *services)
         network, = json.loads(subprocess.check_output(
             ["docker", "network", "inspect", f"{project}_default"]
         ))
@@ -71,18 +86,20 @@ def main(action):
             ports = service["HostConfig"]["PortBindings"]
             if service["Config"]["Labels"]["com.docker.compose.service"] == "frontend":
                 assert attached == {f"{project}_default", f"{project}_browser"}
-                assert ports == {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "24188"}]}, ports
+                assert ports == {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": port}]}, ports
             else:
                 assert attached == {f"{project}_default"}
                 assert not ports, ports
-        print("Read-only mounts and internal network verified. Browser: http://127.0.0.1:24188/?fixture=t18")
+        print(f"Read-only mounts and internal network verified. Browser: http://127.0.0.1:{port}/?fixture={mode}")
     except Exception:
         if configured:
+            subprocess.run([*compose, "logs", "--tail", "25", "agent", "fake"], cwd=root, env=env)
             down()
         raise
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["up"], ["down"]):
-        raise SystemExit("Usage: python -B kb/check_web_fixture.py up|down")
-    main(sys.argv[1])
+    args = sys.argv[1:]
+    if len(args) not in (1, 2) or args[0] not in ("up", "down") or (len(args) == 2 and args[1] != "t19"):
+        raise SystemExit("Usage: python -B kb/check_web_fixture.py up|down [t19]")
+    main(args[0], args[1] if len(args) == 2 else "t18")
