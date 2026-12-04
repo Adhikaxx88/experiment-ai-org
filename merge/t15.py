@@ -45,12 +45,22 @@ class Branch:
     commit: str | None = None
 
 
+@dataclass(frozen=True)
+class Conflict:
+    path: str
+    left: str
+    right: str
+    left_check: str
+    right_check: str
+
+
 class Fixture:
     def __init__(self, path):
         self.path = path
         self.tasks = {}
         self.run_id = uuid4()
         self.tested = None
+        self.report = {}
         self.contracts = pinned("contracts")
         self.plan = pinned("calculator_plan", contracts=self.contracts).CALCULATOR
         self.provider = pinned("calculator_provider")
@@ -108,7 +118,77 @@ class Fixture:
     def add_pending(self, key):
         self.tasks[key] = Branch(self.contracts.Subtask(uuid4(), self.run_id, key, "pending", "small"))
 
-    def integrate(self):
+    def seed_conflict(self):
+        parent = self.tasks["A"]
+        self.git("switch", "-c", "candidate-D", parent.commit)
+        path = self.path / "calculator.py"
+        source = path.read_text(encoding="utf-8")
+        path.write_text(source.replace("a / b if b", "round(a / b, 2) if b"), encoding="utf-8")
+        self.git("add", "--", "calculator.py")
+        self.git("commit", "-m", "D")
+        task = self.contracts.Subtask(
+            uuid4(), self.run_id, "Round results to two decimals",
+            "Check that divide(1, 3) returns 0.33.", "small",
+            depends_on=(parent.task.id,), status="succeeded",
+        )
+        self.tasks["D"] = Branch(task, self.git("rev-parse", "HEAD"))
+
+    def resolve_conflict(self, conflict, passes):
+        quality = pinned("quality")
+        self.attempts = []
+
+        def propose(tier, attempt, feedback):
+            self.attempts.append(tier)
+            if passes and tier == "medium":
+                source = conflict.left.replace("return a / b", "return round(a / b, 2)")
+            else:
+                source = conflict.right
+            return quality.Candidate(source, f"Resolve {conflict.path} for both tasks")
+
+        def build(candidate):
+            try:
+                compile(candidate.patch, conflict.path, "exec")
+            except SyntaxError as error:
+                return str(error)
+            return None
+
+        def check_candidate(candidate, check):
+            loader = (
+                "from types import ModuleType\n"
+                "module = ModuleType('calculator')\n"
+                "exec(sys.argv[1], vars(module))\n"
+                "sys.modules['calculator'] = module\n"
+            )
+            result = self.python(loader + check, candidate.patch)
+            if result.returncode:
+                return (result.stdout + result.stderr).strip()
+            return None
+
+        def check_both(candidate):
+            absent = "missing ZeroDivisionError"
+            error = check_candidate(candidate, ZERO_CHECK)
+            if error == absent:
+                return f"{conflict.left_check} {error}"
+            if error:
+                raise RuntimeError(error)
+            error = check_candidate(candidate, "from calculator import divide; assert divide(1, 3) == 0.33")
+            if error:
+                raise RuntimeError(f"{conflict.right_check} {error}")
+            return None
+
+        def regressions(candidate):
+            error = check_candidate(candidate, "import unittest; unittest.main(module='test_calculator', argv=['fixture'])")
+            if error:
+                raise RuntimeError(error)
+            return None
+
+        checks = quality.QualityChecks(
+            lambda candidate: None if conflict.path == "calculator.py" else "Unexpected path",
+            build, check_both, regressions,
+        )
+        return quality.run_quality("small", None, propose, checks, None)
+
+    def integrate(self, *, resolver_passes=None):
         self.tested = None
         self.git("switch", "-C", "integration", self.base)
         batch = {}
@@ -116,15 +196,37 @@ class Fixture:
         remaining = {key: item for key, item in self.tasks.items()
                      if item.task.status == "succeeded"}
         while remaining:
-            ready = [key for key, item in remaining.items()
-                     if set(item.task.depends_on) <= passed_ids]
-            if not ready:
+            ready = next((key for key, item in remaining.items()
+                          if set(item.task.depends_on) <= passed_ids), None)
+            if ready is None:
                 break
-            for key in ready:
-                item = remaining.pop(key)
-                self.git("merge", "--no-edit", item.commit)
-                batch[key] = self.git("rev-parse", "HEAD")
-                passed_ids.add(item.task.id)
+            item = remaining.pop(ready)
+            result = self.git_result("merge", "--no-edit", item.commit)
+            if result.returncode:
+                if (ready != "D" or resolver_passes is None or result.returncode != 1
+                        or self.git("diff", "--name-only", "--diff-filter=U") != "calculator.py"):
+                    raise RuntimeError(f"Unexpected merge error for {ready}: {result.stdout}{result.stderr}")
+                path = "calculator.py"
+                left = self.git("show", f":2:{path}")
+                right = self.git("show", f":3:{path}")
+                if (left != self.git("show", f'{batch["B"]}:{path}')
+                        or right != self.git("show", f"{item.commit}:{path}")):
+                    raise RuntimeError("Conflict index does not match fixture B and D")
+                self.conflict = Conflict(
+                    path, left, right, self.tasks["B"].task.done_when, item.task.done_when,
+                )
+                self.resolution = self.resolve_conflict(self.conflict, resolver_passes)
+                if self.resolution.status == "new_task":
+                    self.git("merge", "--abort")
+                    self.report[ready] = "unresolved conflict"
+                    continue
+                if self.resolution.status != "passed":
+                    raise RuntimeError(f"Unexpected resolver result: {self.resolution}")
+                (self.path / path).write_text(self.resolution.candidate.patch + "\n", encoding="utf-8")
+                self.git("add", "--", path)
+                self.git("commit", "-m", "D resolved")
+            batch[ready] = self.git("rev-parse", "HEAD")
+            passed_ids.add(item.task.id)
         return batch
 
     def combined_test(self):
