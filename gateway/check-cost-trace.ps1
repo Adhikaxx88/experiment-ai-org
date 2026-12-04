@@ -1,8 +1,11 @@
+param([switch]$Transport)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
 $project = 'nusa-gateway-t09-' + [guid]::NewGuid().ToString('N')
 $scratch = Join-Path $PSScriptRoot ('.t09-' + [guid]::NewGuid())
+$env:GATEWAY_DISTINCT_IDS = if ($Transport) { '1' } else { '0' }
 $env:BUDGET_FIXTURE_CONFIG = 'budget-strict.yaml'
 $env:GATEWAY_SLICE_PATH = $PSScriptRoot
 $env:GATEWAY_CONTRACTS_PATH = Join-Path $scratch 'contracts'
@@ -26,7 +29,8 @@ try {
     try {
         docker @compose up -d --pull never --no-build --wait --wait-timeout 150
         if ($LASTEXITCODE) { throw 'T09 fixture startup failed' }
-        docker @compose exec -T trace python -u -m gateway.cost_trace_probe
+        $probe = if ($Transport) { 'gateway.run_transport_probe' } else { 'gateway.cost_trace_probe' }
+        docker @compose exec -T trace python -u -m $probe
         if ($LASTEXITCODE) { throw 'Gateway cost and trace probe failed' }
     } finally {
         docker @compose down --volumes

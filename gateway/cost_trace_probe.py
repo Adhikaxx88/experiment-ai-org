@@ -16,6 +16,7 @@ from langsmith import Client
 
 from .budget import BudgetExceeded, GatewayBudget
 from .cost_trace import TraceContext, create_ledger, record_attempt
+from .transport import read_native_spend
 
 
 PROXY = "http://proxy:4000"
@@ -119,17 +120,11 @@ def main():
 
     dsn = os.environ["DATABASE_URL"]
     with psycopg.connect(dsn, autocommit=True) as db:
-        rows = wait_until(
-            lambda: db.execute(
-                """SELECT request_id, spend, prompt_tokens, completion_tokens, total_tokens
-                   FROM "LiteLLM_SpendLogs" WHERE api_key = %s AND spend > 0""",
-                (sha256(key.encode()).hexdigest(),),
-            ).fetchall(),
-            bool, 75,
+        key_hash = sha256(key.encode()).hexdigest()
+        native_charge, input_tokens, output_tokens, total_tokens = wait_until(
+            lambda: read_native_spend(db, key_hash, request_id),
+            lambda row: row is not None, 75,
         )
-        assert len(rows) == 1
-        logged_id, native_charge, input_tokens, output_tokens, total_tokens = rows[0]
-        assert logged_id == request_id
         cost = Decimal(str(native_charge))
         usage = {"input_tokens": input_tokens, "output_tokens": output_tokens, "total_tokens": total_tokens}
         assert cost == ACTUAL and usage == USAGE and OPENING + cost == settled

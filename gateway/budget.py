@@ -25,13 +25,20 @@ class GatewayBudget:
         cap = float(budget_usd)
         if not isfinite(cap) or cap <= 0 or not models:
             raise ValueError("A run key requires a positive finite budget and allowed models")
-        return self._post("/key/generate", self._master_key, {
+        response, _ = self._post("/key/generate", self._master_key, {
             "models": models,
             "max_budget": cap,
             "metadata": {"run_id": str(run.id)},
-        })["key"]
+        })
+        return response["key"]
 
     def complete(self, key: str, model: str, messages: list[dict], max_tokens: int) -> dict:
+        response, _ = self.complete_with_route(key, model, messages, max_tokens)
+        return response
+
+    def complete_with_route(
+        self, key: str, model: str, messages: list[dict], max_tokens: int,
+    ) -> tuple[dict, str | None]:
         if max_tokens <= 0:
             raise ValueError("A budgeted completion requires positive max_tokens")
         try:
@@ -45,11 +52,11 @@ class GatewayBudget:
                 raise BudgetExceeded("Run budget exhausted") from None
             raise
 
-    def _post(self, path: str, key: str, payload: dict) -> dict:
+    def _post(self, path: str, key: str, payload: dict) -> tuple[dict, str | None]:
         request = Request(
             self._proxy_url + path,
             data=json.dumps(payload).encode(),
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         )
         with urlopen(request, timeout=15) as response:
-            return json.load(response)
+            return json.load(response), response.headers.get("x-litellm-model-name")

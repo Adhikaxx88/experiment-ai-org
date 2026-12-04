@@ -1,8 +1,10 @@
 """Local provider and LangSmith fixtures for the synthetic cost case."""
 
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
 
 
 def serve_provider():
@@ -11,6 +13,8 @@ def serve_provider():
     class CostProvider(FakeProvider):
         def send_json(self, payload):
             if self.command == "POST":
+                if os.environ["GATEWAY_DISTINCT_IDS"] == "1":
+                    payload["id"] = f"chatcmpl-{uuid4().hex}"
                 payload["usage"] = {
                     "prompt_tokens": 1, "completion_tokens": 60, "total_tokens": 61,
                 }
