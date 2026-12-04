@@ -32,7 +32,7 @@
 
 body { background: var(--page); color: var(--text); font: 400 0.9375rem/1.5 var(--font-sans); }
 button, select, summary { cursor: pointer; }
-button:disabled, select:disabled { cursor: default; }
+button:disabled, select:disabled { cursor: not-allowed; }
 button, a, select, summary { -webkit-tap-highlight-color: transparent; }
 :where(button, a, summary, select, input, textarea, pre):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button, select { transition: background-color 140ms, border-color 140ms; }
@@ -57,7 +57,7 @@ h3 { font-size: 0.875rem; }
 .field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.8125rem; }
 .field select, input[type="search"] { min-width: 0; max-width: 100%; padding: 4px 8px; min-height: 32px; height: auto;
   background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: var(--r-sm); }
-select:disabled { color: var(--muted); opacity: 1; }
+select:disabled { color: var(--muted); background: var(--subtle); opacity: 1; }
 .theme-picker { margin-left: auto; gap: 0; padding: 4px; border-radius: var(--r-md); background: var(--subtle); }
 .theme-picker button { font-size: 0.75rem; min-height: 28px; padding: 4px 8px; border-radius: var(--r-sm); color: var(--muted); }
 .theme-picker [aria-pressed="true"] { color: var(--accent); background: var(--panel); box-shadow: var(--shadow); }
@@ -108,8 +108,9 @@ button:disabled { color: var(--muted); }
 .composer-actions .field { margin-right: auto; flex-wrap: wrap; }
 .primary-button { color: var(--on-accent); background: var(--accent); }
 .primary-button:hover:not(:disabled) { background: var(--accent-hover); }
-.primary-button:disabled { color: var(--on-accent); background: var(--accent-disabled); }
-.stop-button { color: var(--error); background: var(--status-surface); }
+.primary-button:disabled, .stop-button:disabled { color: var(--muted); background: var(--subtle); }
+.stop-button:not(:disabled) { color: var(--error); border-color: currentColor; background: var(--panel); }
+.stop-button:hover:not(:disabled) { background: var(--status-surface); }
 .stop-icon { width: 8px; height: 8px; background: currentColor; }
 .shortcut { font-family: inherit; }
 .activity { margin-top: 32px; }
@@ -142,7 +143,8 @@ summary::marker { color: var(--muted); }
 .agent-name, .entry summary { font-weight: 600; }
 .badge[data-status="completed"] { color: var(--success); background: var(--status-surface); }
 .badge[data-status="failed"] { color: var(--error); background: var(--status-surface); }
-.badge:is([data-status="waiting"],[data-status="stopped"]) { color: var(--muted); background: var(--panel); }
+.badge[data-status="waiting"] { color: var(--muted); background: var(--panel); }
+.badge[data-status="stopped"] { color: var(--warning); background: var(--status-surface); }
 .run-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
 .run-log, .report-note { padding: 12px; border-radius: var(--r-md); background: var(--subtle); }
 .run-log li + li { margin-top: 4px; }
@@ -167,6 +169,22 @@ summary::marker { color: var(--muted); }
 .entry-meta { margin-bottom: 8px; }
 .entry-meta > :last-child { margin-left: auto; }
 .entry details p { padding-top: 8px; white-space: pre-wrap; }
+/* The local fixture uses the same controls, tokens, and panel styles as the workspace. */
+.fixture-workspace .project-field select { width: min(14rem, 100%); min-height: 40px; }
+.fixture-prompt { width: 100%; color: var(--accent); font-weight: 600; }
+.fixture-results { display: grid; gap: 12px; }
+.fixture-results:empty { display: none; }
+.fixture-result { display: grid; gap: 12px; }
+.fixture-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.fixture-result-head h2 { margin-top: 6px; }
+.fixture-cost { padding: 8px 12px; border-radius: var(--r-md); background: var(--accent-soft); }
+.fixture-cost dt, .fixture-result .destinations dt { color: var(--muted); font-size: 0.8125rem; }
+.fixture-cost dd { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fixture-result .destinations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 4px 16px; }
+.fixture-result code, .fixture-workspace .entry code { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.fixture-search { display: flex; flex-wrap: nowrap; align-items: stretch; }
+.fixture-search input { flex: 1; }
+
 @media (max-width: 900px) {
   .shortcut { display: none; }
 }
@@ -177,7 +195,10 @@ summary::marker { color: var(--muted); }
   .scrim { position: fixed; inset: 0; z-index: 2; background: var(--scrim); }
 }
 @media (max-width: 560px) {
-  .topbar > .field { order: 1; width: 100%; }
+  .topbar > .field { width: 100%; }
+  .topbar > .field select { flex: 1; }
+  .fixture-cost { width: 100%; }
+  .fixture-workspace .theme-picker { margin-left: 0; }
   .main { padding-top: 16px; }
   .intro { margin: 24px 0 16px; }
   .theme-picker { gap: 0; }

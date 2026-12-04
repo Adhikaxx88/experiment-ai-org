@@ -9,12 +9,11 @@
   --muted: light-dark(#5B6672, #98A3AE);
   --accent: light-dark(#0F766E, #2DD4BF);
   --accent-hover: light-dark(#0D5F59, #5EEAD4);
-  --accent-disabled: light-dark(#536E6B, #80A9A3);
   --accent-soft: light-dark(#E3F2F0, #12302D);
   --on-accent: light-dark(#FFFFFF, #0F1418);
-  --success: light-dark(#24764F, #2E9E6B);
-  --error: light-dark(#AF443B, #E16D60);
-  --warning: light-dark(#885D12, #C98A1B);
+  --success: light-dark(#24764F, #53C89A);
+  --error: light-dark(#AF443B, #FF968A);
+  --warning: light-dark(#885D12, #F1BD63);
   --info: light-dark(#2F6FA8, #6697C1);
   --status-surface: var(--subtle);
   --bot-outline: color-mix(in srgb, var(--text) 70%, var(--line));

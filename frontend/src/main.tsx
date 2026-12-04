@@ -376,4 +376,4 @@ if (!root) throw new Error('Missing root element')
 
 const fixture = import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')
 createRoot(root).render(fixture === 't18' || fixture === 't19'
-  ? <FixtureWorkspace mode={fixture} /> : <App />)
+  ? <FixtureWorkspace mode={fixture} theme={<ThemePicker />} /> : <App />)

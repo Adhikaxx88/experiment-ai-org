@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 type Project = 'A' | 'B'
 export type FixtureMode = 't18' | 't19'
@@ -77,7 +77,7 @@ async function request(mode: FixtureMode, project: Project, path: string, data?:
   return body
 }
 
-export function FixtureWorkspace({ mode }: { mode: FixtureMode }) {
+export function FixtureWorkspace({ mode, theme }: { mode: FixtureMode; theme: ReactNode }) {
   const [project, setProject] = useState<Project | null>(null)
   const [draft, setDraft] = useState('')
   const [needsProject, setNeedsProject] = useState(false)
@@ -108,10 +108,10 @@ export function FixtureWorkspace({ mode }: { mode: FixtureMode }) {
   }
 
   return (
-    <div className="app" data-history-open={false}>
+    <div className="app fixture-workspace" data-history-open={false}>
       <header className="topbar">
         <span className="brand">Nusagent</span>
-        <label className="field">Project
+        <label className="field project-field">Project
           <select ref={picker} value={project ?? ''} disabled={submitting}
             onChange={event => void selectProject(event.target.value)}>
             <option value="">Select a project</option>
@@ -119,7 +119,7 @@ export function FixtureWorkspace({ mode }: { mode: FixtureMode }) {
             <option value="B">Project B</option>
           </select>
         </label>
-        <span className="preview-label">Local fixture</span>
+        {theme}
       </header>
       <main className="main">
         {project ? <ProjectWorkspace key={project} project={project} mode={mode} initialTask={draft} /> : (
@@ -134,8 +134,10 @@ export function FixtureWorkspace({ mode }: { mode: FixtureMode }) {
               <textarea aria-label="Describe a task" placeholder="Describe a task" value={draft}
                 rows={4} maxLength={4000} readOnly={needsProject}
                 onChange={event => setDraft(event.target.value)} />
-              {needsProject ? <p role="status">Which project is this for? Select an existing project to run the task.</p>
-                : <button className="primary-button" disabled={!draft.trim()}>Run task</button>}
+              <div className="composer-actions">
+                {needsProject ? <p className="fixture-prompt" role="status">Which project is this for? Select an existing project to run the task.</p>
+                  : <button className="primary-button" disabled={!draft.trim()}>Run task</button>}
+              </div>
               {error && <p className="run-error" role="alert">{error}</p>}
             </form>
           </>
@@ -158,6 +160,7 @@ function ProjectWorkspace({ project, initialTask, mode }: {
   const [error, setError] = useState('')
   const [section, setSection] = useState<'task' | 'knowledge'>('task')
   const running = view?.runs.find(run => run.status === 'running')
+  const stopping = running && isRuntimeRun(running) && !!running.stop_reason
 
   useEffect(() => {
     let current = true
@@ -254,28 +257,32 @@ function ProjectWorkspace({ project, initialTask, mode }: {
               onClick={() => void perform(async () => {
                 await request(mode, project, '/stop', { id: running.id })
                 await refresh()
-              })}>Stop run</button> : (
+              })}><span className="stop-icon" aria-hidden="true" />{stopping ? 'Stopping?' : 'Stop run'}</button> : (
               <button className="primary-button" disabled={busy || !task.trim()}>Run task</button>
             )}
           </div>
         </form>
-        <section className="activity" aria-label="Run results">
+        <section className="activity fixture-results" aria-label="Run results">
           {view?.runs.slice().reverse().map(run => (
-            <article className="panel entry" key={run.id}>
-              <h2>{run.task}</h2>
-              <p className="badge" data-status={run.status === 'passed' ? 'completed' : run.status}>{run.status}{isRuntimeRun(run) && run.stop_reason ? ', ' + run.stop_reason : ''}</p>
+            <article className="panel entry fixture-result" key={run.id}>
+              <header className="fixture-result-head">
+                <div>
+                  <p className="badge" data-status={run.status === 'passed' ? 'completed' : run.status}>{run.status}{isRuntimeRun(run) && run.stop_reason ? ', ' + run.stop_reason : ''}</p>
+                  <h2>{run.task}</h2>
+                </div>
+                <dl className="fixture-cost"><dt>Synthetic cost</dt><dd>USD {run.cost_usd}</dd></dl>
+              </header>
               <p role="status">{run.summary}</p>
               <dl className="destinations">
-                <div><dt>Synthetic cost</dt><dd>USD {run.cost_usd}</dd></div>
                 {isRuntimeRun(run) && <>
                   <div><dt>Total synthetic spend</dt><dd>USD {run.total_spend}</dd></div>
                   <div><dt>Model calls</dt><dd>{run.model_calls} / {run.model_limit}</dd></div>
                   <div><dt>Tool calls</dt><dd>{run.tool_calls} / {run.tool_limit}</dd></div>
                 </>}
-                <div><dt>Merge queue</dt><dd>{run.queued ? 'Queued' : 'Not queued'}</dd></div>
+                <div><dt>Merge queue</dt><dd data-status={run.queued ? 'Queued' : undefined}>{run.queued ? 'Queued' : 'Not queued'}</dd></div>
                 <div><dt>Work retained</dt><dd>{run.retained ? 'Yes' : 'No'}</dd></div>
               </dl>
-              <code>{run.branch}</code>
+              {run.branch && <code>{run.branch}</code>}
             </article>
           ))}
         </section>
@@ -299,7 +306,7 @@ function ProjectWorkspace({ project, initialTask, mode }: {
           </div>
         </form>
         <section className="activity" aria-label="Knowledge entries">
-          <form className="section-head" onSubmit={event => {
+          <form className="section-head fixture-search" onSubmit={event => {
             event.preventDefault()
             void perform(() => refresh(query))
           }}>
