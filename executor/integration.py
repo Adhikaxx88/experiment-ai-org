@@ -1,6 +1,7 @@
 """Executor-local calculator fixture API for the T14 coordinator."""
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ import re
 import stat
 import subprocess
 from tempfile import TemporaryDirectory
-from typing import Literal
+from typing import Literal, Protocol, TypeVar
 from uuid import UUID, uuid4
 
 from contracts import Subtask, Tier
@@ -60,6 +61,38 @@ class FixtureResult:
     quality: QualityResult
     artifact: Artifact | None
     calls: tuple[CallRecord, ...]
+
+
+StopReason = Literal["budget", "limit", "user"]
+ToolResult = TypeVar("ToolResult")
+
+
+class ToolAdmission(Protocol):
+    def __call__(self, name: str, action: Callable[[], ToolResult], /) -> ToolResult: ...
+
+
+@dataclass(frozen=True)
+class RuntimeHooks:
+    tool: ToolAdmission | None = None
+    checkpoint: Callable[[], None] | None = None
+    attempt_started: Callable[[Tier, int], None] | None = None
+    progress: Callable[[str], None] | None = None
+    attempt_boundary: Callable[[Tier, int], AbstractContextManager[None]] | None = None
+
+
+class RuntimeStop(Exception):
+    def __init__(self, reason: StopReason):
+        self.reason = reason
+        super().__init__(f"stopped, {reason}")
+
+
+class FixtureInterrupted(RuntimeStop):
+    def __init__(
+        self, reason: StopReason, artifact: Artifact | None, calls: tuple[CallRecord, ...],
+    ):
+        super().__init__(reason)
+        self.artifact = artifact
+        self.calls = calls
 
 
 def _response_object(content: str) -> dict:
@@ -123,6 +156,7 @@ def execute_fixture(
     allowed_files: tuple[str, ...],
     checks: FixtureChecks,
     parents: tuple[PassingParent, ...] = (),
+    hooks: RuntimeHooks | None = None,
 ) -> FixtureResult:
     """Run one planned subtask with the coordinator's run-bound transport."""
     allowed = set(allowed_files)
@@ -137,15 +171,53 @@ def execute_fixture(
         )
     ):
         raise ValueError("Writable paths must be unique fixture Python files in planned context")
-    _check_checkout_root(checkout)
-    prepare_checkout(subtask, repository, checkout, run_base, parents)
+    calls: list[CallRecord] = []
+    attempt_ids: dict[int, UUID] = {}
+    artifact = None
+    runtime = hooks or RuntimeHooks()
+
+    def checkpoint():
+        if runtime.checkpoint is not None:
+            runtime.checkpoint()
+
+    def progress(event_id):
+        checkpoint()
+        if runtime.progress is not None:
+            runtime.progress(event_id)
+        checkpoint()
+
+    def tool(name, action):
+        checkpoint()
+        if runtime.tool is None:
+            return action()
+        return runtime.tool(name, action)
+
+    @contextmanager
+    def interruption():
+        try:
+            yield
+        except RuntimeStop as stop:
+            raise FixtureInterrupted(stop.reason, artifact, tuple(calls)) from stop
+
+    @contextmanager
+    def attempt_boundary(tier, attempt):
+        boundary = runtime.attempt_boundary(tier, attempt) if runtime.attempt_boundary else nullcontext()
+        with boundary:
+            checkpoint()
+            if runtime.attempt_started is not None:
+                runtime.attempt_started(tier, attempt)
+            checkpoint()
+            yield
+
+    with interruption():
+        _check_checkout_root(checkout)
+        tool("prepare_checkout", lambda: prepare_checkout(subtask, repository, checkout, run_base, parents))
+        checkpoint()
+
     base = _git(checkout, "rev-parse", "HEAD")
     branch = _git(checkout, "branch", "--show-current")
     targets = {path: checkout / path for path in allowed_files}
     _check_targets(checkout, allowed_files)
-    calls: list[CallRecord] = []
-    attempt_ids: dict[int, UUID] = {}
-    artifact = None
 
     def call(role, tier, attempt, payload, parse, evaluator_attempt=None):
         _check_targets(checkout, allowed_files)
@@ -158,22 +230,32 @@ def execute_fixture(
             "run_id": str(subtask.run_id), "attempt_id": str(attempt_id),
             "attempt_no": attempt, "evaluator_attempt": evaluator_attempt, **payload,
         })
+        checkpoint()
         receipt = None
         status = "invalid_response"
+        response_error = None
+
+        def record(status):
+            calls.append(CallRecord(
+                subtask.id, attempt_id, attempt, role, tier, evaluator_attempt, receipt, status,
+            ))
+
         try:
             content, receipt = transport(alias, [{"role": "user", "content": prompt}], 100)
             result = parse(_response_object(content))
             status = "completed"
-            return result, receipt
         except BudgetExceeded as error:
-            status = "budget_refused"
+            record("budget_refused")
             raise BudgetStop from error
         except (ValueError, KeyError, TypeError, IndexError) as error:
-            raise ProposalError("Invalid fixture completion") from error
-        finally:
-            calls.append(CallRecord(
-                subtask.id, attempt_id, attempt, role, tier, evaluator_attempt, receipt, status,
-            ))
+            response_error = error
+
+        record(status)
+        if receipt is not None:
+            progress(f"receipt:{receipt.native_request_id}")
+        if response_error is not None:
+            raise ProposalError("Invalid fixture completion") from response_error
+        return result, receipt
 
     def parse_proposal(response):
         files, summary = response.get("files"), response.get("summary")
@@ -186,11 +268,20 @@ def execute_fixture(
         return files, summary
 
     def propose(tier, attempt, feedback):
-        nonlocal artifact
         (files, summary), _ = call("execution", tier, attempt, {
             "goal": subtask.goal, "done_when": subtask.done_when,
             "context": subtask.context, "allowed_files": allowed_files, "feedback": feedback,
         }, parse_proposal)
+        previous = artifact
+        candidate = tool("write_commit", lambda: write_commit(files, summary))
+        if artifact is not previous:
+            progress(f"commit:{artifact.commit}")
+        else:
+            checkpoint()
+        return candidate
+
+    def write_commit(files, summary):
+        nonlocal artifact
         _check_targets(checkout, allowed_files)
         for path, source in files.items():
             if targets[path].parent != checkout:
@@ -228,9 +319,11 @@ def execute_fixture(
             verdict = "grader_error"
         return Evaluation(verdict, None, receipt.native_request_id if receipt else None)
 
-    with TemporaryDirectory(prefix="t14-check-", dir=checkout.parent) as root:
+    with interruption(), TemporaryDirectory(prefix="t14-check-", dir=checkout.parent) as root:
         verified = Path(root) / "checkout"
-        _git(repository, "worktree", "add", "--detach", "--", str(verified.resolve()), base)
+        tool("prepare_checks", lambda: _git(
+            repository, "worktree", "add", "--detach", "--", str(verified.resolve()), base,
+        ))
 
         def patch_scope(candidate):
             if artifact is None or not set(artifact.changed_files) <= allowed:
@@ -247,13 +340,23 @@ def execute_fixture(
             )
             return None if applied.returncode == 0 else "Patch does not apply to the pinned base"
 
+        def checked(stage, action):
+            error = tool(stage, action)
+            if error is None:
+                progress(f"check:{stage}")
+            else:
+                checkpoint()
+            return error
+
         try:
+            checkpoint()
             quality = run_quality(subtask.tier, subtask.rubric, propose, QualityChecks(
-                patch_scope,
-                lambda _: checks.build_lint(verified),
-                lambda _: checks.done_when(verified),
-                lambda _: checks.regression(verified),
-            ), evaluate)
+                lambda candidate: checked("patch_scope", lambda: patch_scope(candidate)),
+                lambda _: checked("build_lint", lambda: checks.build_lint(verified)),
+                lambda _: checked("done_when", lambda: checks.done_when(verified)),
+                lambda _: checked("regression", lambda: checks.regression(verified)),
+            ), evaluate, attempt_boundary=attempt_boundary if hooks is not None else None)
+            checkpoint()
         finally:
             _git(repository, "worktree", "remove", "--force", "--", str(verified.resolve()))
     return FixtureResult(quality, artifact, tuple(calls))

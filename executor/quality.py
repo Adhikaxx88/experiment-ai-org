@@ -1,6 +1,7 @@
 """Ordered quality checks and routing policy for the T13-a fixture."""
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -59,6 +60,8 @@ def run_quality(
     propose: Callable[[Tier, int, str | None], Candidate],
     checks: QualityChecks,
     evaluate: Callable[[Candidate, str, Tier, int, int], Evaluation],
+    *,
+    attempt_boundary: Callable[[Tier, int], AbstractContextManager[None]] | None = None,
 ) -> QualityResult:
     failures: list[str] = []
     evaluations: list[Evaluation] = []
@@ -69,45 +72,42 @@ def run_quality(
         for _ in range(2):
             attempt += 1
             try:
-                candidate = propose(tier, attempt, failures[-1] if failures else None)
+                boundary = attempt_boundary(tier, attempt) if attempt_boundary else nullcontext()
+                with boundary:
+                    candidate = propose(tier, attempt, failures[-1] if failures else None)
+                    passed = []
+                    for stage in ("patch_scope", "build_lint", "done_when", "regression"):
+                        error = getattr(checks, stage)(candidate)
+                        if error is not None:
+                            failures.append(f"{stage}: {error}")
+                            break
+                        passed.append(stage)
+                    else:
+                        if not rubric:
+                            return QualityResult("passed", tier, candidate, tuple(passed),
+                                                 tuple(failures), tuple(evaluations))
+                        for evaluator_attempt in (1, 2):
+                            evaluation = evaluate(candidate, rubric, tier, attempt, evaluator_attempt)
+                            evaluations.append(evaluation)
+                            if evaluation.verdict != "grader_error":
+                                break
+
+                        match evaluation.verdict:
+                            case "satisfied":
+                                return QualityResult("passed", tier, candidate, tuple(passed),
+                                                     tuple(failures), tuple(evaluations))
+                            case "grader_error":
+                                return QualityResult("held_for_review", tier, candidate, tuple(passed),
+                                                     tuple(failures), tuple(evaluations))
+                            case "needs_revision" | "failed":
+                                failures.append(evaluation.verdict)
+                            case _:
+                                raise ValueError(f"Unexpected evaluator verdict: {evaluation.verdict}")
             except BudgetStop:
                 return QualityResult("stopped_budget", tier, candidate, tuple(passed),
                                      tuple(failures), tuple(evaluations))
             except ProposalError as error:
                 passed = []
                 failures.append(f"execution: {error}")
-                continue
-            passed = []
-            for stage in ("patch_scope", "build_lint", "done_when", "regression"):
-                error = getattr(checks, stage)(candidate)
-                if error is not None:
-                    failures.append(f"{stage}: {error}")
-                    break
-                passed.append(stage)
-            else:
-                if not rubric:
-                    return QualityResult("passed", tier, candidate, tuple(passed),
-                                         tuple(failures), tuple(evaluations))
-                try:
-                    for evaluator_attempt in (1, 2):
-                        evaluation = evaluate(candidate, rubric, tier, attempt, evaluator_attempt)
-                        evaluations.append(evaluation)
-                        if evaluation.verdict != "grader_error":
-                            break
-                except BudgetStop:
-                    return QualityResult("stopped_budget", tier, candidate, tuple(passed),
-                                         tuple(failures), tuple(evaluations))
-
-                match evaluation.verdict:
-                    case "satisfied":
-                        return QualityResult("passed", tier, candidate, tuple(passed),
-                                             tuple(failures), tuple(evaluations))
-                    case "grader_error":
-                        return QualityResult("held_for_review", tier, candidate, tuple(passed),
-                                             tuple(failures), tuple(evaluations))
-                    case "needs_revision" | "failed":
-                        failures.append(evaluation.verdict)
-                    case _:
-                        raise ValueError(f"Unexpected evaluator verdict: {evaluation.verdict}")
     return QualityResult("new_task", tier, candidate, tuple(passed),
                          tuple(failures), tuple(evaluations))
