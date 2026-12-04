@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    pull_policy: never
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: fixture
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fixture", "-d", "fixture"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  proxy:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["--config", "/fixtures/quality.litellm.yaml", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://fixture:fixture@postgres:5432/fixture
+      LITELLM_SALT_KEY: local-quality-fixture-salt
+    healthcheck:
+      start_period: 75s
+
+  probe:
+    entrypoint: ["python", "-B", "-u", "-m", "executor.quality_probe"]
+    volumes:
+      - ../../gateway/gateway:/project/gateway:ro

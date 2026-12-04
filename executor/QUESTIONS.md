@@ -1,4 +1,5 @@
 # Executor decisions
 
-- How should Executor select or construct a base commit when a subtask has more
-  than one passing parent branch? T12 currently covers zero or one parent.
+Item 69 was resolved by Adhika in e450. The local T12 fixture combines all
+declared passing parents in dependency order on a temporary integration branch.
+A conflict holds the child before checkout or provider dispatch.
