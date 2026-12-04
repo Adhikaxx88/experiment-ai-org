@@ -1,5 +1,6 @@
 """Run T14 with cached images and read-only pinned fixture inputs."""
 
+from argparse import ArgumentParser
 from io import BytesIO
 import json
 import os
@@ -15,6 +16,9 @@ PINS = {"contracts": "0d11e3b", "gateway": "70d1861", "executor": "631c8a1"}
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--unit-only", action="store_true", help="Run tests without Compose services")
+    options = parser.parse_args()
     project = f"nusa-orchestrator-t14-{uuid4().hex}"
     env = {key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")}
     env["T14_ORCHESTRATOR"] = str(HERE)
@@ -27,6 +31,18 @@ def main():
             )
             with ZipFile(BytesIO(archive)) as snapshot:
                 snapshot.extractall(root)
+        if options.unit_only:
+            sources = {**{path: root / path for path in PINS}, "orchestrator": HERE}
+            mounts = [arg for path, source in sources.items()
+                      for arg in ("--mount", f"type=bind,source={source},target=/project/{path},readonly")]
+            subprocess.run([
+                "docker", "run", "--rm", "--pull", "never", "--network", "none",
+                *mounts,
+                "--workdir", "/project", "--entrypoint", "python",
+                "nusa-foundation-t04-agent:latest",
+                "-B", "-m", "unittest", "-v", "orchestrator.test_coordinator",
+            ], check=True)
+            return
         env_file = root / "compose.env"
         env_file.touch()
         compose = ["docker", "compose", "-p", project, "--project-directory", directory,

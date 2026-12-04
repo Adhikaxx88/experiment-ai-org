@@ -16,7 +16,7 @@ from contracts import Attempt, RunRecord
 from langsmith import Client
 
 from executor.integration_probe import (
-    OPERATIONS, ZERO, checks, configured_repo, git, settle,
+    OPERATIONS, checks, configured_repo, git, settle,
 )
 from executor.quality_probe import GATEWAY, assert_seeded_budget, seed_budget
 from gateway.budget import BudgetExceeded, GatewayBudget
@@ -24,6 +24,7 @@ from gateway.cost_trace import TraceContext, create_ledger, record_attempt
 from gateway.transport import RunTransport
 
 from orchestrator.coordinator import Coordinator, ReceiptIndex, plan_calculator
+from orchestrator.coordinator import calculator_specs as specs
 from orchestrator.fixture import CALCULATOR
 
 
@@ -193,15 +194,6 @@ class Audit:
         assert stored_opening == self.opening and total <= CAP
         print(f"{self.run.goal}: opening={self.opening} cap={CAP} native={paid_count} "
               f"ledger={len(rows)} spans={len(spans)} total={total}")
-
-
-def specs(tasks):
-    a, b, c = tasks
-    return (
-        (a, ("calculator.py",), checks(OPERATIONS)),
-        (b, ("calculator.py",), checks(ZERO, OPERATIONS)),
-        (c, ("test_calculator.py",), checks("", OPERATIONS + "\n" + ZERO, tests=True)),
-    )
 
 
 def overlay(transport, *, retry=False, short_execution=False, hold_task=None):

@@ -1,7 +1,7 @@
 """Local T10-a planner fixture and its acceptance checks."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -37,6 +37,29 @@ CALCULATOR = Request(
                 ("calculator.py", "test_calculator.py"), ("B",)),
     ),
 )
+
+NESTED_CALCULATOR_PATH = "src/calculator.py"
+
+
+def calculator_request(*, nested: bool = False) -> Request:
+    if not nested:
+        return CALCULATOR
+
+    a, b, c = CALCULATOR.outcomes
+    return Request(
+        "Build the calculator in src/calculator.py with root test_calculator.py using src.calculator.",
+        (
+            replace(a, context=(NESTED_CALCULATOR_PATH,),
+                    check='Run python -c "from src.calculator import add, subtract, multiply, divide" '
+                          'against src/calculator.py.'),
+            replace(b, context=(NESTED_CALCULATOR_PATH,),
+                    check="In src/calculator.py, verify src.calculator.divide(1, 0) raises ZeroDivisionError."),
+            replace(c, context=(NESTED_CALCULATOR_PATH, "test_calculator.py"),
+                    check="Run python -m unittest test_calculator against src.calculator (src/calculator.py)."),
+        ),
+    )
+
+
 SINGLE = Request(
     "Clarify the setup paragraph in README.md",
     (

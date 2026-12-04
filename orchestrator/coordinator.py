@@ -1,14 +1,16 @@
 """Local T14 coordinator for the pinned Executor and Gateway fixture APIs."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from uuid import uuid5
 
 from executor.integration import execute_fixture
+from executor.integration_probe import OPERATIONS, ZERO, checks
+from executor.quality_probe import run_python
 from executor.runner import PassingParent
 from gateway.budget import BudgetExceeded
 
-from orchestrator.fixture import Brief, PlanningResponse, plan
+from orchestrator.fixture import Brief, NESTED_CALCULATOR_PATH, PlanningResponse, plan
 from orchestrator.scheduler import BudgetStop, Completion, ExhaustedLarge, Job, Scheduler
 
 
@@ -41,6 +43,62 @@ def plan_calculator(run_id, request, transport, record):
         return PlanningResponse(briefs, receipt.native_request_id, cost)
 
     return plan(run_id, request, call)
+
+
+def calculator_specs(tasks, *, nested: bool = False):
+    """Build Coordinator specs for a validated three-task calculator plan."""
+    a, b, c = tasks
+    if not nested:
+        return (
+            (a, ("calculator.py",), checks(OPERATIONS)),
+            (b, ("calculator.py",), checks(ZERO, OPERATIONS)),
+            (c, ("test_calculator.py",), checks("", OPERATIONS + "\n" + ZERO, tests=True)),
+        )
+
+    path = NESTED_CALCULATOR_PATH
+    test_file = "test_calculator.py"
+    if (a.context, b.context, c.context) != ((path,), (path,), (path, test_file)):
+        raise ValueError("Nested calculator specs require a validated nested plan")
+    operations = OPERATIONS.replace("from calculator import", "from src.calculator import")
+    zero = ZERO.replace("from calculator import", "from src.calculator import")
+
+    def check_python(checkout, source):
+        result = run_python(checkout, source)
+        return (result.stderr or result.stdout or "Nested calculator check failed") if result.returncode else None
+
+    def build_lint(checkout):
+        return check_python(checkout, """
+from pathlib import Path
+paths = [Path("src/calculator.py")]
+if Path("test_calculator.py").is_file():
+    paths.append(Path("test_calculator.py"))
+for path in paths:
+    data = path.read_bytes()
+    compile(data, str(path), "exec")
+    assert bytes([9]) not in data, f"Tab found in {path}"
+""")
+
+    def test_nested_module(checkout):
+        return check_python(checkout, """
+from pathlib import Path
+import sys
+import unittest
+
+suite = unittest.defaultTestLoader.loadTestsFromName("test_calculator")
+result = unittest.TextTestRunner().run(suite)
+assert result.wasSuccessful() and result.testsRun == 2, "Expected two passing calculator tests"
+module = sys.modules.get("src.calculator")
+assert module is not None and Path(module.__file__).resolve() == Path("src/calculator.py").resolve(), (
+    "Calculator tests must load src/calculator.py as src.calculator"
+)
+""")
+
+    return (
+        (a, (path,), replace(checks(operations), build_lint=build_lint)),
+        (b, (path,), replace(checks(zero, operations), build_lint=build_lint)),
+        (c, (test_file,), replace(checks("", operations + "\n" + zero),
+                                  build_lint=build_lint, done_when=test_nested_module)),
+    )
 
 
 class Coordinator:
