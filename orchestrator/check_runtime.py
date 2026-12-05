@@ -39,7 +39,7 @@ def main():
                 "docker", "run", "--rm", "--pull", "never", "--network", "none", *mounts,
                 "--workdir", "/project", "--entrypoint", "python",
                 "nusa-foundation-t04-agent:latest",
-                "-B", "-m", "unittest", "-v", "orchestrator.test_runtime",
+                "-B", "-m", "unittest", "-v", "orchestrator.test_runtime", "orchestrator.test_runtime_dispatch",
             ], check=True)
         else:
             run_fixture(snapshot, options.case)

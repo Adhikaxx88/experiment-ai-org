@@ -1,6 +1,7 @@
 """Local T14 coordinator for the pinned Executor and Gateway fixture APIs."""
 
 from dataclasses import asdict, replace
+from functools import partial
 import json
 from uuid import uuid5
 
@@ -11,6 +12,7 @@ from executor.runner import PassingParent
 from gateway.budget import BudgetExceeded
 
 from orchestrator.fixture import Brief, NESTED_CALCULATOR_PATH, PlanningResponse, plan
+from orchestrator.runtime_settings import DEFAULT_CONCURRENCY
 from orchestrator.scheduler import BudgetStop, Completion, ExhaustedLarge, Job, Scheduler
 
 
@@ -102,23 +104,29 @@ assert module is not None and Path(module.__file__).resolve() == Path("src/calcu
 
 
 class Coordinator:
-    def __init__(self, run_id, specs, repository, root, base, transport, *, executor=None):
+    def __init__(self, run_id, specs, repository, root, base, transport, *, executor=None,
+                 concurrency=DEFAULT_CONCURRENCY):
         self.run_id = run_id
         self.repository, self.root, self.base = repository, root, base
         self.transport = transport
         self.executor = executor
         self.specs = {task.id: (files, checks) for task, files, checks in specs}
-        self.scheduler = Scheduler(run_id, tuple(Job(task, files) for task, files, _ in specs))
+        self.scheduler = Scheduler(run_id, tuple(Job(task, files) for task, files, _ in specs),
+                                   concurrency=concurrency)
         self.passing = {}
 
     def execute(self, task_id):
+        return self.prepare(task_id)()
+
+    def prepare(self, task_id):
+        """Capture passing parents and write scope before handing work to a thread."""
         if task_id not in self.scheduler.active:
             raise ValueError("Only a dispatched task can execute")
         task = next(task for task in self.scheduler.subtasks if task.id == task_id)
         parents = tuple(PassingParent(parent_id, self.passing[parent_id].branch)
                         for parent_id in task.depends_on)
         files, checks = self.specs[task_id]
-        return (self.executor or execute_fixture)(
+        return partial(self.executor or execute_fixture,
             task, self.repository, self.root / str(task_id), self.base,
             transport=self.complete, allowed_files=files, checks=checks, parents=parents,
         )
@@ -139,10 +147,14 @@ class Coordinator:
             if self.scheduler.stop_reason is None:
                 self.passing[task_id] = result.artifact
         elif quality.status == "new_task" and followup_goal:
-            self.scheduler.step(ExhaustedLarge(task_id, followup_goal, final_tier=quality.tier))
+            self.scheduler.step(ExhaustedLarge(
+                task_id, followup_goal, final_tier=quality.tier, failure_gaps=tuple(quality.failures),
+            ))
             for entry in self.scheduler.trace:
                 if entry.event == "intake_exhausted_large" and entry.source_id == task_id:
                     self.specs[entry.task_id] = self.specs[task_id]
+        elif quality.status in ("new_task", "held_for_review"):
+            self.scheduler.step(Completion(task_id, passed=False))
         else:
             raise AssertionError(f"Unexpected fixture result: {quality.status}")
         print(json.dumps({

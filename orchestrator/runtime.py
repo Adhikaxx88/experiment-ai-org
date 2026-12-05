@@ -1,11 +1,12 @@
 """Fixture-only runtime interface for a local HTTP adapter."""
 
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from decimal import Decimal
 import json
 from pathlib import Path
-from threading import Event, Lock, Thread
+from threading import Event, Lock, Thread, local
 from time import monotonic
 from typing import Literal
 from uuid import UUID, uuid5
@@ -20,6 +21,8 @@ from gateway.transport import CompletionReceipt
 from orchestrator.coordinator import Coordinator, calculator_specs, plan_calculator
 from orchestrator.coordinator_probe import RUBRIC
 from orchestrator.fixture import calculator_request
+from orchestrator.runtime_settings import CallLimits, RuntimeSettings
+from orchestrator.scheduler import BudgetStop, TraceEntry
 
 
 StopReason = Literal["budget", "limit", "user"]
@@ -31,19 +34,21 @@ class RuntimeStopped(Exception):
         self.reason = reason
 
 
-@dataclass(frozen=True)
-class CallLimits:
-    model: int = 40
-    tool: int = 100
-
-
 class RunBoundary:
     def __init__(self, limits: CallLimits, *, clock):
         self.control = RunControl(model_limit=limits.model, tool_limit=limits.tool)
         self.clock = clock
-        self.watchdog = None
+        self._attempt = local()
         self._budget = False
         self._lock = Lock()
+
+    @property
+    def watchdog(self):
+        return getattr(self._attempt, "watchdog", None)
+
+    @watchdog.setter
+    def watchdog(self, watchdog):
+        self._attempt.watchdog = watchdog
 
     @property
     def stop_reason(self) -> StopReason | None:
@@ -61,11 +66,15 @@ class RunBoundary:
             raise RuntimeStopped(reason)
 
     def admit(self, kind, action):
-        self.checkpoint()
+        with self._lock:
+            if self._budget:
+                raise RuntimeStopped("budget")
+            try:
+                self.control.dispatch(kind, lambda: None)
+            except RunStopped as error:
+                raise RuntimeStopped(error.reason) from error
         try:
-            return self.control.dispatch(kind, action)
-        except RunStopped as error:
-            raise RuntimeStopped(error.reason) from error
+            return action()
         except BudgetExceeded as error:
             with self._lock:
                 reason = self.control.stop_reason
@@ -143,6 +152,8 @@ class RuntimeSnapshot:
     events: tuple[RuntimeEvent, ...]
     results: tuple[tuple[UUID, QualityResult], ...] = ()
     unsettled: tuple[PaidCall, ...] = ()
+    concurrency: int = RuntimeSettings().concurrency
+    scheduler_trace: tuple[TraceEntry, ...] = ()
     integration: IntegrationResult | None = None
     error: str | None = None
 
@@ -156,9 +167,10 @@ class RuntimeSnapshot:
 
 
 class RuntimeHandle:
-    def __init__(self, run_id, goal, opening_spend, limits, clock, observe):
-        self.boundary = RunBoundary(limits, clock=clock)
-        self._view = RuntimeSnapshot(run_id, "running", None, limits, goal, opening_spend, 0, 0, (), (), (), (), (), ())
+    def __init__(self, run_id, goal, opening_spend, settings, clock, observe):
+        self.boundary = RunBoundary(settings.limits, clock=clock)
+        self._view = RuntimeSnapshot(run_id, "running", None, settings.limits, goal, opening_spend,
+                                     0, 0, (), (), (), (), (), (), concurrency=settings.concurrency)
         self._observe = observe
         self._lock = Lock()
         self._done = Event()
@@ -184,9 +196,12 @@ class RuntimeHandle:
         with self._lock:
             self._view = replace(self._view, **{field: (*getattr(self._view, field), *values)})
 
-    def _accept_pass(self, coordinator, task_id, result):
+    def _accept_pass(self, coordinator, task_id, result, *, release=True):
         with self._lock:
-            if self.boundary.stop_reason:
+            reason = self.boundary.stop_reason
+            if reason == "budget":
+                return
+            if reason or not release:
                 # The Executor has finished quality checks. Keep its pass without releasing children.
                 passing = (*self._view.passing, (task_id, result.artifact))
                 self._view = replace(self._view, passing=passing)
@@ -217,8 +232,8 @@ class RuntimeHandle:
         return self.snapshot()
 
 
-def _executor_with_hooks(handle, task, settle_calls, *args, **kwargs):
-    from executor.integration import FixtureInterrupted, RuntimeHooks, RuntimeStop, execute_fixture
+def _executor_with_hooks(handle, task, *args, **kwargs):
+    from executor.integration import RuntimeHooks, RuntimeStop, execute_fixture
     from executor.quality import ProposalError
 
     boundary = handle.boundary
@@ -257,14 +272,77 @@ def _executor_with_hooks(handle, task, settle_calls, *args, **kwargs):
         tool=tool, checkpoint=lambda: translate(boundary.poll), attempt_started=attempt_started,
         progress=progress, attempt_boundary=attempt_boundary,
     )
-    try:
-        return execute_fixture(task, *args, hooks=hooks, **kwargs)
-    except FixtureInterrupted as error:
-        handle._append("calls", *error.calls)
-        if error.artifact is not None:
-            handle._append("retained", (task.id, error.artifact))
-        settle_calls(error.calls)
-        raise RuntimeStopped(error.reason) from error
+    return execute_fixture(task, *args, hooks=hooks, **kwargs)
+
+
+def _dispatch(handle, coordinator, settle_calls, concurrency):
+    from executor.integration import FixtureInterrupted, RuntimeStop
+
+    scheduler = coordinator.scheduler
+    boundary = handle.boundary
+    boundary.checkpoint()
+    scheduler.step()
+    futures = {}
+    failed = None
+
+    def publish():
+        handle._update(tasks=scheduler.subtasks, scheduler_trace=scheduler.trace)
+
+    def budget_stop(task_id):
+        if boundary.stop_reason == "budget" and scheduler.stop_reason is None:
+            scheduler.step(BudgetStop(coordinator.run_id, task_id))
+
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        while scheduler.active or futures:
+            publish()
+            if not (boundary.stop_reason or failed):
+                submitted = set(futures.values())
+                for task_id in scheduler.active:
+                    if task_id not in submitted and not boundary.stop_reason:
+                        futures[pool.submit(coordinator.prepare(task_id))] = task_id
+            if not futures:
+                break
+            completed, _ = wait(futures, return_when=FIRST_COMPLETED)
+            for future in completed:
+                task_id = futures.pop(future)
+                try:
+                    result = future.result()
+                    handle._append("calls", *result.calls)
+                    handle._append("results", (task_id, result.quality))
+                    if result.artifact:
+                        handle._append("retained", (task_id, result.artifact))
+                    if result.quality.status == "passed":
+                        assert result.artifact is not None
+                        handle._accept_pass(coordinator, task_id, result, release=failed is None)
+                    elif result.quality.status == "stopped_budget":
+                        budget_stop(task_id)
+                    elif not (boundary.stop_reason or failed):
+                        task = next(item for item in scheduler.subtasks if item.id == task_id)
+                        is_followup = any(entry.task_id == task_id and entry.event == "intake_exhausted_large"
+                                          for entry in scheduler.trace)
+                        followup = (task.goal if result.quality.status == "new_task"
+                                    and result.quality.tier == "large" and not is_followup else None)
+                        coordinator.report(task_id, result, followup_goal=followup)
+                    settle_calls(result.calls)
+                except FixtureInterrupted as error:
+                    handle._append("calls", *error.calls)
+                    if error.artifact is not None:
+                        handle._append("retained", (task_id, error.artifact))
+                    try:
+                        settle_calls(error.calls)
+                    except Exception as settlement_error:
+                        failed = failed or settlement_error
+                except (BudgetExceeded, RuntimeStop, RuntimeStopped) as error:
+                    if not boundary.stop_reason:
+                        failed = failed or error
+                    elif isinstance(error, BudgetExceeded):
+                        budget_stop(task_id)
+                except Exception as error:
+                    failed = failed or error
+            publish()
+
+    if failed:
+        raise failed
 
 
 def integrate_fixture(batch: IntegrationBatch) -> IntegrationResult:
@@ -283,26 +361,33 @@ def integrate_fixture(batch: IntegrationBatch) -> IntegrationResult:
 
 
 def start_fixture(run_id, repository, root, run_base, *, goal, transport, record_paid, integrate,
-                  kb_context=None, opening_spend=Decimal("0"), limits=CallLimits(),
+                  kb_context=None, opening_spend=Decimal("0"), limits=None, settings=None,
                   clock=monotonic, observe=None) -> RuntimeHandle:
     """Start one nested calculator run on a caller-owned disposable checkout."""
     if not goal.strip() or not opening_spend.is_finite() or opening_spend < 0:
         raise ValueError("Fixture requires a goal and nonnegative finite opening spend")
-    handle = RuntimeHandle(run_id, goal, opening_spend, limits, clock, observe)
+    if settings is not None and limits is not None:
+        raise ValueError("Specify settings or legacy limits, not both")
+    settings = settings if settings is not None else RuntimeSettings(
+        limits=limits if limits is not None else CallLimits(),
+    )
+    handle = RuntimeHandle(run_id, goal, opening_spend, settings, clock, observe)
     boundary = handle.boundary
     pending: dict[str, PaidCall] = {}
-    settled: set[str] = set()
+    seen: set[str] = set()
+    receipt_lock = Lock()
 
     def settle(native_id, status):
-        if native_id in settled:
+        with receipt_lock:
+            call = pending.pop(native_id, None)
+        if call is None:
             return
-        call = replace(pending.pop(native_id), status=status)
+        call = replace(call, status=status)
         try:
             cost = record_paid(call)
         except Exception:
             handle._append("unsettled", call)
             raise
-        settled.add(native_id)
         handle._append("paid", (call, cost))
 
     def settle_calls(calls):
@@ -329,14 +414,17 @@ def start_fixture(run_id, repository, root, run_base, *, goal, transport, record
             raise
 
         native_id = receipt.native_request_id
-        if native_id not in pending and native_id not in settled:
-            planning_id = uuid5(run_id, "planning")
-            pending[native_id] = PaidCall(
-                UUID(payload["task_id"]) if role != "planning" else planning_id,
-                UUID(payload["attempt_id"]) if role != "planning" else planning_id,
-                role, "medium" if role == "evaluator" else alias,
-                payload.get("attempt_no", 1), payload.get("evaluator_attempt"), receipt, "unclassified",
-            )
+
+        with receipt_lock:
+            if native_id not in seen:
+                seen.add(native_id)
+                planning_id = uuid5(run_id, "planning")
+                pending[native_id] = PaidCall(
+                    UUID(payload["task_id"]) if role != "planning" else planning_id,
+                    UUID(payload["attempt_id"]) if role != "planning" else planning_id,
+                    role, "medium" if role == "evaluator" else alias,
+                    payload.get("attempt_no", 1), payload.get("evaluator_attempt"), receipt, "unclassified",
+                )
         return content, receipt
 
     def plan_run(request):
@@ -366,35 +454,16 @@ def start_fixture(run_id, repository, root, run_base, *, goal, transport, record
                 specs = tuple((replace(task, context=(*task.context, kb_context)), files, checks)
                               for task, files, checks in specs)
             coordinator = Coordinator(
-                run_id, specs, repository, root, run_base, model,
+                run_id, specs, repository, root, run_base, model, concurrency=settings.concurrency,
                 executor=lambda task, *args, **kwargs: _executor_with_hooks(
-                    handle, task, settle_calls, *args, **kwargs,
+                    handle, task, *args, **kwargs,
                 ),
             )
+            _dispatch(handle, coordinator, settle_calls, settings.concurrency)
             boundary.checkpoint()
-            coordinator.scheduler.step()
-            while coordinator.scheduler.active:
-                boundary.checkpoint()
-                task_id, = coordinator.scheduler.active
-                handle._update(tasks=coordinator.scheduler.subtasks)
-                result = coordinator.execute(task_id)
-                handle._append("calls", *result.calls)
-                handle._append("results", (task_id, result.quality))
-                if result.artifact:
-                    handle._append("retained", (task_id, result.artifact))
-                if result.quality.status == "passed":
-                    assert result.artifact is not None
-                    handle._accept_pass(coordinator, task_id, result)
-                settle_calls(result.calls)
-                if result.quality.status == "stopped_budget":
-                    coordinator.report(task_id, result)
-                    boundary.checkpoint()
-                    raise AssertionError("Executor budget stop without a runtime latch")
-                boundary.checkpoint()
-                if result.quality.status != "passed":
-                    raise ValueError(f"Executor ended with {result.quality.status}")
             tasks = coordinator.scheduler.subtasks
-            assert all(task.status == "succeeded" for task in tasks)
+            if not all(task.status == "succeeded" for task in tasks):
+                raise ValueError("Subtasks remain failed or blocked after follow-up dispatch")
             batch = IntegrationBatch(run_id, repository, run_base, tasks, tuple(coordinator.passing.items()))
             result = boundary.admit("tool", lambda: integrate(batch))
             terminal["integration"] = result

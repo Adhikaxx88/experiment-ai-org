@@ -9,6 +9,8 @@ from langgraph.graph import END, START, StateGraph
 
 from contracts import Subtask, Tier
 
+from orchestrator.runtime_settings import DEFAULT_CONCURRENCY, validate_concurrency
+
 
 @dataclass(frozen=True)
 class Job:
@@ -27,6 +29,7 @@ class ExhaustedLarge:
     task_id: UUID
     followup_goal: str
     final_tier: Tier | None = None
+    failure_gaps: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class TraceEntry:
     task_id: UUID
     event: str
     source_id: UUID | None = None
+    failure_gaps: tuple[str, ...] = ()
 
 
 class State(TypedDict):
@@ -54,6 +58,7 @@ class State(TypedDict):
     reports: tuple[Report, ...]
     run_id: UUID
     stop_reason: StopReason | None
+    concurrency: int
 
 
 def latch_budget_stop(state: State) -> dict:
@@ -108,8 +113,10 @@ def apply_reports(state: State) -> dict:
         task = job.task
         if isinstance(report, ExhaustedLarge):
             followup_id = uuid5(task.id, "t11-exhausted-large")
+            context = (*task.context, *report.failure_gaps)
             if followup_id in jobs:
-                if jobs[followup_id].task.goal != report.followup_goal:
+                followup = jobs[followup_id].task
+                if (followup.goal, followup.context) != (report.followup_goal, context):
                     raise ValueError("Conflicting exhausted-large report")
                 continue
             if (report.final_tier or task.tier) != "large" or not report.followup_goal.strip():
@@ -123,9 +130,10 @@ def apply_reports(state: State) -> dict:
         trace.append(TraceEntry(state["step"], task.id, status))
         if isinstance(report, ExhaustedLarge):
             followup = replace(task, id=followup_id, goal=report.followup_goal,
-                               tier="large", status="queued")
+                               tier="large", context=context, status="queued")
             jobs[followup_id] = replace(job, task=followup)
-            trace.append(TraceEntry(state["step"], followup_id, "intake_exhausted_large", task.id))
+            trace.append(TraceEntry(state["step"], followup_id, "intake_exhausted_large", task.id,
+                                    report.failure_gaps))
     return {"jobs": jobs, "trace": tuple(trace), "reports": ()}
 
 
@@ -136,7 +144,7 @@ def release_ready(state: State) -> dict:
     trace = list(state["trace"])
     active = [job for job in jobs.values() if job.task.status == "running"]
     occupied_files = {path for job in active for path in job.files}
-    available = 2 - len(active)
+    available = state["concurrency"] - len(active)
     for task_id, job in jobs.items():
         task = job.task
         if task.status != "queued":
@@ -168,7 +176,8 @@ cycle = graph.compile()
 
 
 class Scheduler:
-    def __init__(self, run_id: UUID, jobs: tuple[Job, ...]):
+    def __init__(self, run_id: UUID, jobs: tuple[Job, ...], *, concurrency: int = DEFAULT_CONCURRENCY):
+        validate_concurrency(concurrency)
         by_id = {job.task.id: job for job in jobs}
         if len(by_id) != len(jobs):
             raise ValueError("Task IDs must be unique within a run")
@@ -182,7 +191,7 @@ class Scheduler:
         }).static_order())
         self._state: State = {
             "jobs": by_id, "trace": (), "step": 0, "reports": (),
-            "run_id": run_id, "stop_reason": None,
+            "run_id": run_id, "stop_reason": None, "concurrency": concurrency,
         }
 
     def step(self, *reports: Report) -> None:
