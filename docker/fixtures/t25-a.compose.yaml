@@ -1,0 +1,20 @@
+# Run with root compose.yaml first. Keep its production mount and initialization.
+services:
+  project-repos-init:
+    build: !reset null
+    image: nusa-foundation-t04-agent
+  agent:
+    build: !reset null
+    image: nusa-foundation-t04-agent
+    command: ["sleep", "infinity"]
+    stop_grace_period: 1s
+    depends_on: !override
+      project-repos-init:
+        condition: service_completed_successfully
+    ports: !reset []
+    network_mode: none
+    healthcheck: !override
+      test: ["CMD", "python", "-B", "-c", "import os; from backend.project_repos import project_repo_root; assert os.access(project_repo_root(), os.W_OK)"]
+      interval: 2s
+      timeout: 3s
+      retries: 5

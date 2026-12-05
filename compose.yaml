@@ -46,6 +46,18 @@ services:
       start_period: 90s
       retries: 6
 
+  project-repos-init:
+    build: .
+    user: "0:0"
+    network_mode: none
+    command: ["chown", "65532:65532", "/product-repos"]
+    volumes:
+      - type: volume
+        source: product_repos
+        target: /product-repos
+        volume:
+          nocopy: true
+
   agent:
     build: .
     depends_on:
@@ -53,12 +65,20 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      project-repos-init:
+        condition: service_completed_successfully
     environment:
       NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Set NUSA_POSTGRES_PASSWORD in .env}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: "false"
+      NUSA_PROJECT_REPO_ROOT: ${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}
     volumes:
       - ./backend:/app/backend:ro
+      - type: volume
+        source: product_repos
+        target: ${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}
+        volume:
+          nocopy: true
     ports:
       - "127.0.0.1:4675:8000"
     healthcheck:
@@ -116,3 +136,4 @@ services:
 
 volumes:
   postgres_pgvector_data:
+  product_repos:
