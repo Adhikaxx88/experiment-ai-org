@@ -89,7 +89,7 @@ PM accepted the isolated fake-provider proof in `msg_4c4e82f46bae` at Gateway `5
 
 **Late receipt after write-off:** Keep the audit and its original window. Under the scope lock validate and record the native receipt once. In the same transaction replace the effective write-off with the authoritative normalized amount in that accounting window and run lifetime, using that window as `settled_window_id`. For example, a USD 0.30 write-off followed by a USD 0.20 receipt leaves one effective USD 0.20 charge and an audit of the USD 0.30 write-off. A higher receipt is posted in full and raises an overrun alert. Set the durable scope admission block in the same transaction for a late overrun across windows. Current-window capacity alone cannot clear it. Clear the block only after recorded reconciliation under the scope lock checks the original-window and run-lifetime effects and both caps. No second full charge or credit in a later window. Ordinary late receipts for unresolved holds follow D102's current-window settlement rule.
 
-**Open implementation detail:** Review the database role and audit identity binding for the designated local operator during implementation. D107 fixes authorization and the run-result destination. T26-a and T31-a remain paused.
+**Open implementation detail:** Review the database role and audit identity binding for the designated local operator during implementation. D107 fixes authorization and the run-result destination. T26-a is integrated at `a70b9960a411810a92e960193f09ce804c08cd1e`. See [migration and readiness evidence](../migration/T26-a.md). T31-a remains held.
 
 ## 5. Foundation acceptance cases (expected; not executed)
 

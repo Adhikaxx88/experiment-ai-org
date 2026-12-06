@@ -24,6 +24,13 @@ Baca dari atas untuk memahami stack lokal, fixture, dan spesifikasi yang sudah d
 - [T27-a, pemulihan run](specs/T27-a-recovery-spec.md)
 - [T29-a, kontrak API](specs/T29-a-api-contract.md)
 
+- [T33-a, antrean merge](specs/T33-a-merge-queue-spec.md)
+- [T34-a, watchdog](specs/T34-a-watchdog-spec.md)
+- [T36-a, planner](specs/T36-a-planner-spec.md)
+- [T38-a, backup dan restore](specs/T38-a-backup-restore-spec.md)
+
+Penerimaan spesifikasi menetapkan kontrak. Status implementasi ada di [katalog fitur](fitur.md).
+
 ## Legenda status
 
 | Label | Arti |

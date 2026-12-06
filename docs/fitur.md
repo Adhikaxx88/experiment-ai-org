@@ -1,6 +1,6 @@
 # Katalog fitur Nusagent
 
-Snapshot: `main` pada `0143737`. Status dinilai dari source, wiring, test, dan probe di commit ini. Tidak ada service atau test yang dijalankan.
+Snapshot: `main` pada `a70b996`. Status dinilai dari source, wiring, test, dan probe di commit ini. Tidak ada service atau test yang dijalankan.
 
 ## Cara membaca status
 
@@ -72,7 +72,7 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Aggregate window | Membaca cap/reset proxy bersama dan menguji biaya lintas run keys. | `gateway/proxy-cap.yaml`; `gateway/budget_window_probe.py::check_window` | fixture | `gateway/budget_window_probe.py::check_window` | Cap proxy bukan reservation ledger aplikasi. |
 | Receipt dan ledger | Membaca spend dari key hash dan native request ID, mencatat attempt dan trace. | `gateway/transport.py::read_native_spend`; `gateway/cost_trace.py::record_attempt` | fixture | `gateway/run_transport_probe.py` | Receipt transport chat berasal dari respons. |
 | Budget stop | Menutup dispatch; harness async membatalkan sibling, sedangkan runtime menunggu pekerjaan yang sudah admitted. | `gateway/budget_stop.py::RunBudgetStop`; `orchestrator/runtime.py::_dispatch` | fixture | `gateway/budget_stop_probe.py`; `orchestrator/test_runtime_dispatch.py::test_parallel_budget_stop_drains_admitted_receipt_and_closes_dispatch` | Jangan menyamakan cancellation async dan drain runtime. |
-| Gaps: atomic reservation aplikasi | Belum ada hold PostgreSQL sebelum setiap dispatch atau recovery receipt hilang di root. Embedding KB punya jalur request sendiri. | `migration/versions/0004_create_merge_batches.up.sql`; `gateway/transport.py::RunTransport`; `kb/fixture.py::embed`; `backend/agent.py`; `docs/roadmap.md` | missing | — | Korelasi native setelah respons hilang unverified. |
+| Gaps: atomic reservation aplikasi | Revisi 0005 menyediakan skema hold, window, audit dan ledger. Admission atomik dan recovery receipt hilang belum tersambung ke root. | `migration/versions/0005_product_schema.up.sql`; `gateway/transport.py::RunTransport`; `backend/agent.py` | missing | [Kontrak T41-a](../kb/T26-a-schema-spec.md) | Backstop native fixture tidak membuktikan ceiling prospektif produk. |
 
 ## Control and watchdog
 
@@ -91,13 +91,13 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Retrieval per project | Memfilter project dan mengurutkan jarak cosine, lalu ID. T19 dapat membaca context KB sebelum planning. | `kb/fixture.py::search`; `kb/runtime_web.py::RuntimeWeb.submit` | fixture | `kb/probe.py` | Dimensi dan performa produksi unverified. |
 | Tambah dan edit dokumen | Membuat chunk tanpa run; update dibatasi ke project yang sama dan dokumen tanpa run. | `kb/web_fixture.py::Fixture.document`; `backend/routes/t18_fixture.py::Handler.write` | fixture | unverified: tidak ditemukan test HTTP langsung untuk operasi ini | T19 mewarisi handler dokumen. |
 | Hasil dan queue project | Menyimpan view terminal T19, membaca by project, dan hanya menandai queued jika combined test lulus dengan tested commit. | `kb/runtime_web.py::RuntimeWeb.persist`; `kb/runtime_web.py::RuntimeWeb.project_view`; `kb/runtime_web.py::tested_commit` | fixture | `kb/test_runtime_web.py::test_requires_actual_pass_and_tested_commit_to_queue` | Test membuktikan gate, bukan restart. |
-| Gaps: KB normal | Alembic di snapshot tidak memiliki DDL KB; root belum menyambungkan API KB. | `kb/fixture.py::initialize`; `backend/agent.py`; `migration/versions/0004_create_merge_batches.up.sql`; `docs/roadmap.md` | missing | — | Ekstensi pgvector tidak berarti KB sudah aktif. |
+| Gaps: KB normal | Alembic 0005 membuat atau mengadopsi tabel KB. Root belum menyambungkan API KB. | `migration/versions/0005_product_schema.up.sql`; `backend/agent.py` | missing | [Bukti T26-a](../migration/T26-a.md) | DDL KB tersedia di stack normal. |
 
 ## Frontend and API
 
 | Fitur | Fungsi | Lokasi (file dan simbol) | Status | Test atau probe | Catatan |
 | --- | --- | --- | --- | --- | --- |
-| Health dan readiness | GET /health memberi status proses; GET /ready mengecek tabel runs dan mengembalikan 503 jika query gagal. | `backend/agent.py::health`; `backend/agent.py::ready` | implemented | `compose.yaml`: healthcheck agent dan frontend | Hanya dua handler eksplisit di root app. |
+| Health dan readiness | GET /health melaporkan proses. GET /ready memeriksa head tunggal `0005`, ekstensi `vector` dan `btree_gist` di `public`, relasi wajib, dimensi KB `vector(3)`, dan empat trigger linkage aktif yang initially deferred. Status database atau schema tidak siap menghasilkan 503. | `backend/agent.py`; `backend/schema_readiness.py` | implemented | [Bukti T26-a](../migration/T26-a.md) | Root menyediakan kedua handler ini. Route T18/T19 tetap fixture dan route T29-a masih direncanakan. |
 | Proxy Vite dan indikator | Mengganti prefix /api dan meneruskan request ke agent. UI membaca /api/health. | `frontend/vite.config.ts`; `frontend/src/main.tsx::BackendStatusLabel` | implemented | `compose.yaml`: healthcheck frontend | Proxy tidak menambahkan handler bisnis. |
 | Run task, progress, history, stop | Mode Preview menghitung state dan menyimpan run lokal. | `frontend/src/main.tsx`; `frontend/src/preview.ts::getRunState` | stubbed | unverified: tidak ditemukan test flow Preview end-to-end | Bukan status dari backend. |
 | KB Preview | Menampilkan catatan dan output per project dari data browser. | `frontend/src/knowledge-base.tsx`; `frontend/src/preview.ts::projectKnowledge` | stubbed | unverified: tidak ditemukan test browser langsung | Terpisah dari KB fixture. |
@@ -108,10 +108,10 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 
 | Fitur | Fungsi | Lokasi (file dan simbol) | Status | Test atau probe | Catatan |
 | --- | --- | --- | --- | --- | --- |
-| Startup service dan healthcheck | Menjalankan model proxy, database, agent dan frontend; agent menunggu migrate dan init volume repo. | `compose.yaml`; Dockerfile | implemented | `compose.yaml`: healthcheck postgres, litellm, agent, frontend | Build/health tidak membuktikan pipeline bisnis. |
-| Migrasi core dan pgvector | Job upgrade menyiapkan database dan Alembic ke head. Compose membuat ekstensi vector setelah upgrade. | `migration/upgrade.py::upgrade`; `compose.yaml`; `migration/versions/0004_create_merge_batches.up.sql` | implemented | `compose.yaml`: status migrate dan readiness agent | Readiness tidak memeriksa seluruh tabel atau dimensi embedding. |
+| Startup service dan healthcheck | PostgreSQL memakai `pg_isready`, LiteLLM memakai `/health/readiness` dan memeriksa koneksi DB, agent memakai `/ready`, dan frontend memakai `/api/health` yang meneruskan liveness `/health`. Agent menunggu LiteLLM sehat dan job `migrate` serta `project-repos-init` selesai sukses. | `compose.yaml` | implemented | [Bukti T26-a](../migration/T26-a.md) | Volume bernama `postgres_pgvector_data` dan `product_repos`. |
+| Migrasi core, KB, ledger dan reservasi | Job upgrade mencapai head tunggal 0005, memasang vector dan btree_gist sebelum DDL terkait, lalu membuat atau mengadopsi relasi fixture yang kompatibel. | `migration/upgrade.py`; `migration/versions/0005_product_schema.py`; `migration/versions/0005_product_schema.up.sql` | implemented | [Bukti T26-a](../migration/T26-a.md) | Aktivasi runtime produk masih terpisah. |
 | Repos project terdaftar | Resolver memeriksa UUID di DB dan checkout Git di bawah root repo. Compose menyediakan volume repo. | `backend/project_repos.py::resolve_project_repo`; `backend/models.py::Project`; `compose.yaml` | fixture | `backend/test_project_repos.py` | Resolver diuji terpisah; root belum memanggilnya. |
-| Gaps: boot ulang runtime persisten | Tidak ada startup reconciliation untuk run aktif atau adopsi DDL fixture oleh root. | `backend/agent.py::lifespan`; `kb/fixture.py::initialize`; `docs/roadmap.md` | missing | — | Tidak menjalankan restart dalam audit katalog ini. |
+| Gaps: boot ulang runtime persisten | Startup root belum merekonsiliasi run aktif. Adopsi relasi kompatibel pada migrasi 0005 sudah tersedia. | `backend/agent.py::lifespan`; `migration/versions/0005_product_schema.py` | missing | [Kontrak T27-a](specs/T27-a-recovery-spec.md) | Recovery produk belum tersambung. |
 
 ## Benchmark
 
@@ -122,15 +122,15 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 
 ## Selisih dengan dokumen sebelumnya
 
-- `README.md` menyebut volume lama `nusa_postgres_data` untuk data yang sedang dipakai. `compose.yaml` memasang `postgres_pgvector_data` di project `nusa`.
-- `docs/arsitektur.md` menjelaskan satu job migrasi. `compose.yaml` juga mendefinisikan job `project-repos-init`, yang ditunggu oleh agent.
+- Pada baseline historis `0143737`, README menyebut volume lama `nusa_postgres_data`. Compose pada baseline katalog ini memakai `postgres_pgvector_data`.
+- Pada baseline historis `0143737`, dokumen arsitektur menjelaskan satu job migrasi. Compose pada baseline katalog ini juga memakai job `project-repos-init`.
 - `docs/roadmap.md` menjelaskan watchdog nudge/restart sebagai desain target. `control/t16.py::Watchdog.poll` menghasilkan kegagalan attempt; retry/escalation terjadi di `executor/quality.py::run_quality`. Tidak ada restart container dari jalur itu.
 - Ringkasan status normal di `docs/roadmap.md` bukan katalog fixture. Scheduler, quality loop, integration merge, dan KB telah punya entrypoint fixture yang dirujuk di atas; root agent tetap belum menyambungkannya.
 
-## Unverified
+## Batas bukti
 
 - Kriteria pemilihan tier, performa/dimensi embedding, dan skor/provider benchmark produksi: fixture dan dokumen target bukan bukti.
 - Bisection untuk batch arbitrer: test yang ditemukan berfokus pada seeded regression.
-- Korelasi native jika respons hilang: `gateway/transport.py` bergantung pada request ID dari respons.
+- T42-a membuktikan korelasi lokal pada LiteLLM v1.110.2 dengan fake provider. Lookup di database proxy memakai `public."LiteLLM_SpendLogs"` dengan hash SHA256 run key dan UUID pra-kirim dari `x-litellm-call-id`. Receipt berbiaya nol berbeda dari row yang belum ditemukan. `gateway/transport.py` pada jalur fixture masih mengambil native request ID dari respons. Korelasi pada provider live belum diverifikasi.
 - Recovery live: tidak dijalankan, dan `backend/agent.py::lifespan` tidak memasang recovery.
 - Test HTTP dokumen dan test browser end-to-end untuk run/KB Preview: tidak ditemukan di snapshot. Hasil aktual test dan healthcheck tidak diverifikasi dengan menjalankan stack.

@@ -1,6 +1,6 @@
 # Peta route HTTP Nusagent
 
-Snapshot: `0143737`. Path di tabel adalah path pada service, bukan URL browser. Tidak ada request yang dikirim saat menulis dokumen ini.
+Snapshot: `a70b996`. Path di tabel adalah path pada service, bukan URL browser. Tidak ada request yang dikirim saat menulis dokumen ini.
 
 | Status | Arti |
 | --- | --- |
@@ -16,8 +16,10 @@ Snapshot: `0143737`. Path di tabel adalah path pada service, bukan URL browser. 
 | Method dan path | Service | Request dan respons | Error | Status / bukti |
 | --- | --- | --- | --- | --- |
 | GET `/health` | `agent` (FastAPI) | Tanpa body. 200 `{"status":"ok"}`; tidak membaca DB. | Tidak ada error khusus di handler. | implemented · `backend/agent.py::health`; healthcheck frontend `/api/health` di `compose.yaml`. |
-| GET `/ready` | `agent` (FastAPI) | Tanpa body. Menjalankan `select(Run).limit(0)`; 200 `{"status":"ok"}`. | `SQLAlchemyError` → 503 `{"detail":"Nusa database is not ready"}`. | implemented · `backend/agent.py::ready`; healthcheck agent di `compose.yaml`. |
+| GET `/ready` | `agent` (FastAPI) | Tanpa body. Query terbatas memeriksa head tunggal `0005`, ekstensi `vector` dan `btree_gist` di `public`, relasi wajib, dimensi KB `vector(3)`, dan empat trigger linkage aktif yang initially deferred. Mengembalikan 200 `{"status":"ok"}`. | Schema tidak siap: 503 `{"detail":"Nusa schema is not ready"}`. Kesalahan SQLAlchemy: 503 `{"detail":"Nusa database is not ready"}`. | implemented, `backend/agent.py::ready` dan `backend/schema_readiness.py`. |
 | GET `/` | `frontend` (Vite) | Halaman workspace HTML dari `frontend/index.html`; memuat `frontend/src/main.tsx`. Ini halaman web, bukan API. | Error khusus aplikasi: unverified; tidak ada handler HTTP sendiri. | implemented · `frontend/Dockerfile`, `frontend/package.json`; pemeriksaan root UI dicatat `docs/database.md`. |
+
+PostgreSQL memakai `pg_isready`, LiteLLM memakai `/health/readiness` dan memeriksa koneksi DB, agent memakai `/ready`, dan frontend memakai `/api/health` yang meneruskan liveness `/health`. Agent menunggu LiteLLM sehat dan job `migrate` serta `project-repos-init` selesai sukses. T18/T19 hanya tersedia melalui launcher fixture. Endpoint produk masih mengikuti [rencana T29-a](specs/T29-a-api-contract.md).
 
 Root hanya mendaftarkan dua handler API eksplisit di `backend/agent.py`. `FastAPI(...)` tidak mengubah pengaturan docs. Endpoint bawaan yang perlu dibedakan dari API bisnis: GET/HEAD `/openapi.json` (skema JSON), `/docs` (Swagger HTML), `/redoc` (ReDoc HTML), dan `/docs/oauth2-redirect` (halaman redirect Swagger), pada root dan app calculator T06. Registrasi persis per method, respons/error dan test untuk FastAPI versi lock: **unverified**; dependency tidak disalin ke tree dan tidak dijalankan. `docs/arsitektur.md` menyebut `/docs`. Sumber konfigurasi: `backend/agent.py`, `docker/fixtures/calculator_agent.py`, `uv.lock`.
 
