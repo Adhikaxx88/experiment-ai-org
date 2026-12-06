@@ -1,6 +1,6 @@
 # Arsitektur Nusa
 
-PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* menetapkan empat container runtime dan satu job migrasi database sekali jalan saat setup. Stack lokal sudah memakai susunan ini di Docker Compose.
+PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* menetapkan empat container runtime dan satu job migrasi database sekali jalan saat setup. Docker Compose menyediakan susunan tersebut dan menambah job sekali jalan `project-repos-init`.
 
 ## Service yang berjalan
 
@@ -10,6 +10,8 @@ PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* menetapk
 | `agent` | Python 3.12, FastAPI, Uvicorn, SQLAlchemy, psycopg | `4675` | Menjawab `/health`, mengecek tabel `runs` lewat `/ready`, dan menyediakan Swagger di `/docs`. |
 | `litellm` | LiteLLM Proxy | `1234` | Terhubung ke Postgres dan menyediakan UI admin. Daftar model masih kosong. |
 | `postgres` | `pgvector/pgvector:pg16` | `1029` | PostgreSQL 16.15 Debian menyimpan `litellm` dan `nusa` pada volume `nusa_postgres_pgvector_data`. Ekstensi `vector` 0.8.6 aktif hanya di `nusa`. |
+
+`project-repos-init` membuat root checkout pada volume `product_repos` jika diperlukan dan menyiapkan hak milik agar agent bisa menulis di sana. Root dapat diatur melalui `NUSA_PROJECT_REPO_ROOT`. [Compose](../compose.yaml)
 
 `migrate` menjalankan bagian migrasi dari Step 1. Job ini menyiapkan database `nusa`, menerapkan migrasi, lalu keluar dengan status `Exited (0)` jika berhasil.
 
@@ -22,9 +24,10 @@ flowchart LR
     Gateway[litellm] -->|postgres:5432| Database[postgres]
     Agent -->|Database nusa| Database
     Migrate[migrate] -->|Upgrade schema nusa| Database
+    Init[project-repos-init] -->|Siapkan product_repos| Agent
 ```
 
-Saat startup, Compose menunggu Postgres siap sebelum menjalankan `litellm` dan `migrate`. Agent mulai setelah gateway sehat dan migrasi sukses. Frontend mulai setelah readiness agent lolos.
+Saat startup, Compose menunggu Postgres siap sebelum menjalankan `litellm` dan `migrate`. Agent mulai setelah gateway sehat serta job migrasi dan inisialisasi repo sukses. Frontend mulai setelah readiness agent lolos.
 
 ## Source dan dependency
 

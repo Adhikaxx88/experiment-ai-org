@@ -13,7 +13,7 @@
 
 Dari komputer lokal, hubungkan klien Postgres ke `127.0.0.1:1029`. Untuk data Nusa, pakai database dan user `nusa` dengan `NUSA_POSTGRES_PASSWORD`. Untuk data gateway, pakai database dan user `litellm` dengan `POSTGRES_PASSWORD`.
 
-Jalankan `docker compose down` untuk menghentikan stack. Data Postgres tetap tersimpan di volume `nusa_postgres_data`.
+Jalankan `docker compose down` untuk menghentikan stack. Data Postgres tetap tersimpan pada volume Compose `postgres_pgvector_data` (`nusa_postgres_pgvector_data` pada project default).
 
 Setup model memerlukan kredensial provider. Step 2 mendaftarkan alias `small`, `medium`, dan `large` di LiteLLM. Isi `LANGSMITH_API_KEY` saat siap mengaktifkan tracing di Step 3.
 
@@ -26,6 +26,8 @@ Di mode **Preview**, pilih **Run task** untuk mencoba progres dan hasil sampel. 
 Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `--build` setelah dependency, konfigurasi Vite, atau Dockerfile berubah.
 
 ## Dokumentasi proyek
+
+Lihat [indeks dokumentasi](docs/README.md) untuk panduan development, peta source dan spesifikasi yang sudah diperiksa.
 
 - [Konsep](docs/konsep.md) menjelaskan tujuan proyek dan peran agent.
 - [Roadmap](docs/roadmap.md) mencatat 14 step, subtask, kriteria selesai, dan gap berdasarkan *Multi Agent Implementation (1).pdf*.
