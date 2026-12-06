@@ -4,12 +4,12 @@ import logging
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from backend.database import database_url
-from backend.models import Run
+from backend.schema_readiness import SCHEMA_READY
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,8 @@ async def ready(request: Request) -> dict[str, Literal["ok"]]:
     engine: AsyncEngine = request.app.state.db
     try:
         async with engine.connect() as connection:
-            await connection.execute(select(Run).limit(0))
+            if not (await connection.execute(text(SCHEMA_READY))).scalar_one():
+                raise HTTPException(status_code=503, detail="Nusa schema is not ready")
     except SQLAlchemyError as exc:
         logger.warning("Nusa database readiness check failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Nusa database is not ready") from exc
