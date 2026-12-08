@@ -1,0 +1,16 @@
+name: nusa-codex-pilot-eval
+services:
+  swe-evaluator:
+    build:
+      context: ../../bench/codex_pilot
+      target: evaluator
+    working_dir: /outputs
+    volumes:
+      - outputs:/outputs
+      - type: bind
+        source: ${NUSA_SWE_DOCKER_SOCKET:?Point to the socket of a dedicated disposable evaluation daemon}
+        target: /var/run/docker.sock
+volumes:
+  outputs:
+    external: true
+    name: nusa-codex-pilot_outputs
