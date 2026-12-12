@@ -1,4 +1,4 @@
-"""Isolated PostgreSQL acceptance for revision 0005."""
+"""Isolated PostgreSQL acceptance for revision 0006."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -132,8 +132,19 @@ def successful(name, adoption=None):
             if adoption is not None:
                 seed_legacy(db, subset=adoption == "subset")
                 before |= snapshot(db, LEGACY[:2] if adoption == "subset" else LEGACY, legacy=True)
+    if name != "empty":
+        upgrade("0005")
+        with connect() as db:
+            assert db.execute(SCHEMA_READY).fetchone() == (False,)
+            tables = db.execute("""
+                SELECT schemaname || '.' || tablename FROM pg_tables
+                WHERE schemaname IN ('public','gateway_t09') AND tablename <> 'alembic_version'
+            """).fetchall()
+            before_0006 = snapshot(db, [name for name, in tables])
     upgrade()
     with connect() as db:
+        if name != "empty":
+            assert snapshot(db, before_0006) == before_0006
         assert db.execute(SCHEMA_READY).fetchone() == (True,)
         assert snapshot(db, before, legacy=True) == before
         baseline = snapshot(db, (*CORE, *LEGACY), legacy=True)
@@ -146,7 +157,7 @@ def successful(name, adoption=None):
         if name == "empty":
             boundary_cases(db)
     park_database(name)
-    print(f"{name}: head 0005, replay and two healthy agent restarts, row and OID parity", flush=True)
+    print(f"{name}: head 0006, replay and two healthy agent restarts, row and OID parity", flush=True)
 
 
 def incompatible():
@@ -432,7 +443,7 @@ def boundary_cases(db):
 
 def main():
     config = Config(str(Path(__file__).with_name("alembic.ini")))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0005"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0006"]
     with connect("litellm", admin=True) as native:
         native.execute('CREATE TABLE "LiteLLM_SpendLogs" (request_id text PRIMARY KEY, spend numeric)')
         native.execute('INSERT INTO "LiteLLM_SpendLogs" VALUES (\'native-only\',.123)')

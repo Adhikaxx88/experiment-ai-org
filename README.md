@@ -1,6 +1,6 @@
 # Nusa AI Organization
 
-Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T01 menyiapkan infrastruktur.** Tombol Run di React masih memakai simulasi lokal. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
+Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T02 menambahkan [kontrak v1](docs/api-contracts.md) dan [penyimpanan PostgreSQL](docs/database.md) di atas infrastruktur T01.** Tombol Run di React masih memakai simulasi lokal. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
 
 ## Arsitektur T01
 

@@ -57,6 +57,13 @@ class ProjectReposTests(unittest.TestCase):
         with self.assertRaises(ProjectRepoError):
             resolve_project_repo(self.session, first_id)
 
+    def test_non_coding_project_has_no_checkout(self):
+        project = Project(id=uuid4(), name="customer-ops", repo_path=None)
+        self.session.add(project)
+        self.session.flush()
+        with self.assertRaisesRegex(ProjectRepoError, "no registered repository"):
+            resolve_project_repo(self.session, project.id)
+
     def test_blocks_unregistered_missing_outside_and_non_repo_paths(self):
         outside = self.repo(self.scratch / "outside")
         nested = self.repo(self.root / "parent") / "nested"

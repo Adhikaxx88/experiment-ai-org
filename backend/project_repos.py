@@ -49,6 +49,8 @@ def resolve_project_repo(session: Session, project_id: UUID) -> Path:
     if project is None:
         raise ProjectRepoError("Unknown project ID")
 
+    if not project.repo_path:
+        raise ProjectRepoError("Project has no registered repository")
     root = project_repo_root()
     try:
         repo = (root / project.repo_path).resolve(strict=True)

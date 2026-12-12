@@ -4,7 +4,7 @@
 
 **Target 10 Februari** adalah persetujuan PR rilis dari `develop` ke `main` setelah uji integrasi, pemulihan data dan empat benchmark lulus.
 
-**T00 · DONE. T01 · PENDING MANUAL VERIFICATION.** [Laporan migrasi](migration.md) · [Tes T01](testing.md#penerimaan-t01) · [Checklist manual](manual-verification.md). Pemilik melaporkan PASS untuk stack default sebelum overlay. T02 menunggu review, approval dan merge T01 ke develop beserta bukti otomatis dan kontrak yang diperlukan.
+**T00 · DONE. T01 · PENDING MANUAL VERIFICATION. T02 · PENDING MANUAL VERIFICATION.** [Laporan migrasi](migration.md) · [Tes T01](testing.md#penerimaan-t01) · [Checklist manual](manual-verification.md). Pemilik melaporkan PASS untuk stack default sebelum overlay. PR #10 masuk ke develop pada c4444eb. [Tes T02](testing.md#penerimaan-t02) memeriksa kontrak v1, migrasi 0006 dan store di PostgreSQL lokal. Penerimaan image Docker tetap terbuka.
 
 Sumber desain dan kriteria selesai adalah *Nusa AI Organization Visual Master Plan Migration First*, slide 00–27. Pembagian subtask dan tanggal merupakan usulan berdasarkan hari kalender. Tanggal yang berimpitan menandakan kerja paralel. Untuk T01–T05, ikuti [aturan verifikasi tertunda](manual-verification.md). Tunda pekerjaan jika bukti otomatis, kontrak atau persetujuan yang diwajibkan belum tersedia.
 
@@ -72,8 +72,8 @@ flowchart TD
 | --- | --- | --- |
 | 17 Des 2026 | **T01.1** · Susun layanan Compose<br>PENDING MANUAL VERIFICATION | Stack default dan overlay dev memuat tujuh layanan dan migrasi sesuai [konfigurasi](configuration.md). Checkout baru dapat diinisialisasi dari template dan file lokal lama tetap utuh. Runner benchmark mengikuti T18–T21. |
 | 18 Des 2026 | **T01.2** · Uji startup dan restart<br>PENDING MANUAL VERIFICATION | Verifikasi konfigurasi dan penolakan konflik port lulus sebelum `docker compose up --build --wait` dari checkout bersih. Readiness, persistensi volume dan isolasi lulus. Worker tidak mendapat akses langsung ke sistem bisnis atau socket Docker host. |
-| 19–20 Des 2026 | **T02.1** · Tetapkan kontrak lintas bahasa<br>RENCANA | Tipe Go, TypeScript dan Python yang dihasilkan dari skema Case, Run, Task dan ActionRequest konsisten. Kunci jawaban hanya tersedia untuk evaluator. |
-| 21–22 Des 2026 | **T02.2** · Uji migrasi dan idempotensi<br>RENCANA | Foundation mengaudit 0001–0005 sebelum menambah migrasi 0006+. Instalasi baru dan upgrade lulus. Data lama utuh. Request berulang tidak menggandakan run atau aksi. |
+| 19–20 Des 2026 | **T02.1** · Tetapkan kontrak lintas bahasa<br>PENDING MANUAL VERIFICATION | Tipe Go, TypeScript dan Python yang dihasilkan dari skema Case, Run, Task, ActionRequest dan Decision konsisten. Kunci jawaban hanya tersedia untuk evaluator. |
+| 21–22 Des 2026 | **T02.2** · Uji migrasi dan idempotensi<br>PENDING MANUAL VERIFICATION | Foundation mengaudit 0001–0005 sebelum menambah migrasi 0006+. Instalasi baru dan upgrade lulus. Data lama utuh. Request berulang tidak menggandakan run atau aksi. |
 | 23 Des 2026 | **T03.1** · Rekam intent dan hasil aksi<br>RENCANA | Event berurutan mengikat identitas, versi policy, keputusan, approval, receipt dan hasil aktual dengan satu trace. Artefak privat memiliki checksum dan masa simpan. |
 | 24 Des 2026 | **T03.2** · Uji audit setelah restart<br>RENCANA | Auditor berizin bisa membaca ulang alur lengkap. Uji append, baca, restart, penyamaran secret dan penolakan akses lintas proyek lulus. |
 
@@ -156,7 +156,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 | --- | --- | --- | --- | --- |
 | **T00** · Inventaris, backup dan PR konsolidasi<br>DONE | 00, 00.1 | PM + Foundation + Reviewer + owner modul | Rencana disetujui dan baseline dibekukan | `docs/migration.md`, `docs/roadmap.md`, `tests/`, `benchmarks/` |
 | **T01** · Stack Compose yang siap dijalankan<br>PENDING MANUAL VERIFICATION | 02 | Foundation | T00 | `compose.yaml`, `compose.dev.yaml`, `docker/`, `services/`, `worker/`, `frontend/`, `contracts/`, `migration/` |
-| **T02** · Schema dan tipe lintas bahasa<br>RENCANA | 03 | Foundation | T01 | `contracts/`, `migration/`, `services/internal/store/`, `worker/contracts/` |
+| **T02** · Schema dan tipe lintas bahasa<br>PENDING MANUAL VERIFICATION | 03 | Foundation | T01 | `contracts/`, `migration/`, `services/internal/store/`, `worker/contracts/` |
 | **T03** · Event store dan audit<br>RENCANA | 04 | Foundation + Backend | T02 | `services/internal/evidence/`, `worker/telemetry/`, `migration/` |
 | **T04** · REST API dan SSE<br>RENCANA | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |
 | **T05** · Workspace live<br>RENCANA | 06 | Frontend Agent | T02, kontrak T04 | `frontend/src/`, `frontend/tests/`, client TypeScript dari OpenAPI |

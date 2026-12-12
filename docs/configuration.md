@@ -46,7 +46,7 @@ Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `
 | --- | --- |
 | postgres | `POSTGRES_USER` dan `POSTGRES_DB` tetap `litellm` untuk kompatibilitas cluster. `PGPORT` mengikuti registry. `pg_isready` memeriksa koneksi TCP |
 | migrate | Menunggu Postgres sehat. `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`, `NUSA_POSTGRES_PASSWORD` dan `NUSA_POSTGRES_PORT` dipakai untuk [upgrade](../migration/upgrade.py) pada host `postgres`. Job harus keluar 0 |
-| api | `PGHOST=postgres`, `PGDATABASE=nusa`, `PGUSER=nusa`, `PGPORT` dan `PGPASSWORD` menghubungkan API dengan database aplikasi. [Query readiness](../backend/schema_ready.sql) memeriksa revisi 0005, extension dan objek skema |
+| api | `PGHOST=postgres`, `PGDATABASE=nusa`, `PGUSER=nusa`, `PGPORT` dan `PGPASSWORD` menghubungkan API dengan database aplikasi. [Query readiness](../backend/schema_ready.sql) memeriksa revisi 0006, extension dan objek skema |
 | subscription-gateway dan sandbox-runner | Menunggu migrasi selesai. Probe hanya menguji proses, tanpa login CLI atau pembuatan workspace |
 | broker | Menunggu kedua service sehat dan memeriksa `/ready` melalui `GATEWAY_URL` dan `RUNNER_URL` |
 | worker | Memeriksa `BROKER_ADDRESS` lewat HTTP. Health server hanya mendengarkan loopback di dalam container |

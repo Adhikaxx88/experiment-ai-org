@@ -71,7 +71,7 @@ Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di
 | --- | --- | --- |
 | 00–00.1 | [Migrasi](migration.md), [folder](folder-structure.md) | Restore Git lulus, data operasional N/A, cleanup remote terverifikasi |
 | 01–02 | [Arsitektur](architecture.md), [deployment](deployment.md) | Empat layanan persisten di T00, tujuh pada konfigurasi T01 |
-| 03–04 | [Database](database.md), [desain](system-design.md) | Skema 0005 dan gap audit |
+| 03–04 | [Database](database.md), [desain](system-design.md) | Skema 0006 dan gap audit |
 | 05–06 | [API](api-contracts.md), [alur](system-flow.md) | FastAPI lokal dan Preview dibedakan dari target |
 | 07–08 | [Gateway](subscription-gateway.md) | Bridge Python terpisah dari gateway Go |
 | 09–11 | [Governance](ai-governance.md) | Policy, identitas, Broker dan approval |
@@ -83,3 +83,9 @@ Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di
 ## Rollback
 
 Sebelum integrasi, tutup PR dan gunakan revisi dasar. Sesudah merge, ajukan revert commit konsolidasi melalui PR ke develop. Jika merge commit digunakan, pastikan parent integrasi sebelum memilih mainline. Tidak ada DDL atau volume produksi yang diubah T00. Untuk memulihkan branch yang diarsipkan, gunakan [drill](deployment.md#backup-dan-restore), periksa SHA manifest dan buat kembali hanya ref yang tidak ada. Jangan timpa branch yang bergerak.
+
+## Audit T02
+
+Basis `develop@c4444eb` setelah PR #10. Pertahankan 15 file versi 0001–0005, termasuk SQL, constraint, trigger reservasi, pgvector berdimensi 3 dan seluruh riwayat fixture. Tidak ada penggantian ledger. [0006](../migration/versions/0006_contract_state.up.sql) menambah relasi tanpa mengisi data fiktif untuk run lama. [Probe](../migration/t26_probe.py) membandingkan OID dan baris aplikasi setelah upgrade dari 0005. Jalur baru memakai kontrak v1. Dataclass Python lama tetap melayani fixture.
+
+Sebelum upgrade database yang berisi data, hentikan penulisan dan uji restore backup 0005 ke database terpisah. Jika transaksi migrasi gagal, periksa revisi sebelum mencoba lagi. Sesudah commit, hentikan penulisan dan rekonsiliasi request, HOLD dan receipt yang lebih baru sebelum beralih ke restore terverifikasi dengan binary lama. Jangan memutar ulang aksi yang hasilnya belum pasti. Downgrade destruktif ditolak.
