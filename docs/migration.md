@@ -1,6 +1,6 @@
 # Laporan konsolidasi T00
 
-**T00 dalam review.** PR #4 mengintegrasikan restrukturisasi ke `develop@20ad95f`. PR #5 membawa tree yang sama ke `main@ae9dc32`. Perubahan lanjutan memisahkan adapter CLI dari eksperimen lama. Lihat [status per subtask](roadmap.md#p0-konsolidasi-repo). Baseline PDF adalah `b5757ea`.
+**T00 · MANUAL CLEANUP REQUIRED.** PR #4 mengintegrasikan restrukturisasi ke `develop@20ad95f`. PR #5 membawa tree yang sama ke `main@ae9dc32`. Owner menerima matriks reuse dan perubahan adapter CLI. PR #6 masuk ke `develop@f6468fd` dan PR #7 ke `main@489e0b9`. Kedua commit memiliki tree `594fe3e`. Lihat [status per subtask](roadmap.md#p0-konsolidasi-repo). Baseline PDF adalah `b5757ea`.
 
 ## Sebelum dan sesudah
 
@@ -58,7 +58,7 @@ Bundle privat dengan 243 commit, 23 branch dan 16 tag memuat baseline kedua PR. 
 | Drill sintetis saat PR #4 | pg_dump dan pg_restore ke DB baru, 21 tabel dengan 22 baris memiliki jumlah dan hash isi yang sama. Tidak mencakup data atau volume pengguna |
 | Dokumentasi | Validasi lokal memeriksa 16 dokumen, 25 task, 54 subtask, tanggal, dependensi serta tautan. Sembilan diagram lulus parser Mermaid 11 |
 | Restore operasional | N/A. Owner mengonfirmasi data dummy saja. Skema dan riwayat migrasi tetap wajib dipertahankan |
-| Belum terbukti pada snapshot PR | Hasil integrasi final, CI, startup Docker, review owner dan jumlah branch sesudah penghapusan. Tidak ada panggilan provider live |
+| Integrasi | Checkout bersih hasil merge PR #6 lulus 75 tes Python dan 8 tes frontend, kedua build, migrasi serta validasi Compose. PR #7 mempertahankan tree yang sama |\n| Batas verifikasi | Tidak ada check run CI GitHub pada kandidat, daemon Docker atau panggilan provider live. Owner masih perlu menghapus branch usang dan menghitung ulang ref remote |
 
 Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di luar checkout. Cocokkan checksum dengan catatan tepercaya, lalu jalankan `python scripts/verify_backup.py ../Nusa-T00-final.bundle`. Pemeriksaan mencakup SHA-256, restore mirror kosong, fsck strict, ref dan jumlah commit. [Inventaris](../archive/README.md) mencatat sejarah keputusan. Untuk keputusan hapus gunakan manifest terbaru.
 
