@@ -1,8 +1,8 @@
-# Struktur repo pada T03
+# Struktur repo pada T04
 
 Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](roadmap.md#pembagian-tugas)
 
-## Checkout T03
+## Checkout T04
 
 | Path | Fungsi | Penanggung jawab |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 | `services/cmd/`, `services/internal/health/` | Empat entry point Go dan handler health/readiness | Foundation |
 | `services/internal/contracts/`, `services/internal/store/`, `worker/contracts/` | Validasi, tipe Go dan Python, transaksi dan outbox | Foundation |
 | `services/internal/evidence/`, `services/internal/telemetry/`, `worker/telemetry/` | Audit, penyimpanan privat, logging dan korelasi trace | Foundation dan Backend |
+| [services/internal/api/](../services/internal/api/), [contracts/openapi.yaml](../contracts/openapi.yaml) | REST, SSE, akses lokal, lease dan tes integrasi | Backend |
 | `worker/service.py` | Proses Python dan probe ke Broker | Foundation |
 | `worker/orchestrator/` | Scheduler LangGraph dan pengaturan runtime | Orchestrator |
 | `worker/executor/`, `worker/evaluators/` | Worktree dan pemeriksaan kualitas | Executor |
@@ -32,7 +33,6 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 
 ## Target lanjutan
 
-- T04 melengkapi API dengan `api/` di bawah `services/internal/`.
 - T06–T11 melengkapi gateway, Broker dan runner dengan provider, kuota, policy, identity, registry, approval dan adapter.
 - T12–T17 melengkapi routing, graph komunikasi, domain pack, checkpoint, release, recovery, KB dan learning. Folder Python lama tetap dibutuhkan oleh fixture sampai paritas teruji.
 - T18–T24 memisahkan adapter, domain, evaluasi, eksperimen dan tes end-to-end. Tidak ada service aktif yang diwakili folder kosong.

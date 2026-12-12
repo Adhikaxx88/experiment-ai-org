@@ -41,6 +41,14 @@ Catat SHA dan versi Docker. Gunakan checkout bersih, Docker Linux containers dan
 | T03 | T03-M01 | Volume bukti privat dan trace pada image default | Jalankan `python scripts/check_t01.py` dari root repo. Periksa keluaran awal serta setelah stop/up dan down/up. | Exit 0. Tiga kali muncul PASS T03 private volume and local trace. Hanya API memasang volume bukti dan berhasil menulis sebagai non-root. Trace worker sampai di Broker, gateway dan runner. | | PENDING MANUAL VERIFICATION |
 | T03 | T03-M02 | Isolasi bukti dan trace pada overlay development | Jalankan `python scripts/check_t01.py --dev` dari root repo. Periksa keluaran setelah kedua siklus restart. | Exit 0. Tiga kali muncul PASS T03 private volume and local trace. Bind mount dev tidak menutupi volume privat atau memutus propagasi trace. | | PENDING MANUAL VERIFICATION |
 
+## T04 · API dalam Compose
+
+Catat SHA dan versi Docker. Jalankan dari checkout bersih tanpa grant produksi pada port kosong.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T04 | T04-M01 | Sesi lokal, idempotensi dan pembatalan setelah restart container API | Jalankan `python scripts/init_env.py` lalu `python services/internal/api/docker_smoke.py`. Pakai daemon lokal dan project acak yang dibuat skrip. | Exit 0 dan PASS T04 Docker. Sesi lama ditolak setelah restart, replay mengembalikan ID yang sama, status STOPPING terbaca dan volume uji dibersihkan. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

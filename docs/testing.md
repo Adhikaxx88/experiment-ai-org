@@ -98,3 +98,17 @@ python scripts/verify_docs.py
 Mode evidence mencakup store T02 dan mengaktifkan [tes audit](../services/internal/evidence/evidence_test.go) serta [HTTP worker ke gateway](../services/internal/health/trace_test.go) yang dilewati suite Go biasa. Tes memakai cluster dan direktori privat sementara. Verifikasi tujuh event dengan satu trace, HOLD dan DENY, delapan start paralel, rollback receipt, replay dan hasil berbeda, kegagalan evaluator, akses auditor dan pencabutan, isolasi lintas project, redaction, symlink dan checksum rusak. Proses baru membaca ulang setelah restart PostgreSQL. Restore membandingkan tabel database. Simpan file privat terpisah saat backup.
 
 Mode probe menguji upgrade dengan event 0006, adopsi, replay dan instalasi kosong. Verifikasi daemon Docker mengikuti [checklist T03](manual-verification.md#t03--volume-dan-tracing).
+
+## Penerimaan T04
+
+Gunakan prasyarat PostgreSQL lokal [T02](#penerimaan-t02), environment .venv terkunci dan Python host dengan PyYAML dan jsonschema Draft 2020-12. Jalankan dari root tanpa provider. Tes membuat cluster loopback acak, menjalankan migrasi dan membersihkan cluster saat selesai.
+
+```sh
+go -C services test -count=1 -race ./...
+go -C services vet ./...
+bash services/internal/api/check.sh
+python services/internal/api/docker_smoke.py --static
+python scripts/verify_docs.py
+```
+
+[Uji HTTP](../services/internal/api/acceptance.py) membandingkan probe FastAPI dan Go secara bergantian. Validasi 28 operasi terhadap [OpenAPI](../contracts/openapi.yaml), termasuk idempotensi 12 request paralel, sesi, isolasi, heartbeat, approval dan cursor SSE. Mock memakai store dan audit asli tanpa route fixture. API direstart saat WAITING_APPROVAL. Klien Python baru memeriksa lease. Jalankan juga regresi T02 dan T03. Mode --static memakai docker-compose standalone tanpa daemon. Pengujian container dicatat di [T04-M01](manual-verification.md#t04--api-dalam-compose).

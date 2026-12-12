@@ -97,3 +97,12 @@ Adhika menyetujui desain dan reuse T03 sesudah [PR #10](https://github.com/Adhik
 Sebelum upgrade, hentikan penulisan, selesaikan atau rekonsiliasi run aktif pada 0006 dan uji restore terpisah. Riwayat lama dipertahankan tanpa membuat event v1 fiktif. Run tanpa run.created v1 tidak bisa menerbitkan aksi terverifikasi. Setelah upgrade gunakan binary dan readiness 0007 bersama-sama.
 
 Untuk rollback, hentikan penulisan dan simpan snapshot DB dan volume bukti yang konsisten. Rekonsiliasi efek, receipt dan file tanpa referensi bila hasil commit tidak diketahui. Pulihkan backup 0006 teruji bersama aplikasi sebelumnya lewat PR revert. Jangan menghapus riwayat atau mengulangi aksi. Lihat [prosedur restore](deployment.md).
+
+## Audit T04
+
+Desain dan reuse sebelum implementasi, 13 Desember 2026. Basis develop b0d458f setelah PR #11 dan #12. Persetujuan Adhika mencakup desain, reuse dan merge lewat PR. Slide 00.1, 03–05, 25–26.
+
+- Reuse port, image dan isolasi T01. Port kontrak GET health dan ready FastAPI ke satu listener Go. Pertahankan backend dan fixture historis, tanpa memasang handler fixture atau Preview.
+- Reuse validasi Case dan transaksi CreateRun T02, batas project dari sesi, state_version, run_leases, status dan metrik PostgreSQL. Kunci run dan case saat claim atau menyelesaikan HOLD. Batasi approval pada human_owner aktif sesuai binding. Gunakan Snapshot dan Artifact T03 serta urutan audit DB untuk SSE.
+- Backend menambah OpenAPI dan sesi lokal sementara. Project memakai tabel yang ada. Draf KB dan policy di ruang privat terpisah dari bukti, tanpa publikasi, embedding atau engine policy. Foundation tetap menguasai skema v1 dan migrasi. Tidak ada perubahan skema, akses worker ke DB, provider atau dispatcher. Uji batas worker dengan klien Python sintetis.
+- Risiko utama berupa replay, kebocoran antarproject dan state usang saat restart. Uji konkurensi, pencabutan sesi, reconnect dan penolakan approval. Rollback dengan menghentikan penulis, merekonsiliasi lease, HOLD dan outbox, mencadangkan DB dan volume bersama lalu revert PR ke develop. Jangan mengulang aksi yang hasilnya belum diketahui.
