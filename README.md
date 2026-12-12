@@ -32,7 +32,7 @@ Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `-
 Lihat [indeks dokumentasi](docs/README.md) untuk panduan development, peta source dan spesifikasi yang sudah diperiksa.
 
 - [Konsep](docs/konsep.md) menjelaskan tujuan proyek dan peran agent.
-- [Roadmap T00–T24](docs/roadmap.md) memuat usulan tanggal, target, prasyarat dan kriteria selesai. Lihat [pembagian tugas](docs/tasks/README.md) untuk owner dan lokasi perubahan.
+- [Roadmap T00–T24](docs/roadmap.md) menyatukan 54 subtask, target hingga 10 Februari 2027, kriteria selesai, owner, prasyarat dan lokasi kerja.
 - [Arsitektur](docs/arsitektur.md) menjelaskan service, port, dan letak source.
 - [Flow](docs/flow.md) menjelaskan alur request saat ini dan rancangan eksekusi task agent.
 - [Database dan migrasi](docs/database.md) menjelaskan tabel aplikasi, kebutuhan schema untuk KB, dan cara menjalankan Alembic.
