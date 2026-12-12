@@ -18,6 +18,6 @@ dependencies = [
 deepagents = { git = "https://github.com/Adhikaxx88/deepagents.git", rev = "65d33b2c114d0edd34ed48235e8be6654e691739", subdirectory = "libs/deepagents" }
 
 # The wheel is for the current FastAPI application only. Migrations are a
-# separate Compose job, worker fixtures and benchmark pilots stay out of it.
+# separate Compose job, worker fixtures and the CLI bridge stay out of it.
 [tool.setuptools]
 packages = ["backend"]

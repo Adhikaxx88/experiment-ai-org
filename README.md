@@ -21,16 +21,16 @@ flowchart TD
 | --- | --- | --- |
 | UI dan API | React, TypeScript, Tailwind, Vite dan FastAPI | UI live dan Go REST + SSE |
 | Eksekusi | Python 3.12, fixture LangGraph dan Deep Agents | Worker Python, Broker dan Sandbox Runner Go |
-| Model | LiteLLM lokal untuk stack lama dan pilot Codex opsional terpisah | Gateway Go dengan CLI resmi yang diizinkan |
+| Model | LiteLLM lokal untuk stack lama dan Codex HTTP Bridge terpisah | Gateway Go dengan CLI resmi yang diizinkan |
 | Data dan deployment | PostgreSQL 16, pgvector dan Docker Compose | Tujuh layanan persisten, job migrasi dan benchmark serta sandbox sesuai kebutuhan |
 
-Di root, `frontend/` dan `backend/` menjalankan stack lokal. `worker/` memuat logika Python yang dipindahkan. `contracts/` dan `migration/` menyimpan tipe dan riwayat database. `tests/`, `benchmarks/`, `scripts/` dan `docker/` memisahkan verifikasi dari runtime. Lihat [peta lengkap](docs/folder-structure.md).
+Di root, `frontend/` dan `backend/` menjalankan stack lokal. `worker/` memuat logika Python yang dipindahkan. `gateway/codex_bridge/` berisi adapter CLI lokal. `contracts/` dan `migration/` menyimpan tipe dan riwayat database. `tests/`, `benchmarks/`, `scripts/` dan `docker/` memisahkan verifikasi dari runtime. Lihat [peta lengkap](docs/folder-structure.md).
 
 ## Mulai dari checkout baru
 
 Gunakan Git dengan riwayat lengkap, Python 3.12, Docker Engine atau Desktop dengan Compose v2, akses registry dan akses dependency Git Deep Agents yang dipatok. Untuk pengembangan tanpa container, siapkan uv, Node 24 dan npm. Contoh memakai shell POSIX atau WSL dari root. Pada Windows perintah Python dapat memakai `py -3.12`.
 
-1. **Pilih branch.** Dari clone lengkap jalankan `git fetch origin` dan `git switch develop` sesudah PR T00 diintegrasikan. Untuk memeriksa PR sebelum merge, gunakan `git switch feature/T00-consolidation`.
+1. **Pilih branch.** Dari clone lengkap jalankan `git fetch origin` dan `git switch develop` untuk pengembangan. Gunakan `main` untuk rilis yang sudah disetujui.
 2. **Buat konfigurasi.** Jalankan `python scripts/init_env.py`. File `.env` yang sudah ada tidak ditimpa. Bandingkan dengan [contoh](.env.example). Untuk volume baru, dua password DB harus berbeda dan dua key internal LiteLLM memakai awalan `sk-`. Pertahankan nilai lama untuk volume lama. Jangan isi API key provider.
 3. **Uji offline.** Jalankan `python -B tests/baseline.py` dan `python scripts/verify_docs.py`. Keduanya bisa dijalankan tanpa Docker. [Bukti dan batas tes](docs/testing.md) membedakan hasil lokal dan pemeriksaan yang masih menunggu.
 4. **Validasi dan mulai stack.** Gunakan project baru agar volume lama tetap terpisah. Pastikan port tersedia. Konfigurasi sudah divalidasi. Build image dan startup masih menunggu host Docker.
@@ -44,7 +44,7 @@ docker compose -p nusa-t00 logs migrate project-repos-init
 
 Job `migrate` membuat role dan DB Nusa jika diperlukan, memasang ekstensi dan menjalankan Alembic sampai 0005. `project-repos-init` menyiapkan volume repo. Keduanya harus keluar dengan kode 0. Jangan menjalankan DDL fixture pada DB aplikasi.
 
-5. **Cek akses.** Buka [frontend](http://127.0.0.1:1729/). Jalankan pemeriksaan berikut. Dua URL pertama seharusnya menghasilkan `{"status":"ok"}`. Proxy internal harus melaporkan koneksi database.
+5. **Cek akses.** Buka frontend di `http://127.0.0.1:1729/`. Jalankan pemeriksaan berikut. Dua URL pertama seharusnya menghasilkan `{"status":"ok"}`. Proxy internal harus melaporkan koneksi database.
 
 ```sh
 curl -fsS http://127.0.0.1:4675/health
@@ -62,13 +62,9 @@ Dari root jalankan `uv sync --locked --no-dev` dan `uv build --wheel` untuk pake
 
 ## CLI dan benchmark
 
-Uji adapter lokal tanpa akun dengan `python -B -m unittest discover -s tests/pilot`. [Panduan pilot](docs/subscription-gateway.md#pilot-codex) menjelaskan pembuatan token service, login interaktif pemilik dan pemeriksaan health. Setelah persetujuan penggunaan model dan konfigurasi pilot, perintah berikut menghasilkan satu prediksi SWE-bench terisolasi.
+Uji Codex HTTP Bridge tanpa akun melalui `python -B -m unittest discover -s tests/subscription_gateway`. [Panduan bridge](docs/subscription-gateway.md#codex-http-bridge) memuat konfigurasi token service, login interaktif pemilik dan pemeriksaan health. Compose bridge terpisah dari aplikasi utama.
 
-```sh
-docker compose -f docker/codex-pilot/compose.yaml --profile bench run --build --rm swe-runner
-```
-
-Prediksi perlu dinilai terpisah. Empat runner utama T18–T21 belum tersedia. Jangan memakai output pilot sebagai skor Nusa. [Benchmark dan bukti](docs/benchmark.md) menjelaskan batas evaluasi.
+Portofolio hanya mencakup MARBLE / MultiAgentBench, CRM-Agent-Bench, HANDBOOK.md dan AgentDojo. Belum ada perintah eksekusi benchmark pada checkout T00. [Kontrak pengujian](docs/benchmark.md) menjelaskan urutan implementasi T18–T21, metrik native dan bukti yang harus disimpan.
 
 ## Berkontribusi
 

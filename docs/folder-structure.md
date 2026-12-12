@@ -2,7 +2,7 @@
 
 Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](roadmap.md#pembagian-tugas)
 
-## Checkout pada PR
+## Checkout T00
 
 | Path | Fungsi | Penanggung jawab |
 | --- | --- | --- |
@@ -17,12 +17,12 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 | `worker/kb/` | Validasi embedding dimensi fixture | Knowledge |
 | `orchestrator/`, `executor/` | Coordinator, runtime, adapter, import kompatibilitas, tes dan probe historis | Orchestrator dan Executor |
 | `merge/`, `control/` | Harness Git, kontrol panggilan, watchdog polling dan tes | Control dan Reviewer |
-| `gateway/` | Transport, budget dan trace untuk fixture LiteLLM | Gateway |
+| `gateway/` | Codex HTTP Bridge di `codex_bridge/` serta transport, budget dan trace untuk fixture LiteLLM | Gateway |
 | `kb/` | Fixture Postgres, runtime web simulasi dan pemeriksaan isolasi | Knowledge |
-| `tests/` | Entry point offline, kontrak reviewer, route fixture, tes pilot dan layout | Reviewer |
-| `benchmarks/pilot/` | Runner satu kasus dan bridge Codex terisolasi | Benchmark dan Gateway |
-| `docker/` | Konfigurasi pilot opt-in serta fixture Compose historis | Foundation |
-| `scripts/` | Inisialisasi environment dan validasi dokumentasi | Foundation dan PM |
+| `tests/` | Entry point offline, kontrak reviewer, route fixture, tes Subscription Gateway dan layout | Reviewer |
+| `benchmarks/` | Indeks empat benchmark T18–T21, belum ada runner | Benchmark |
+| `docker/` | Konfigurasi terpisah di `codex-bridge/` serta fixture Compose historis | Foundation |
+| `scripts/` | Inisialisasi environment serta validasi dokumentasi dan bundle Git | Foundation dan PM |
 | `docs/`, `archive/` | Spesifikasi aktif serta indeks bukti historis terpisah | PM |
 | `AGENTS.md`, `CLAUDE.md` | Aturan kerja bersama dan rujukan agent | PM |
 

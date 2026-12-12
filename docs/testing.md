@@ -19,7 +19,7 @@ git diff --check
 | KB dan web | 5 | Embedding fixture, bukti Git dan syarat antrean |
 | Planner | 4 | Skenario fixture |
 | Control dan merge | 12 | Stop, limit, watchdog kooperatif, konflik, batch dan approval lokal |
-| Pilot | 13 | Parser, token, timeout, validasi patch dan HTTP loopback dengan proses Codex diganti mock |
+| Subscription Gateway | 9 | Autentikasi, sesi ephemeral, batas payload, konkurensi, timeout, pemulihan slot dan HTTP loopback dengan CLI palsu |
 | Layout | 5 | Identitas import, isolasi route, pembuatan env, asal pin dan riwayat migrasi |
 
 Hasil checkout kandidat dan hambatan aktual ada di [laporan T00](migration.md#hasil-verifikasi). Tes offline tidak menjalankan provider atau benchmark resmi.

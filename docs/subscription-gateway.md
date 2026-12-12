@@ -2,23 +2,23 @@
 
 Slide 07–08 · [Batas layanan](architecture.md) · [Kuota dan keamanan tindakan](ai-governance.md)
 
-## Pilot Codex
+## Codex HTTP Bridge
 
-**Aktual pada PR.** [Bridge Python](../benchmarks/pilot/bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON berisi `input` dan opsional `workspace_id`. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Error autentikasi service 401, sibuk 429, login tidak siap 503 dan timeout 504.
+**Aktual pada T00.** [Bridge Python](../gateway/codex_bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON hanya dengan kolom `input` berupa teks yang tidak kosong. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Batas body 65.536 byte. Error autentikasi service 401, field tambahan 400, sibuk 429 (`gateway_busy`), login tidak siap 503 dan timeout 504.
 
-**Batas.** Pilot memakai output pesan terakhir dari CLI. Ia belum menyediakan API jobs Go, ledger target atau evaluasi end-to-end. Tidak ada fallback provider API key. Gunakan hanya setelah izin login, hak paket dan penggunaan data dikonfirmasi. Jangan menyalin sesi pribadi.
+**Batas.** Bridge memakai output pesan terakhir dari CLI. Ia belum menyediakan API jobs Go, ledger target atau evaluasi end-to-end. Tidak ada fallback provider API key. Gunakan hanya setelah izin login, hak paket dan penggunaan data dikonfirmasi. Jangan menyalin sesi pribadi.
 
 ### Setup opt-in di Linux atau WSL
 
-Dari root, dalam satu shell POSIX di host tepercaya. Perintah Docker dan login berikut belum dijalankan di lingkungan T00. Token service terpisah dari login ChatGPT. Direktori sementara privat berada di luar repo. File bind harus terbaca UID container. Simpan hanya selama diperlukan.
+Dari root, dalam satu shell POSIX di host tepercaya. Validasi config lulus. Build image, startup Docker dan login CLI belum diuji di lingkungan T00. Token service terpisah dari login ChatGPT. Direktori sementara privat berada di luar repo. File bind harus terbaca UID container. Simpan hanya selama diperlukan.
 
 ```sh
 umask 077
-pilot_dir="$(mktemp -d)"
-export NUSA_CODEX_PILOT_TOKEN_PATH="$pilot_dir/token"
-python -c 'import secrets; print(secrets.token_hex(32))' > "$NUSA_CODEX_PILOT_TOKEN_PATH"
-chmod 0644 "$NUSA_CODEX_PILOT_TOKEN_PATH"
-p=docker/codex-pilot/compose.yaml
+bridge_dir="$(mktemp -d)"
+export NUSA_CODEX_BRIDGE_TOKEN_PATH="$bridge_dir/token"
+python -c 'import secrets; print(secrets.token_hex(32))' > "$NUSA_CODEX_BRIDGE_TOKEN_PATH"
+chmod 0644 "$NUSA_CODEX_BRIDGE_TOKEN_PATH"
+p=docker/codex-bridge/compose.yaml
 docker compose -f "$p" config --quiet
 docker compose -f "$p" build codex-endpoint
 docker compose -f "$p" run --rm --no-deps codex-endpoint codex login -c 'cli_auth_credentials_store="file"' --device-auth
@@ -26,7 +26,7 @@ docker compose -f "$p" up -d --wait codex-endpoint
 curl -fsS http://127.0.0.1:8788/health
 ```
 
-Pemilik menyelesaikan login interaktif sendiri. Gunakan volume `codex_home` khusus pilot. Jangan bagikan kode login atau memasang profil pribadi. Jika opsi CLI tidak didukung, tahan smoke. Panggilan live dan [prediksi](benchmark.md#pilot-terpisah) memerlukan approval penggunaan model. Sesudah selesai, jalankan `docker compose -f "$p" stop`. Cabut sesi dan rotasi token saat akses berakhir.
+Pemilik menyelesaikan login interaktif sendiri. Gunakan volume `codex_home` khusus bridge. Jangan bagikan kode login atau memasang profil pribadi. Jika opsi CLI tidak didukung, tahan smoke. Volume ini terikat ke project Compose baru. Lakukan login khusus, tanpa memasang volume sesi lain. Panggilan live memerlukan approval penggunaan model. Sesudah selesai, jalankan `docker compose -f "$p" stop`. Cabut sesi dan rotasi token saat akses berakhir.
 
 ## Target T06–T07
 
