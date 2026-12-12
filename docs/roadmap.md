@@ -4,7 +4,7 @@
 
 **Target 10 Februari** adalah persetujuan PR rilis dari `develop` ke `main` setelah uji integrasi, pemulihan data dan empat benchmark lulus.
 
-**T00 · DONE. T01 · PENDING MANUAL VERIFICATION. T02 · PENDING MANUAL VERIFICATION. T03 · PENDING MANUAL VERIFICATION.** [Laporan migrasi](migration.md) · [Tes T01](testing.md#penerimaan-t01) · [Checklist manual](manual-verification.md). Pemilik melaporkan PASS untuk stack default sebelum overlay. PR #10 masuk ke develop pada c4444eb. [Tes T02](testing.md#penerimaan-t02) memeriksa kontrak v1, migrasi 0006 dan store di PostgreSQL lokal. Penerimaan image Docker tetap terbuka.
+**T00 · DONE. T01 · PENDING MANUAL VERIFICATION. T02 · PENDING MANUAL VERIFICATION. T03 · PENDING MANUAL VERIFICATION. T04 · PENDING MANUAL VERIFICATION.** [Laporan migrasi](migration.md) · [Tes T01](testing.md#penerimaan-t01) · [Checklist manual](manual-verification.md). Pemilik melaporkan PASS untuk stack default sebelum overlay. PR #10 masuk ke develop pada c4444eb. [Tes T02](testing.md#penerimaan-t02) memeriksa kontrak v1, migrasi 0006 dan store di PostgreSQL lokal. Penerimaan image Docker tetap terbuka.
 
 Sumber desain dan kriteria selesai adalah *Nusa AI Organization Visual Master Plan Migration First*, slide 00–27. Pembagian subtask dan tanggal merupakan usulan berdasarkan hari kalender. Tanggal yang berimpitan menandakan kerja paralel. Untuk T01–T05, ikuti [aturan verifikasi tertunda](manual-verification.md). Tunda pekerjaan jika bukti otomatis, kontrak atau persetujuan yang diwajibkan belum tersedia.
 
@@ -81,11 +81,13 @@ flowchart TD
 
 ## P2 API, UI dan model
 
+**T04.** PR #12 masuk ke develop pada b0d458f. [REST dan SSE](api-contracts.md) lulus [pengujian lokal](testing.md#penerimaan-t04). [T04-M01](manual-verification.md#t04--api-dalam-compose) menunggu daemon Docker. UI tetap Preview.
+
 | Tanggal | Target dan status | Done When |
 | --- | --- | --- |
-| 26–27 Des 2026 | **T04.1** · Buat REST API Go<br>RENCANA | POST dengan kunci idempotensi menghasilkan satu run dan outbox dalam satu transaksi. GET mengembalikan status persisten. Kontrak OpenAPI siap untuk frontend. |
+| 26–27 Des 2026 | **T04.1** · Buat REST API Go<br>PENDING MANUAL VERIFICATION | POST dengan kunci idempotensi menghasilkan satu run dan outbox dalam satu transaksi. GET mengembalikan status persisten. Kontrak OpenAPI siap untuk frontend. |
 | 26–27 Des 2026 | **T06.1** · Hubungkan HTTP ke CLI simulasi<br>RENCANA | Gateway menerima job terautentikasi, menjalankan satu job per akun, lalu mengembalikan JSON dan status. Kredensial tetap di gateway. Worker hanya menerima hasil. |
-| 28–29 Des 2026 | **T04.2** · Uji SSE, approval dan cancel<br>RENCANA | Create, read, SSE dan cancel lulus. Koneksi melanjutkan dari event terakhir setelah restart. Approver yang salah ditolak. API live tidak mengirim event Preview. |
+| 28–29 Des 2026 | **T04.2** · Uji SSE, approval dan cancel<br>PENDING MANUAL VERIFICATION | Create, read, SSE dan cancel lulus. Koneksi melanjutkan dari event terakhir setelah restart. Approver yang salah ditolak. API live tidak mengirim event Preview. |
 | 28–29 Des 2026 | **T06.2** · Uji kegagalan gateway dan Codex<br>RENCANA | Fake CLI lulus uji JSON rusak, replay, timeout, penghentian proses, 429 dan login kedaluwarsa. Error judge ditandai INVALID. Smoke Codex wajib lulus. Tandai BLOCKED jika izin atau login belum tersedia. |
 | 30 Des 2026 | **T05.1** · Hubungkan workspace ke API<br>RENCANA | Client TypeScript dapat mengirim case, menampilkan DAG dan memperlihatkan payload persetujuan yang persis akan dijalankan. Mode demo diberi label terpisah. |
 | 30 Des 2026 | **T07.1** · Reservasi kuota sebelum panggilan<br>RENCANA | Ledger mengunci slot secara atomik untuk setiap panggilan termasuk judge. Saat 8 dari 10 slot terpakai dan 1 direservasi, hanya satu dari dua request paralel yang mendapat slot terakhir. |
@@ -160,7 +162,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 | **T01** · Stack Compose yang siap dijalankan<br>PENDING MANUAL VERIFICATION | 02 | Foundation | T00 | `compose.yaml`, `compose.dev.yaml`, `docker/`, `services/`, `worker/`, `frontend/`, `contracts/`, `migration/` |
 | **T02** · Schema dan tipe lintas bahasa<br>PENDING MANUAL VERIFICATION | 03 | Foundation | T01 | `contracts/`, `migration/`, `services/internal/store/`, `worker/contracts/` |
 | **T03** · Event store dan audit<br>PENDING MANUAL VERIFICATION | 04 | Foundation + Backend | T02 | `services/internal/evidence/`, `worker/telemetry/`, `migration/` |
-| **T04** · REST API dan SSE<br>RENCANA | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |
+| **T04** · REST API dan SSE<br>PENDING MANUAL VERIFICATION | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |
 | **T05** · Workspace live<br>RENCANA | 06 | Frontend Agent | T02, kontrak T04 | `frontend/src/`, `frontend/tests/`, client TypeScript dari OpenAPI |
 | **T06** · Adapter CLI dan smoke Codex<br>RENCANA | 07 | Gateway Agent | T01, T02, T03 | `services/cmd/subscription-gateway/`, `services/internal/providers/` |
 | **T07** · Ledger kuota atomik<br>RENCANA | 08 | Gateway + Broker Agent | T02, T03, T06 | `services/internal/quota/`, `services/internal/providers/`, ledger kuota di PostgreSQL |

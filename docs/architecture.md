@@ -4,7 +4,7 @@ Slide 01–02 · [Detail komponen](system-design.md) · [Deployment aktual](depl
 
 ## Batas saat ini
 
-Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) hanya melayani UI Preview dan pemeriksaan status. Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
+Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) melayani UI Preview, pemeriksaan status dan [API Go T04](api-contracts.md). Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
 
 ## Target tujuh container
 
@@ -38,4 +38,4 @@ flowchart TD
 
 **Urutan startup target.** Postgres sehat, job migrasi selesai, layanan inti siap, lalu web. Migrasi, benchmark Python dan workspace eksekusi hidup sesuai kebutuhan. Grader memiliki akses terpisah ke oracle. Artefak besar berada di volume privat. Status dan bukti kembali melalui API.
 
-**Batas T03.** [Evidence Store](database.md#audit-t03) tersedia sebagai modul internal Go. Log JSON lokal menyambungkan probe HTTP worker, Broker, gateway dan runner. Hanya API memasang volume privat. [Store Go](../services/internal/store/) menyimpan state dan outbox. Belum ada dispatcher atau endpoint bisnis. Worker mendapat skema publik tanpa kredensial database. Lihat [mode default dan dev](configuration.md#mode-default-dan-development) serta [bukti Docker](manual-verification.md). Koneksi worker dan Broker ke store, lease, artefak, otorisasi, pemanggilan CLI, workspace dan UI live mengikuti task berikutnya. Diagram target di atas menunjukkan alur produk setelah integrasi.
+**Batas T03.** [Evidence Store](database.md#audit-t03) tersedia sebagai modul internal Go. Log JSON lokal menyambungkan probe HTTP worker, Broker, gateway dan runner. Hanya API memasang volume privat. [Store Go](../services/internal/store/) menyimpan state dan outbox. T04 mengekspos pembacaan bukti melalui sesi. Belum ada dispatcher bisnis. Worker mendapat skema publik tanpa kredensial database. Lihat [mode default dan dev](configuration.md#mode-default-dan-development) serta [bukti Docker](manual-verification.md). [T04](../services/internal/api/) menyediakan klaim lease dan heartbeat untuk klien Python tepercaya. Worker Compose tetap hanya terhubung ke Broker. Integrasi runtime melalui Broker, CLI dan UI live mengikuti task masing-masing. Diagram target di atas menunjukkan alur produk setelah integrasi.

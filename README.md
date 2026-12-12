@@ -1,6 +1,6 @@
 # Nusa AI Organization
 
-Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T03 menambahkan [audit persisten](docs/database.md#audit-t03) dan tracing lokal di atas [kontrak v1](docs/api-contracts.md).** Tombol Run di React masih memakai simulasi lokal. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
+Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T04 menyediakan [API Go lokal](docs/api-contracts.md) untuk Case, Run, approval dan SSE dengan [audit persisten](docs/database.md#audit-t03).** Akses memerlukan grant lokal. Lihat [OpenAPI](contracts/openapi.yaml) dan [uji penerimaan](docs/testing.md#penerimaan-t04). Tombol Run di React masih memakai simulasi lokal. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
 
 ## Arsitektur T01
 
@@ -9,7 +9,7 @@ flowchart TD
     Browser["Browser"] --> Web["Web · React dan Nginx"]
     Browser --> API["API · Go"]
     Web -->|/api/| API
-    API -->|Cek skema| DB[("PostgreSQL dan pgvector")]
+    API -->|State dan audit| DB[("PostgreSQL dan pgvector")]
     API -->|Bukti privat| Storage[("Volume evidence_private")]
     Migration["Job migrasi"] --> DB
     Worker["Worker · Python"] -->|Readiness| Broker["Broker · Go"]
