@@ -16,9 +16,8 @@ SUITES = (
     "merge.test_t15",
     "merge.test_t19",
     "control.test_t16",
-    "tests.pilot.test_server",
-    "tests.pilot.test_run",
-    "tests.pilot.test_integration",
+    "tests.subscription_gateway.test_server",
+    "tests.subscription_gateway.test_integration",
     "tests.test_layout",
 )
 

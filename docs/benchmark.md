@@ -31,7 +31,3 @@ Bandingkan A (satu agent), B (organisasi awal yang digeneralisasi), C (koordinas
 | AgentDojo 1.5, 1.9, 1.10 | Injection, kebocoran dan utilitas terukur |
 
 [Engineering tests](testing.md) tetap diperlukan untuk lifecycle token, kuota atomik, integritas audit, policy lifecycle, isolasi sandbox dan pemulihan crash. Hasil benchmark tidak menjamin risiko nol.
-
-## Pilot terpisah
-
-Jalankan `python -B -m unittest discover -s tests/pilot` untuk pengujian offline. Setelah [setup dan izin pilot](subscription-gateway.md#pilot-codex), gunakan shell yang sama dan jalankan `docker compose -f docker/codex-pilot/compose.yaml --profile bench run --build --rm swe-runner`. Runner hanya menghasilkan prediksi kasus SWE-bench Verified `sympy__sympy-20590`. Simpan `predictions.jsonl` atau `errors.jsonl` dari volume outputs. Runner menolak menimpa hasil lama. Evaluator dengan mount Docker socket tidak dibawa ke stack aktif. Pilot belum membuktikan hasil benchmark utama.

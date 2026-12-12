@@ -58,9 +58,11 @@ flowchart TD
 | Tanggal | Target dan status | Done When |
 | --- | --- | --- |
 | 12 Des 2026 | **T00.1** · Bekukan baseline dan petakan branch<br>DONE | SHA, selisih commit, file unik, skema 0001–0005 dan status tes tercatat untuk baseline `b5757ea` serta seluruh branch awal. |
-| 13–14 Des 2026 | **T00.2** · Buat backup privat dan uji restore<br>BLOCKED | Bundle Git lengkap, DB dan artefak dapat dipulihkan di lokasi kosong. Ref, relasi data dan checksum cocok. Arsip tidak memuat secret. |
+| 13–14 Des 2026 | **T00.2** · Buat backup privat dan uji restore<br>DONE | Mirror baru lolos verifikasi Git, SHA-256 dan kesamaan seluruh ref. Restore DB dan artefak operasional N/A sesuai konfirmasi owner bahwa seluruh data dummy. |
 | 15 Des 2026 | **T00.3** · Pilih modul yang bisa dipakai ulang<br>PARSIAL | Owner modul meninjau matriks sumber dan tujuan. Setiap bagian yang dilewati punya bukti uji kontrak baru. Selisih yang belum diputuskan tetap tersimpan. |
-| 16 Des 2026 | **T00.4** · Rapikan repo dan uji integrasi<br>BLOCKED | Dokumen, probe dan eksperimen punya indeks. Fixture dan import lama tetap berfungsi. Regresi dari checkout bersih dan build `develop` lulus. Reviewer menerima bukti T00. |
+| 16 Des 2026 | **T00.4** · Rapikan repo dan uji integrasi<br>PARSIAL | Dokumen, probe dan eksperimen punya indeks. Fixture dan import lama tetap berfungsi. Regresi dari checkout bersih dan build `develop` lulus. Reviewer menerima bukti T00. |
+
+**Bukti T00.** [Snapshot dan matriks](migration.md#audit-branch-dan-backup) mencakup 23 branch dan 16 tag. T00.3 menunggu penerimaan matriks reuse oleh owner. T00.4 menunggu review perubahan akhir, validasi hasil merge ke `develop`, sinkronisasi ke `main` dan konfirmasi dua branch remote.
 
 **Batas T00.** Pisahkan fixture dari runtime secara bertahap dengan import yang tetap kompatibel. Pertahankan satu implementasi aktif per modul. Pemindahan kode ke `services/` dan `worker/` mengikuti task masing-masing. Riwayat migrasi dan data tetap dipertahankan.
 
@@ -152,7 +154,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 
 | Task, deliverable dan status | Slide | Owner | Prasyarat | Lokasi kerja |
 | --- | --- | --- | --- | --- |
-| **T00** · Inventaris, backup dan PR konsolidasi<br>BLOCKED | 00, 00.1 | PM + Foundation + Reviewer + owner modul | Rencana disetujui dan baseline dibekukan | `docs/migration.md`, `docs/roadmap.md`, `tests/`, `benchmarks/` |
+| **T00** · Inventaris, backup dan PR konsolidasi<br>PARSIAL | 00, 00.1 | PM + Foundation + Reviewer + owner modul | Rencana disetujui dan baseline dibekukan | `docs/migration.md`, `docs/roadmap.md`, `tests/`, `benchmarks/` |
 | **T01** · Stack Compose yang siap dijalankan<br>RENCANA | 02 | Foundation | T00 | `compose.yaml`, `docker/`, `services/`, `worker/`, `frontend/`, `contracts/`, `migration/` |
 | **T02** · Schema dan tipe lintas bahasa<br>RENCANA | 03 | Foundation | T01 | `contracts/`, `migration/`, `services/internal/store/`, `worker/contracts/` |
 | **T03** · Event store dan audit<br>RENCANA | 04 | Foundation + Backend | T02 | `services/internal/evidence/`, `worker/telemetry/`, `migration/` |
@@ -180,4 +182,4 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 
 ## Review dan persetujuan
 
-[Workflow dan bukti PR](development-guide.md) · [Gate rilis](deployment.md). Batas rilis tidak mencakup blockchain, formal verification, benchmark buatan sendiri atau scorecard gabungan. Akses CLI, sandbox yang didukung, alias dan kuota aktual, data produksi, retensi serta ukuran pilot memerlukan keputusan pemilik.
+[Workflow dan bukti PR](development-guide.md) · [Gate rilis](deployment.md). Batas rilis tidak mencakup blockchain, formal verification, benchmark buatan sendiri atau scorecard gabungan. Akses CLI, sandbox yang didukung, alias dan kuota aktual, data produksi, retensi serta ukuran uji awal memerlukan keputusan pemilik.

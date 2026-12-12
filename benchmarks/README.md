@@ -1,3 +1,3 @@
-# Benchmark Nusa
+# Portofolio benchmark
 
-[Panduan benchmark](../docs/benchmark.md) membedakan empat target evaluasi dari pilot SWE-bench yang diisolasi di `pilot/`. Jalankan `python -B -m unittest discover -s tests/pilot` tanpa login atau model live.
+T18–T21 mencakup MARBLE / MultiAgentBench, CRM-Agent-Bench, HANDBOOK.md dan AgentDojo. Lihat [protokol dan metrik](../docs/benchmark.md). Belum ada runner aktif pada T00. Tes adapter CLI berada di [suite gateway](../tests/subscription_gateway/).

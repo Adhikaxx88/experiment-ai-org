@@ -4,7 +4,7 @@ Slide 01–02 · [Detail komponen](system-design.md) · [Deployment aktual](depl
 
 ## Batas saat ini
 
-Compose root menjalankan frontend Vite, agent FastAPI, LiteLLM dan PostgreSQL. Dua job awal menyiapkan migrasi dan volume Git. UI Preview menyimulasikan run. Backend hanya mendaftarkan health dan readiness sebagai route aplikasi. Kode worker dan pilot terpisah dari alur aplikasi tersebut.
+Compose root menjalankan frontend Vite, agent FastAPI, LiteLLM dan PostgreSQL. Dua job awal menyiapkan migrasi dan volume Git. UI Preview menyimulasikan run. Backend hanya mendaftarkan health dan readiness sebagai route aplikasi. Kode worker dan Codex HTTP Bridge terpisah dari alur aplikasi tersebut.
 
 ## Target tujuh container
 
