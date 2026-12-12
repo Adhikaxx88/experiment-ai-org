@@ -32,7 +32,7 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Tier awal | Memakai label small, medium, large. Fixture memeriksa tier brief terhadap jumlah file scope. | `contracts/__init__.py::Tier`; `orchestrator/fixture.py::plan` | fixture | `orchestrator/test_fixture.py` | Aturan fixture bukan rekomendasi model produksi. |
 | Deployment alias | Mengirim alias tier ke proxy dan mencatat model yang dipilih. | `docker/fixtures/tier_probe.py::probe` | fixture | `docker/fixtures/tier_probe.py::audit` | Pemetaan berlaku di harness lokal. |
 | Eskalasi tier | Mengulang pada tier yang sama, lalu pindah dari small ke medium ke large jika perlu. | `executor/quality.py::run_quality` | fixture | `executor/test_quality.py::test_each_failure_short_circuits_and_exhausts_tiers` | Mulai dari tier yang dipilih planner. Budget stop tidak naik tier. |
-| Gaps: smart router produksi | Belum ada router normal yang memilih tier dari brief dan sisa budget. | `docs/roadmap.md`; `backend/agent.py`; `orchestrator/fixture.py::plan` | missing | — | Kriteria produksi unverified. |
+| Gaps: smart router produksi | Belum ada router normal yang memilih tier dari brief dan sisa budget. | `docs/archive/roadmap-14-step.md`; `backend/agent.py`; `orchestrator/fixture.py::plan` | missing | — | Kriteria produksi unverified. |
 
 ## Executor
 
@@ -42,7 +42,7 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Gabung base parent | Menggabungkan beberapa parent dalam urutan input dan membersihkan state sementara. | `executor/worktrees.py::combine_parents` | fixture | `executor/test_combined_base.py` | Konflik berisi branch dan path terkait. |
 | Commit terkendali | Membuat commit pada worktree subtask; menolak checkout main. | `executor/worktrees.py::commit_worktree` | fixture | `executor/test_worktrees.py::test_commit_rejects_main_checkout` | Tidak mempromosikan branch target. |
 | Scope nested | Mengecek root checkout dan target path sebelum operasi fixture. | `executor/integration.py::_check_targets`; `executor/integration.py::execute_fixture` | fixture | `executor/nested_probe.py` | Probe mencakup path nested dan symlink. |
-| Gaps: pengelolaan worktree run nyata | Root agent tidak memanggil executor untuk repo project terdaftar. | `backend/agent.py`; `backend/project_repos.py::resolve_project_repo`; `docs/roadmap.md` | missing | — | Resolver repo lokal ada; wiring run belum ada. |
+| Gaps: pengelolaan worktree run nyata | Root agent tidak memanggil executor untuk repo project terdaftar. | `backend/agent.py`; `backend/project_repos.py::resolve_project_repo`; `docs/archive/roadmap-14-step.md` | missing | — | Resolver repo lokal ada; wiring run belum ada. |
 
 ## Quality loop
 
@@ -61,7 +61,7 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Resolver konflik | Mencoba resolusi pada skenario harness sebelum branch kembali ke batch. | `merge/t15.py::Fixture.resolve_conflict` | fixture | `merge/test_t15.py::test_conflict_pass_rejoins_and_exhaustion_blocks_promotion` | Tidak dipanggil oleh T19. |
 | Bisection dan dependent drop | Mengisolasi regression gabungan contoh dan melaporkan dependent yang ikut tertahan. | `merge/t15.py::Fixture.bisect_failure` | fixture | `merge/test_t15.py::test_bisects_combined_regression_and_reports_blocked_dependents` | Generalisasi ke arbitrary batch unverified. |
 | Approval simulasi | Memeriksa approval dan tested commit; T19 hanya bisa memindahkan ref simulasi. | `merge/t15.py::promotion_allowed`; `merge/t19.py::merge_artifacts` | fixture | `merge/test_t19.py::test_integrates_actual_artifacts_and_requires_approval` | Tidak mempromosikan main. |
-| Gaps: durable queue dan promosi normal | Skema batch/items ada. Root belum memasang queue worker atau integrasi ke product ref. | `migration/versions/0004_create_merge_batches.up.sql`; `backend/models.py::MergeBatch`; `backend/agent.py`; `docs/roadmap.md` | missing | — | Migrasi skema bukan bukti consumer. |
+| Gaps: durable queue dan promosi normal | Skema batch/items ada. Root belum memasang queue worker atau integrasi ke product ref. | `migration/versions/0004_create_merge_batches.up.sql`; `backend/models.py::MergeBatch`; `backend/agent.py`; `docs/archive/roadmap-14-step.md` | missing | — | Migrasi skema bukan bukti consumer. |
 
 ## Gateway and budget
 
@@ -81,7 +81,7 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 | Cap panggilan | Menolak dispatch model/tool setelah cap; default runtime 40/100. | `control/t16.py::RunControl.dispatch`; `orchestrator/runtime_settings.py::CallLimits`; `orchestrator/runtime.py::RunBoundary.admit` | fixture | `orchestrator/test_runtime.py::test_configured_default_limits_refuse_the_41st_model_and_101st_tool` | Default Python dapat di-override lewat runtime settings. |
 | Manual stop | Menutup admission secara kooperatif dan mempertahankan hasil yang sudah ada. | `orchestrator/runtime.py::RuntimeHandle.stop`; `kb/runtime_web.py::RuntimeWeb.stop` | fixture | `orchestrator/test_runtime.py::test_wait_drains_an_admitted_integration_without_publishing_its_late_pass`; `control/test_t16.py::test_manual_stop_preserves_committed_branch_and_project_kb` | Tidak membunuh request yang sudah admitted. |
 | Watchdog attempt | Memeriksa progress saat dipoll; batas 180 detik atau 10 check buruk, dengan interval 15 detik. | `control/t16.py::Watchdog.poll`; `orchestrator/runtime.py::RunBoundary.poll` | fixture | `control/test_t16.py` | Konstanta Python; bukan healthcheck Docker. |
-| Gaps: restart dari run state | Root belum melakukan recovery run atau restart aktif berbasis watchdog. | `backend/agent.py::lifespan`; `kb/runtime_web.py::ActiveRun`; `docs/roadmap.md` | missing | — | Hasil recovery live unverified. |
+| Gaps: restart dari run state | Root belum melakukan recovery run atau restart aktif berbasis watchdog. | `backend/agent.py::lifespan`; `kb/runtime_web.py::ActiveRun`; `docs/archive/roadmap-14-step.md` | missing | — | Hasil recovery live unverified. |
 
 ## KB
 
@@ -117,15 +117,15 @@ Dari **50 fitur dan gap** di tabel, ada **4 implemented**, **33 fixture**, **2 s
 
 | Fitur | Fungsi | Lokasi (file dan simbol) | Status | Test atau probe | Catatan |
 | --- | --- | --- | --- | --- | --- |
-| Gaps: harness SWE-bench | Roadmap mengusulkan pass rate dan biaya. Tidak ada harness benchmark pada tree snapshot. | `docs/roadmap.md`; `docs/database.md` | missing | — | Calculator probe bukan benchmark SWE-bench. |
-| Gaps: hasil benchmark dan tuning | Tidak ada hasil per soal atau hasil tuning router dari benchmark pada snapshot. | `docs/roadmap.md`; `docs/database.md`; `orchestrator/fixture.py::plan` | missing | — | Skor/provider produksi unverified. |
+| Gaps: harness SWE-bench | Roadmap mengusulkan pass rate dan biaya. Tidak ada harness benchmark pada tree snapshot. | `docs/archive/roadmap-14-step.md`; `docs/database.md` | missing | — | Calculator probe bukan benchmark SWE-bench. |
+| Gaps: hasil benchmark dan tuning | Tidak ada hasil per soal atau hasil tuning router dari benchmark pada snapshot. | `docs/archive/roadmap-14-step.md`; `docs/database.md`; `orchestrator/fixture.py::plan` | missing | — | Skor/provider produksi unverified. |
 
 ## Selisih dengan dokumen sebelumnya
 
 - Pada baseline historis `0143737`, README menyebut volume lama `nusa_postgres_data`. Compose pada baseline katalog ini memakai `postgres_pgvector_data`.
 - Pada baseline historis `0143737`, dokumen arsitektur menjelaskan satu job migrasi. Compose pada baseline katalog ini juga memakai job `project-repos-init`.
-- `docs/roadmap.md` menjelaskan watchdog nudge/restart sebagai desain target. `control/t16.py::Watchdog.poll` menghasilkan kegagalan attempt; retry/escalation terjadi di `executor/quality.py::run_quality`. Tidak ada restart container dari jalur itu.
-- Ringkasan status normal di `docs/roadmap.md` bukan katalog fixture. Scheduler, quality loop, integration merge, dan KB telah punya entrypoint fixture yang dirujuk di atas; root agent tetap belum menyambungkannya.
+- `docs/archive/roadmap-14-step.md` menjelaskan watchdog nudge/restart sebagai desain target. `control/t16.py::Watchdog.poll` menghasilkan kegagalan attempt; retry/escalation terjadi di `executor/quality.py::run_quality`. Tidak ada restart container dari jalur itu.
+- Ringkasan status normal di `docs/archive/roadmap-14-step.md` bukan katalog fixture. Scheduler, quality loop, integration merge, dan KB telah punya entrypoint fixture yang dirujuk di atas; root agent tetap belum menyambungkannya.
 
 ## Batas bukti
 

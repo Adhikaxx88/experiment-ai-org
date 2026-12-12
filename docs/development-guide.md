@@ -44,7 +44,7 @@ Jalankan fixture dari root checkout dengan provider fake lokal, konfigurasi plac
 | Gateway budget | PowerShell: `./gateway/check-budget.ps1` mengecek refusal dan stop. `-EarlySlice` menambah jalur strict dan probe budget. Pilih `-ExpandedScenario roles` atau `-ExpandedScenario window` untuk cakupan tambahan. `-NearBoundary` hanya dapat dipakai bersama `-ExpandedScenario window`. [Launcher](../gateway/check-budget.ps1) |
 | Gateway cost dan trace | PowerShell: `./gateway/check-cost-trace.ps1` untuk cost dan trace lokal, atau tambah `-Transport` untuk probe transport dan receipt. [Launcher](../gateway/check-cost-trace.ps1) |
 | Executor | Gunakan urutan di bawah. File dasar menjalankan `executor.fixture_probe`. Tambah overlay quality untuk `executor.quality_probe` dan Postgres. Tambah overlay integration setelah quality untuk `executor.integration_probe`. [Dasar](../executor/fixture.compose.yaml) / [Quality](../executor/quality.compose.yaml) / [Integration](../executor/integration.compose.yaml) |
-| Foundation T01 dan T02 | Ikuti urutan fake di [SPIKES.md](../SPIKES.md). T01 memakai harness Deep Agents lokal. T02 memakai Compose budget dan membedakan konfigurasi native default dari strict. |
+| Foundation T01 dan T02 | Ikuti urutan fake di [SPIKES.md](archive/SPIKES.md). T01 memakai harness Deep Agents lokal. T02 memakai Compose budget dan membedakan konfigurasi native default dari strict. |
 | Foundation T05-a dan T06-a | Ikuti [fixture alias](../docker/fixtures/T05.md#fixture-run) atau [fixture kalkulator](../docker/fixtures/T06.md). Jalankan tier probe atau calculator probe dari dalam container proxy seperti didokumentasikan, sesudah dependensi fixture siap. |
 
 Untuk Executor, periksa checkout dependensi yang ditunjuk mount relatif sebelum mulai. Dari direktori Compose Executor, path mount menunjuk checkout sibling untuk `foundation/contracts`, `gateway/gateway`, dan `orchestrator/orchestrator` sesuai overlay. Gunakan checkout disposable karena mount Executor di container probe dapat ditulis. Jika layout atau image cache tidak cocok, jangan jalankan snippet ini.
@@ -70,4 +70,4 @@ Compose mendefinisikan `postgres_pgvector_data` untuk Postgres dan `product_repo
 
 - **fixture.** Catat command, exit code, SHA, image/versi, case yang diuji, cleanup dan spend aktual. Untuk hasil run, sertakan branch/SHA, source payload yang aman, ledger serta status akhir bila relevan.
 - **planned.** T40-a memakai audit yang dikomit pada `861167f` sebagai baseline dan menguji integrated pin setelah dependensinya diterima.
-- **live-only.** Provider dan LangSmith cloud menunggu izin #44. Jangan memasukkan key, `.env` nyata, dump atau secret ke Git. [Roadmap dan keputusan](roadmap.md#perlu-keputusan)
+- **live-only.** Provider dan LangSmith cloud menunggu izin #44. Jangan memasukkan key, `.env` nyata, dump atau secret ke Git. [Roadmap dan keputusan](archive/roadmap-14-step.md#perlu-keputusan)
