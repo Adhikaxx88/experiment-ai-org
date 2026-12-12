@@ -1,6 +1,14 @@
 *
 !Dockerfile
+!docker/dev-watch.sh
 !backend/
 !pyproject.toml
 !uv.lock
+!migration/
+!services/
+!worker/
 **/__pycache__/
+**/.env*
+**/*.pyc
+**/node_modules/
+**/.venv/

@@ -698,6 +698,13 @@ dependencies = [
     { name = "uvicorn" },
 ]
 
+[package.dev-dependencies]
+migration = [
+    { name = "alembic" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "sqlalchemy" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "alembic" },
@@ -709,6 +716,13 @@ requires-dist = [
     { name = "pydantic" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2,<3" },
     { name = "uvicorn" },
+]
+
+[package.metadata.requires-dev]
+migration = [
+    { name = "alembic" },
+    { name = "psycopg", extras = ["binary"] },
+    { name = "sqlalchemy", specifier = ">=2,<3" },
 ]
 
 [[package]]

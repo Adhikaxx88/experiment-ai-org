@@ -4,7 +4,9 @@ Slide 07–08 · [Batas layanan](architecture.md) · [Kuota dan keamanan tindaka
 
 ## Codex HTTP Bridge
 
-**Aktual pada T00.** [Bridge Python](../gateway/codex_bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON hanya dengan kolom `input` berupa teks yang tidak kosong. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Batas body 65.536 byte. Error autentikasi service 401, field tambahan 400, sibuk 429 (`gateway_busy`), login tidak siap 503 dan timeout 504.
+**T01.** Service Go `subscription-gateway` hanya menyediakan health dan readiness internal. Ia tidak menjalankan CLI atau memasang kredensial.
+
+**Adapter yang dipertahankan dari T00.** [Bridge Python](../gateway/codex_bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON hanya dengan kolom `input` berupa teks yang tidak kosong. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Batas body 65.536 byte. Error autentikasi service 401, field tambahan 400, sibuk 429 (`gateway_busy`), login tidak siap 503 dan timeout 504.
 
 **Batas.** Bridge memakai output pesan terakhir dari CLI. Ia belum menyediakan API jobs Go, ledger target atau evaluasi end-to-end. Tidak ada fallback provider API key. Gunakan hanya setelah izin login, hak paket dan penggunaan data dikonfirmasi. Jangan menyalin sesi pribadi.
 

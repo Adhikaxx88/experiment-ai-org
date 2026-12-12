@@ -1,23 +1,32 @@
 # Deployment dan pemulihan
 
-Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Tujuh layanan target](architecture.md)
+Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Arsitektur](architecture.md)
 
-## Stack Compose yang tersedia
+## Startup dan diagnosis
 
-| Service | Dependency dan readiness | Persistensi atau akses |
-| --- | --- | --- |
-| postgres | pgvector/pgvector:pg16 dan pg_isready | Loopback 1029, volume postgres_pgvector_data |
-| litellm | Postgres sehat, health/readiness melaporkan db connected | Loopback 1234, database litellm |
-| migrate | Postgres sehat. Jalankan [upgrade](../migration/upgrade.py) sekali dan keluar 0 | Database nusa dan extension vector serta btree_gist |
-| project-repos-init | Job tanpa jaringan, siapkan owner UID/GID 65532 | Volume product_repos |
-| agent | LiteLLM sehat dan kedua job sukses. GET /ready memeriksa schema | Loopback 4675 dan mount repo |
-| frontend | Agent sehat, proxy Vite dapat membaca /api/health | Loopback 1729 |
+[Setup checkout](../README.md#mulai-dari-checkout-baru) · [Konfigurasi dan urutan startup](configuration.md#koneksi-dan-health-check) · [Bukti penerimaan](testing.md#penerimaan-t01)
 
-Gunakan [template](../.env.example). `POSTGRES_PASSWORD` untuk admin litellm dan `NUSA_POSTGRES_PASSWORD` untuk role nusa. Dua key LiteLLM melindungi proxy lokal. `NUSA_PROJECT_REPO_ROOT` harus berupa path absolut di container yang sesuai mount. Tracing dimatikan. Jangan menyimpan secret asli dalam repo atau menyalin konfigurasi ke trace. Jangan mengarahkan checkout uji ke volume produksi.
+### Mode default
 
-## Validasi dan diagnosis
+Gunakan `python scripts/check_t01.py --start` setelah setup. Periksa `docker compose ps -a` dan `docker compose logs --tail 60 migrate api`. Untuk menghentikan layanan jalankan `docker compose stop`. Mode ini menggunakan konfigurasi berorientasi produksi. Persetujuan rilis tetap terpisah.
 
-Dari project uji, gunakan `docker compose -p nusa-t00 config --quiet` sebelum build. Jika startup gagal, periksa `docker compose -p nusa-t00 ps -a` dan log service yang gagal. Jangan mereset volume untuk mengatasi password salah. Cocokkan kredensial awal, revisi Alembic dan extension. Uji restart dengan `stop` lalu `up --wait` dan cek ulang data serta health. Hindari penghapusan volume.
+### Mode development
+
+Hentikan mode default lebih dulu jika memakai port host yang sama. Jalankan dari root repo. Skrip memeriksa konfigurasi dan port sebelum menjalankan Compose dengan kedua file.
+
+```sh
+python scripts/check_t01.py --dev --start
+docker compose -f compose.yaml -f compose.dev.yaml ps -a
+docker compose -f compose.yaml -f compose.dev.yaml logs --tail 60 web api broker subscription-gateway sandbox-runner worker
+```
+
+Untuk menghentikan mode dev gunakan `docker compose -f compose.yaml -f compose.dev.yaml stop`. Gunakan kembali perintah start pada mode yang sama untuk mempertahankan data. Hindari `down -v` pada project yang datanya masih diperlukan. Periksa [perbedaan mode dan volume](configuration.md#mode-default-dan-development) sebelum berpindah.
+
+### Diagnosis
+
+- Jalankan `python scripts/check_t01.py --static` untuk memvalidasi kedua mode. Untuk cek konflik port sebelum startup gunakan `--preflight` dan tambahkan `--dev` bila perlu.
+- Bila migrasi gagal, periksa password awal, owner extension, revisi Alembic dan volume yang dipilih. Hindari reset volume.
+- Jika edit worker tidak terbaca setelah penyimpanan atomik, jalankan `docker compose -f compose.yaml -f compose.dev.yaml up -d --no-deps --force-recreate worker`. Untuk kegagalan kompilasi Go periksa log dan perbaiki source. Periksa [checklist](manual-verification.md) untuk membuktikan reload.
 
 ## Backup dan restore
 
@@ -29,4 +38,4 @@ Dari project uji, gunakan `docker compose -p nusa-t00 config --quiet` sebelum bu
 
 ## Rilis
 
-Compose lokal memakai reload dan bind mount untuk development. Deployment tujuh service belum tersedia. T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.
+T01 memakai image hasil build. Bukti uji lokal tersedia di [checklist manual](manual-verification.md). T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.

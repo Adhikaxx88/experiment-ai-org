@@ -1,0 +1,31 @@
+# Verifikasi manual Nusa
+
+[Roadmap](roadmap.md) · [Konfigurasi](configuration.md) · [Deployment](deployment.md) · [Pengujian otomatis](testing.md)
+
+Gunakan satu baris per skenario. Mulai dari task paling awal yang masih menunggu. Catat hasil pada revisi yang benar-benar diuji. Jika satu perintah memeriksa beberapa skenario, jalankan sekali dan gunakan output yang sama untuk menilai setiap baris.
+
+## T01 · Docker lokal
+
+**Stack default, M01–M04.** Satu pengujian sudah lulus di laptop pemilik sebelum penambahan overlay. Bukti berupa tangkapan layar hasil akhir. SHA dan versi Docker tidak terlihat. Tidak perlu mengulangi pengujian tersebut untuk memeriksa dev.
+
+**Development, M05–M08.** Gunakan checkout bersih yang sudah memuat [overlay](../compose.dev.yaml) dan Docker Desktop Linux containers. Di CMD Windows jalankan dari root repo. Pastikan [port tersedia](configuration.md#pemeriksaan-sebelum-startup). Catat hasil `git rev-parse HEAD`, `docker version` dan `docker compose version`. M05 menguji project sementara tanpa mengubah `.env`. Periksa `echo %ERRORLEVEL%` segera setelah skrip selesai. Untuk M06–M08 jalankan `py -3.13 scripts/init_env.py` sekali, lalu gunakan satu stack dev bersama. Ikuti [langkah deployment](deployment.md#mode-development) dengan `py -3.13` sebagai pengganti `python`.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T01 | T01-M01 | Startup, migrasi dan readiness | Jalankan `py -3.13 scripts/check_t01.py` sekali untuk M01–M04. Periksa build, job migrasi dan pemeriksaan HTTP pertama. | Migrasi keluar dengan kode 0. Tujuh layanan sehat. UI, health dan readiness API langsung maupun via Nginx merespons 200. | Skrip mencapai pemeriksaan tujuh service sehat, migrasi dan UI/API loopback lalu mencetak PASS akhir. | PASS |
+| T01 | T01-M02 | Isolasi worker | Cari pesan `PASS seven healthy services, migration, loopback UI/API, worker isolation` pada output yang sama. | Worker non-root menjangkau Broker. Akses langsung ke lima layanan lain lewat DNS dan IP ditolak. Tidak ada secret atau socket Docker pada worker. | Output pemilik menunjukkan `PASS seven healthy services, migration, loopback UI/API, worker isolation`. | PASS |
+| T01 | T01-M03 | Persistensi PostgreSQL | Periksa kedua pesan `PASS persistence` sesudah siklus stop/up dan down/up. | Baris sintetis tetap sama dan pemeriksaan kesehatan serta isolasi tetap lulus pada kedua siklus. | Terlihat `PASS persistence after down and up` dan PASS akhir, yang dicapai setelah kedua siklus sukses. | PASS |
+| T01 | T01-M04 | Pembersihan project uji | Periksa nama `Temporary Compose project`, pesan terakhir dan exit code. Periksa nama volume dan container yang dihapus. | Pesan `PASS T01 Docker acceptance`, exit code 0. Project acak dan volumenya sudah hilang. Volume lain tetap utuh. | Terlihat penghapusan container, jaringan dan volume project uji diikuti `PASS T01 Docker acceptance`. | PASS |
+| T01 | T01-M05 | Penerimaan overlay dev | `py -3.13 scripts/check_t01.py --dev` | Exit 0 dan `PASS T01 development Docker acceptance`. Vite aktif, tujuh service sehat, isolasi dan persistensi lulus, volume uji dibersihkan. | | PENDING MANUAL VERIFICATION |
+| T01 | T01-M06 | React dan TypeScript | Mulai [stack dev](deployment.md#mode-development). Buka URL web yang dicetak. Ubah sementara satu teks yang terlihat di `frontend/src/main.tsx`, simpan lalu Undo dan simpan. | Teks berubah lalu kembali di browser tanpa rebuild image atau refresh manual. | | PENDING MANUAL VERIFICATION |
+| T01 | T01-M07 | Kompilasi otomatis Go | Di stack dev yang sama, tambahkan komentar sementara pada `services/internal/health/health.go`, simpan dan periksa log dev. Undo dan simpan lagi. | API, Broker, gateway dan runner masing-masing mencetak `rebuilt and started` dan kembali healthy. | | PENDING MANUAL VERIFICATION |
+| T01 | T01-M08 | Reload Python | Tambahkan komentar sementara pada `worker/service.py` lalu simpan. Periksa log dev, Undo dan simpan lagi. | Log `dev: worker started` muncul dengan PID baru. Worker healthy dan tetap hanya terhubung ke Broker. | | PENDING MANUAL VERIFICATION |
+
+Setelah M06–M08, periksa `git diff --check` dan `git status --short` agar tidak ada edit uji tertinggal. [Hentikan stack dev](deployment.md#mode-development) tanpa menghapus volume.
+
+## Cara mencatat hasil
+
+- Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.
+- Biarkan **Actual result** kosong sampai diuji. Setelah pengujian, catat SHA, waktu, versi lingkungan, hasil yang teramati dan exit code atau bukti yang sudah disamarkan. Jangan menyimpan token, isi `.env` atau data pribadi. Gunakan `PASS` atau `FAIL` sesuai hasil. Jika skrip berhenti lebih awal, jangan meluluskan langkah yang belum tercapai.
+- Gunakan `PENDING MANUAL VERIFICATION` hanya untuk pemeriksaan yang menunggu daemon Docker lokal atau interaksi pengujian owner. Kegagalan, masalah keamanan, kontrak yang tidak kompatibel atau implementasi yang kurang menghentikan kelanjutan task. Laporkan penyebab dan perbarui hasil setelah perbaikan diuji.
+- Sampai T05, pekerjaan lanjutan boleh dimulai setelah PR dependency masuk ke `develop`, tes otomatis lulus dan kontrak tersedia serta kompatibel. Seluruh persetujuan dan review tetap wajib. Verifikasi yang ditunda tetap terbuka sampai ada bukti. Rilis ke `main` menunggu seluruh verifikasi wajib lulus.

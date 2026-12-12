@@ -1,139 +1,157 @@
-name: nusa
+name: nusa-t01
+
+x-restricted: &restricted
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-probe: &probe
+  interval: 5s
+  timeout: 5s
+  retries: 12
+  start_period: 5s
+
+x-core: &core
+  <<: *restricted
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  healthcheck:
+    <<: *probe
+    test: ["CMD", "/service", "probe"]
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    networks: [database]
     environment:
+      # Keep the original cluster owner and database for existing PG16 volumes.
+      PGPORT: &db-port ${NUSA_POSTGRES_PORT:?Set ports from .env.example}
       POSTGRES_USER: litellm
       POSTGRES_DB: litellm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:1029:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py}
     volumes:
       - postgres_pgvector_data:/var/lib/postgresql/data
     healthcheck:
+      <<: *probe
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litellm", "-d", "litellm"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  litellm:
-    image: docker.litellm.ai/berriai/litellm:v1.110.2
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/litellm
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
-      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
-      STORE_MODEL_IN_DB: "True"
-    ports:
-      - "127.0.0.1:1234:4000"
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - |
-          import json
-          from urllib.request import urlopen
-
-          with urlopen("http://127.0.0.1:4000/health/readiness", timeout=3) as response:
-              if json.load(response).get("db") != "connected":
-                  raise SystemExit("LiteLLM is not connected to Postgres")
-      interval: 10s
-      timeout: 5s
-      start_period: 90s
-      retries: 6
-
-  project-repos-init:
-    build: .
-    user: "0:0"
-    network_mode: none
-    command: ["chown", "65532:65532", "/product-repos"]
-    volumes:
-      - type: volume
-        source: product_repos
-        target: /product-repos
-        volume:
-          nocopy: true
-
-  agent:
-    build: .
-    depends_on:
-      litellm:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
-      project-repos-init:
-        condition: service_completed_successfully
-    environment:
-      NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Set NUSA_POSTGRES_PASSWORD in .env}
-      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
-      LANGSMITH_TRACING: "false"
-      NUSA_PROJECT_REPO_ROOT: ${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}
-    volumes:
-      - ./backend:/app/backend:ro
-      - type: volume
-        source: product_repos
-        target: ${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}
-        volume:
-          nocopy: true
-    ports:
-      - "127.0.0.1:4675:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
-      interval: 5s
-      timeout: 4s
-      retries: 5
 
   migrate:
-    build: .
+    <<: *restricted
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      target: migrate
+    networks: [database]
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Set NUSA_POSTGRES_PASSWORD in .env}
+      NUSA_POSTGRES_PORT: *db-port
       POSTGRES_ADMIN_USER: litellm
-      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - ./backend:/app/backend:ro
-      - ./migration:/app/migration:ro
-    command:
-      - python
-      - -c
-      - |
-        import os
-        import psycopg
-        from backend.database import database_url
-        from migration.upgrade import upgrade
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py}
+      NUSA_POSTGRES_PASSWORD: ${NUSA_POSTGRES_PASSWORD:?Run python scripts/init_env.py}
 
-        upgrade()
-        target = database_url()
-        with psycopg.connect(
-            host=target.host, port=target.port, dbname=target.database,
-            user=os.environ["POSTGRES_ADMIN_USER"],
-            password=os.environ["POSTGRES_ADMIN_PASSWORD"], connect_timeout=5,
-        ) as connection:
-            connection.execute("SELECT pg_advisory_xact_lock(hashtext('nusa:pgvector'))")
-            connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
-
-  frontend:
-    build: ./frontend
-    depends_on:
-      agent:
-        condition: service_healthy
-    volumes:
-      - ./frontend/src:/app/src:ro
-      - ./frontend/index.html:/app/index.html:ro
+  api:
+    <<: *core
+    build:
+      context: .
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: api}
+    networks: [edge, database]
     ports:
-      - "127.0.0.1:1729:8080"
+      - "127.0.0.1:${NUSA_API_HOST_PORT:-${NUSA_API_PORT}}:${NUSA_API_PORT}"
+    environment:
+      PORT: ${NUSA_API_PORT:?Set ports from .env.example}
+      PGHOST: postgres
+      PGPORT: *db-port
+      PGDATABASE: nusa
+      PGUSER: nusa
+      PGPASSWORD: ${NUSA_POSTGRES_PASSWORD:?Run python scripts/init_env.py}
+
+  subscription-gateway:
+    <<: *core
+    build:
+      context: .
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: subscription-gateway}
+    networks: [provider]
+    environment:
+      PORT: ${NUSA_GATEWAY_PORT:?Set ports from .env.example}
+
+  sandbox-runner:
+    <<: *core
+    build:
+      context: .
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: sandbox-runner}
+    networks: [sandbox]
+    environment:
+      PORT: ${NUSA_RUNNER_PORT:?Set ports from .env.example}
+
+  broker:
+    <<: *core
+    build:
+      context: .
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: broker}
+    networks: [dispatch, provider, sandbox]
+    depends_on:
+      subscription-gateway:
+        condition: service_healthy
+      sandbox-runner:
+        condition: service_healthy
+    environment:
+      PORT: ${NUSA_BROKER_PORT:?Set ports from .env.example}
+      GATEWAY_URL: http://subscription-gateway:${NUSA_GATEWAY_PORT}
+      RUNNER_URL: http://sandbox-runner:${NUSA_RUNNER_PORT}
+
+  worker:
+    <<: *core
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      target: worker
+    networks: [dispatch]
+    depends_on:
+      broker:
+        condition: service_healthy
+    environment:
+      PORT: ${NUSA_WORKER_PORT:?Set ports from .env.example}
+      BROKER_ADDRESS: broker:${NUSA_BROKER_PORT}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
-      interval: 5s
-      timeout: 4s
-      retries: 5
+      <<: *probe
+      test: ["CMD", "python", "-m", "worker.service", "probe"]
+
+  web:
+    <<: *core
+    build: ./frontend
+    environment:
+      PORT: ${NUSA_WEB_PORT:?Set ports from .env.example}
+      API_ADDRESS: api:${NUSA_API_PORT}
+    networks: [edge]
+    ports:
+      - "127.0.0.1:${NUSA_WEB_HOST_PORT:-${NUSA_WEB_PORT}}:${NUSA_WEB_PORT}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    healthcheck:
+      <<: *probe
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$$PORT/api/ready"]
+
+networks:
+  edge: {}
+  database: {internal: true}
+  dispatch: {internal: true}
+  provider: {internal: true}
+  sandbox: {internal: true}
 
 volumes:
   postgres_pgvector_data:
-  product_repos:

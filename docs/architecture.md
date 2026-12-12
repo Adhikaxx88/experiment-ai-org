@@ -4,7 +4,7 @@ Slide 01–02 · [Detail komponen](system-design.md) · [Deployment aktual](depl
 
 ## Batas saat ini
 
-Compose root menjalankan frontend Vite, agent FastAPI, LiteLLM dan PostgreSQL. Dua job awal menyiapkan migrasi dan volume Git. UI Preview menyimulasikan run. Backend hanya mendaftarkan health dan readiness sebagai route aplikasi. Kode worker dan Codex HTTP Bridge terpisah dari alur aplikasi tersebut.
+Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) hanya melayani UI Preview dan pemeriksaan status. Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
 
 ## Target tujuh container
 
@@ -38,4 +38,4 @@ flowchart TD
 
 **Urutan startup target.** Postgres sehat, job migrasi selesai, layanan inti siap, lalu web. Migrasi, benchmark Python dan workspace eksekusi hidup sesuai kebutuhan. Grader memiliki akses terpisah ke oracle. Artefak besar berada di volume privat. Status dan bukti kembali melalui API.
 
-**Gap T01–T11.** Stack lokal masih mempublikasikan DB serta LiteLLM di loopback. Empat service Go, pembatasan jaringan target, worker persisten dan integrasi UI live memerlukan implementasi serta pengujian. Tidak ada klaim isolasi produksi pada T00.
+**Batas T01.** Lihat [mode default dan dev](configuration.md#mode-default-dan-development) serta [bukti Docker](manual-verification.md). Koneksi worker dan Broker ke store, lease, artefak, otorisasi, pemanggilan CLI, workspace dan UI live mengikuti task berikutnya. Diagram target di atas menunjukkan alur produk setelah integrasi.
