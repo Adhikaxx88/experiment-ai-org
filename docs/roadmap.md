@@ -4,7 +4,7 @@
 
 **Target 10 Februari** adalah persetujuan PR rilis dari `develop` ke `main` setelah uji integrasi, pemulihan data dan empat benchmark lulus.
 
-**T00 sedang berjalan.** [Laporan migrasi dan cabang](migration.md) · [Bukti pengujian](testing.md). Tidak ada task yang memenuhi syarat skip penuh. T01 menunggu penerimaan T00.
+**T00 · MANUAL CLEANUP REQUIRED.** [Laporan migrasi dan cabang](migration.md) · [Bukti pengujian](testing.md). Tidak ada task yang memenuhi syarat skip penuh. T01 menunggu penerimaan T00.
 
 Sumber desain dan kriteria selesai adalah *Nusa AI Organization Visual Master Plan Migration First*, slide 00–27. Pembagian subtask dan tanggal merupakan usulan berdasarkan hari kalender. Tanggal yang berimpitan menandakan kerja paralel. Jika bukti belum diterima, tunda pekerjaan yang bergantung padanya dan perbarui jadwal.
 
@@ -59,10 +59,10 @@ flowchart TD
 | --- | --- | --- |
 | 12 Des 2026 | **T00.1** · Bekukan baseline dan petakan branch<br>DONE | SHA, selisih commit, file unik, skema 0001–0005 dan status tes tercatat untuk baseline `b5757ea` serta seluruh branch awal. |
 | 13–14 Des 2026 | **T00.2** · Buat backup privat dan uji restore<br>DONE | Mirror baru lolos verifikasi Git, SHA-256 dan kesamaan seluruh ref. Restore DB dan artefak operasional N/A sesuai konfirmasi owner bahwa seluruh data dummy. |
-| 15 Des 2026 | **T00.3** · Pilih modul yang bisa dipakai ulang<br>PARSIAL | Owner modul meninjau matriks sumber dan tujuan. Setiap bagian yang dilewati punya bukti uji kontrak baru. Selisih yang belum diputuskan tetap tersimpan. |
+| 15 Des 2026 | **T00.3** · Pilih modul yang bisa dipakai ulang<br>DONE | Owner modul meninjau matriks sumber dan tujuan. Setiap bagian yang dilewati punya bukti uji kontrak baru. Selisih yang belum diputuskan tetap tersimpan. |
 | 16 Des 2026 | **T00.4** · Rapikan repo dan uji integrasi<br>PARSIAL | Dokumen, probe dan eksperimen punya indeks. Fixture dan import lama tetap berfungsi. Regresi dari checkout bersih dan build `develop` lulus. Reviewer menerima bukti T00. |
 
-**Bukti T00.** [Snapshot dan matriks](migration.md#audit-branch-dan-backup) mencakup 23 branch dan 16 tag. T00.3 menunggu penerimaan matriks reuse oleh owner. T00.4 menunggu review perubahan akhir, validasi hasil merge ke `develop`, sinkronisasi ke `main` dan konfirmasi dua branch remote.
+**Bukti T00.** [Snapshot dan matriks](migration.md#audit-branch-dan-backup) mencakup 23 branch dan 16 tag. Owner menerima matriks reuse dan hasil review PR #6. Tidak ada task produk yang dilewati. PR #6 dan #7 mengintegrasikan tree yang sama di `develop` dan `main`. T00.4 tetap PARSIAL sampai owner menghapus branch usang sesuai manifest terbaru dan memverifikasi hanya dua branch permanen yang tersisa.
 
 **Batas T00.** Pisahkan fixture dari runtime secara bertahap dengan import yang tetap kompatibel. Pertahankan satu implementasi aktif per modul. Pemindahan kode ke `services/` dan `worker/` mengikuti task masing-masing. Riwayat migrasi dan data tetap dipertahankan.
 
