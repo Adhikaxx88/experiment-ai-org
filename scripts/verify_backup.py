@@ -6,15 +6,16 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def git(directory, *args):
     return subprocess.check_output(["git", *args], cwd=directory, text=True).strip()
 
 
 def verify(bundle: Path) -> None:
-    manifest = json.loads((ROOT / "archive/git-freeze.json").read_text(encoding="utf-8"))
+    sidecar = bundle.with_suffix(".json")
+    if not sidecar.is_file():
+        raise SystemExit(f"Missing private backup manifest: {sidecar}")
+    manifest = json.loads(sidecar.read_text(encoding="utf-8"))
     with bundle.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["sha256"]:
             raise SystemExit("Backup SHA-256 mismatch")
