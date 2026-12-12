@@ -13,9 +13,9 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 PINS = {
     "contracts": "0d11e3b93eed725bd6ca70b21d64a0f0a2a58274",
-    "orchestrator": "de114d35dedd5b562f8b04db8e58b63a981d5ac9",
-    "gateway": "70d186167e2acfa7f3c777f09a0d71c4adba62b1",
-    "executor": "88eabbad0eecd598bdd999e24e187e08d7e85f54",
+    "orchestrator": "ca5e4cde0c17138d98c10e89b43be933c4b98b24",
+    "gateway": "2acca083d65f1cfed265b4008b3dca990f315be1",
+    "executor": "6cf4e046ca7c2177d0276a4d372bd960009d622b",
 }
 
 

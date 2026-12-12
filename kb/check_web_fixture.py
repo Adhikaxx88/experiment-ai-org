@@ -14,10 +14,10 @@ from check_fixture import HERE, PINS
 
 RUNTIME_PINS = {
     **PINS,
-    "orchestrator": "5e9f97bfb1929c9f687e25ad078a66df57a69371",
-    "executor": "a33fa8a3a4230c468e1543e6d28b5f31bdbbbbea",
-    "merge": "9f9958c3901326ca8d842154a7ed9fb2071b02c3",
-    "control": "cf2d854eea899dcf57f684710273dc1708783138",
+    "orchestrator": "e626fbd9737d07bda810eab61e8eaf24d1679973",
+    "executor": "bd60f7d7afdabd61fc5632259aeef56838f683ba",
+    "merge": "b9139046f5ce5ddfa68785df3899c7ae73c9611d",
+    "control": "b0d571b29d429a949b707582568771073169aaf1",
 }
 
 
@@ -34,7 +34,7 @@ def main(action, mode):
         raise ValueError("Unexpected Compose project name")
     env = {key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")}
     env.update(T19_SNAPSHOT=str(root), T18_PORT=port, T17_KB=str(HERE), T18_FRONTEND=str(HERE.parent / "frontend"),
-               T18_ROUTES=str(HERE.parent / "backend" / "routes"),
+               T18_ROUTES=str(HERE.parent / "tests" / "fixtures" / "routes"),
                T18_BASE_COMPOSE=str(HERE / "fixture.compose.yaml"), COMPOSE_DISABLE_ENV_FILE="1")
     compose = ["docker", "compose", "-p", project, "--project-directory", str(root),
                "-f", str(HERE / "fixture.compose.yaml"), "-f", str(HERE / "web_fixture.compose.yaml")]

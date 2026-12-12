@@ -1,0 +1,151 @@
+sha,branches,subject,paths
+ba50befe2faf2821c8b7b610e71ed40a1a870182,pm/docs,PM: close checkpoints E and F and record publish and branch cleanup,pm/RESUME.md pm/STATUS.md
+2b63c457855e94df32164bc4538baa166020477d,pm/docs,PM: record T26-a and T36-a acceptance in checkpoint F,pm/RESUME.md pm/STATUS.md
+28e50bf57f8b8dca63c75dd3a363e11e02105740,pm/docs,PM: record T26-a first re-review finding and fix dispatch,pm/RESUME.md pm/STATUS.md
+17cf9c969337b4a21228f03cf3fc5704ae2a0724,pm/docs,PM: record checkpoint E spec promotion and rebase map,pm/RESUME.md pm/STATUS.md
+2ea4a11f3f73607eceb4b75f2c90cb2b7f12d7a1,pm/docs,PM: record checkpoint E reviews and T26-a release,pm/RESUME.md pm/STATUS.md
+a3228aebc7ac8120141b277a02f5787ad95f578e,pm/docs,PM: record checkpoint D docs promotion and rebase map,pm/RESUME.md pm/STATUS.md
+e79c281fe417af3e4b38979df11a6e3f850a5241,pm/docs,PM: record checkpoint C and branch rebase mappings,pm/RESUME.md pm/STATUS.md
+62595ddb4ab4879a5299b6c104d3e51c09c0479b,pm/docs,PM: record T29-a terminal cursor READY review,pm/CODEX-REVIEW-2026-12-05.md
+ca25dc48283961a3d4efaeb27a77089d7b679df3,pm/docs,PM: record T29-a terminal cursor review blocker,pm/CODEX-REVIEW-2026-12-05.md pm/STATUS.md
+0fd90e9344a735d673d307a5128132356f5f48e8,pm/docs,PM: record T41-a and T27-a READY reviews,pm/CODEX-REVIEW-2026-12-05.md
+507780b01b333002459220c530b462da4ca02e5b,pm/docs,PM: pin T29-a revision and release three follow-up reviews,pm/CODEX-REVIEW-2026-12-05.md
+d4befb6c5aa0feda82cb8806567969e2ab99429e,pm/docs,PM: pin T27-a revision and record T29-a release,pm/CODEX-REVIEW-2026-12-05.md
+bcdb67268f5c3f715092091b155523a6c617f162,pm/docs,PM: pin T41-a revision and record T27-a release,pm/CODEX-REVIEW-2026-12-05.md
+88493a6055195b9e07cbd4085bafc1551a1c0f30,pm/docs,PM: record T41-a release and T42-a fixture cleanup,pm/CODEX-REVIEW-2026-12-05.md
+fa797e8e1567c5b81992e3af08bf3f1f2bb71bb5,pm/docs,PM: record recovery policy decisions D107 to D109,pm/CODEX-REVIEW-2026-12-05.md pm/DECISIONS.md pm/STATUS.md
+d73605380210dab2ce14d2999a4b366071899095,pm/docs,PM: record pinned T42-a correlation proof,pm/CODEX-REVIEW-2026-12-05.md pm/ROADMAP.md pm/STATUS.md
+236aee25e33aed7a530f05984c71b1f29b8981c4,pm/docs,PM: record spec review verdicts and Docker clearance for T42-a,pm/CODEX-REVIEW-2026-12-05.md pm/ROADMAP.md pm/STATUS.md
+229afaa8370a355031a407458d8fd263d0bb0406,pm/docs,PM: verify final Codex spec revisions and pin review prompts,pm/CODEX-REVIEW-2026-12-05.md pm/STATUS.md
+f7f170dae2f15761440f5cf7688e65f57ddde9e6,pm/docs,PM: record T27-a revision and T29-a dispatch,pm/CODEX-REVIEW-2026-12-05.md
+79ea09b3fac53500d7786ff99f500982476b8766,pm/docs,"PM: record T41-a revision, docs findings, and T27-a dispatch",pm/CODEX-REVIEW-2026-12-05.md
+63f09235b4e8dc7c2273f20de20a325f5c13e255,pm/docs,PM: record Codex revision dispatches and Docker subnet hold,pm/CODEX-REVIEW-2026-12-05.md
+ad4dd0d1531fe6d13f8651aacedd56e98b90173f,pm/docs,PM: record approval of Codex pre-review plan,pm/CODEX-REVIEW-2026-12-05.md
+286380e1eed9b0f5a51854c481b9c69de8df3ad7,pm/docs,PM: plan decision-aligned Codex spec revisions and docs spot-check,pm/CODEX-REVIEW-2026-12-05.md
+a138c021a0efa1f98771dac1e7a07ced845fc1b1,pm/docs,PM: record Codex review plan and D103-D106,pm/CODEX-REVIEW-2026-12-05.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+f2f3e3a41019f2166eb2740f31f12f58b7a6ec6a,pm/docs,PM: record D102 budget rollover decision and T41-a release,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+6bfa282572bcebdc6d9923b99fe806c47c39b358,pm/docs,PM: record Dec 5 local merge verification and branch rebases,pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+7875ade6bbc3453ac728c90a14f91265338265e5,pm/docs,PM: record T25-a acceptance and T28-a review release,pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+582c9b26936695728624d1c425041f6ea04b083c,pm/docs,PM: record T41-a schema review hold and rollover decision draft,pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+628d429d39efc367ecd8c3d7d012c70215353193,pm/docs,PM: record Dec 5 checkpoint gates and docs promotion plan,pm/RESUME.md pm/STATUS.md
+eaf5a93f458e0fff9eb6d30ed985e2a4758d7ed0,pm/docs,PM: record reproduced T28-a runtime evidence,pm/ROADMAP.md pm/STATUS.md
+f5a129dbda1546e667e26d49a341900f32240ba6,pm/docs,PM: record reproduced T25-a fixture evidence,pm/ROADMAP.md pm/STATUS.md
+4037eb143414bb6593696f95520e4935f60cbadb,pm/docs,PM: record T39-a acceptance and T41-a review gate,pm/ROADMAP.md pm/STATUS.md
+3b5785747da99729ff77e391dff4328b3f3228e6,pm/docs,PM: record four approved local dispatches,pm/STATUS.md
+354e398f227d6eb06fc10e8c2e1f19df5e4ec18d,pm/docs,Docs: align Nusagent documentation with the audited main baseline,docs/README.md docs/api-routes.md docs/arsitektur.md docs/budget-and-control.md docs/database.md docs/decisions.md docs/development-guide.md docs/fitur.md docs/flow.md docs/folder-structure.md docs/glosarium.md docs/konsep.md docs/roadmap.md docs/tasks/README.md docs/tasks/gaps-2026-12-04.md docs/tasks/release-2026-12-04.md docs/tasks/resume.md docs/tasks/status.md
+e21d05119da5265b61a59aceaee46861e3df01d9,pm/docs,PM: prepare approved local release prompts and schema handoff,pm/GAPS-2026-12-04.md pm/RELEASE-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+cf561c8341208fc221eded8963ae12d1c439a825,pm/docs,PM: record D100 slide correction and proposed release order,docs/IMPLEMENTATION.md docs/flow.md docs/konsep.md docs/roadmap.md pm/DECISIONS.md pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+3e41d4f335603edf67bc0a5124208e6245fef113,pm/docs,PM: record D99 evaluator family enforcement,pm/DECISIONS.md pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+ec896e0ad91117ffe5cf8ce6336bcf1a43077bcc,pm/docs,PM: record D98 atomic budget reservations,pm/DECISIONS.md pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+05789ca5667ceb1c3552feeeb5e86782526451c8,pm/docs,PM: record D101 migration ownership and acceptance,pm/DECISIONS.md pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+65eb5d2ca6e15e2715cba185cbc9e5c055e9bb2a,pm/docs,PM: record D97 project repository storage decision,pm/DECISIONS.md pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+861167f584d75725b26c78adde8bf3ec969db345,pm/docs,AUDIT: preserve the December 4 independent report,pm/AUDIT-2026-12-04.md
+8375e564baf96ffb2ec032098ec39a5725620dae,pm/docs,PM: plan local remediation for the December 4 audit,pm/GAPS-2026-12-04.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e0010a73ee24feaceaa01bcd8e12f4475701a1f8,pm/docs,CHECKPOINT-B: record verified local promotion and rebases,CHANGELOG.md pm/CHECKPOINT-2026-12-04-b.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e53428cb1886d2000887cb7042a86201332a8939,pm/docs,docs: run Orchestrator suites in the project agent image,AGENTS.md
+c635babcd4c289636191574e2409bc588b3ad269,pm/docs,HANDOFF: Record PM checkpoint B freeze,pm/HANDOFF.md
+3738985a47a0741674aedc0f5fbcd987e072c89a,pm/docs,CHECKPOINT-B: record the validation stop and reviewed candidate,CHANGELOG.md pm/CHECKPOINT-2026-12-04-b.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+240d32c8755e4cac2290ccf141c760df3042535f,pm/docs,T24: record UI acceptance and no-key milestone,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e074c307a54e4f2774f479721daf8e2218f1166a,pm/docs,T19: record M3 local fixture acceptance,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+27e7d06f0809a85573ab53ba84a98ebda35c60cc,pm/docs,T18: accept browser fixture and release T19 integration,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+b7e65d0a9688339a6e8eeaef9ba3ce4917f2d48e,pm/docs,T16: accept local run control and record M3 runtime decisions,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+ead349bafce5c960f1aa8f6c9664b3cbc86e7259,pm/docs,T16/T18: record no-key fixture assignments and M3 decisions,pm/DECISIONS.md pm/ROADMAP.md pm/STATUS.md
+95cc498a939193fc1c12c86ae1cfb66d68bb1a3c,pm/docs,T17-a: accept independently verified direct-write fixture,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+ffa61a0aba46f6c909d83a855068108baf8e4674,pm/docs,T15: preserve closed local fixture acceptance in PM records,pm/DECISIONS.md pm/ROADMAP.md pm/STATUS.md
+32411601ae0d9140d2619459cee6b5bdfb669c17,pm/docs,T17-a: record direct-write approval and fixture ownership,pm/DECISIONS.md pm/ROADMAP.md pm/STATUS.md
+06ed399f5531b17f4dcd6e21c53c340dfeda84b1,pm/docs,PM-MERGE: record reviewed ranges and Dec 4 branch rebases,pm/RESUME.md
+332823d94763530215b6b54305898a2319147317,pm/docs,PM-MERGE: record Dec 4 reviewed fixture promotion and handoff,CHANGELOG.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+60fd692df6f76e01597fb79117f51e53820cfd0e,pm/docs,PM63: record Dec 2 owner review time,pm/FORECAST.md
+542969b753b43742b9a52ff9fce89547466db913,pm/docs,T15: record resolver test stop and pending decision,pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+6ab4b0e2b6d853ae7be773d76ec834966cb67ed1,pm/docs,Phase 2: record T15 and T17-a fixture release and handoffs,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+1a044f211bb7f0ed07cce66e5b32c7ac03fcc130,pm/docs,T14: record independently verified M2 fixture setup GO,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+0d92187f3891690e2f380cf78680e44c255808a1,pm/docs,T14: record integrated PM reproduction and final review,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e8e979bd11b1c15a41608312639d015bc4ee64b8,pm/docs,T14: accept Executor fixture and assign coordinator,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+1cac3e655de156c3c9b6d24cddbe3316655eefbc,pm/docs,T14: record PM runner verification before coordinator handoff,pm/RESUME.md pm/STATUS.md
+73afe95ed182b1a2a801f7def95e46a1314cfa79,pm/docs,T14: accept Gateway transport and track Executor compatibility,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+320cf81cdc464330df3f685571bfa9a65b481589,pm/docs,T14: pin Gateway transport and assign Executor integration,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+85ef501fc7c5e24b22797e5ad0ac99aa7fe83d4a,pm/docs,T14: pin independently verified scheduler budget stop,pm/DECISIONS.md pm/RESUME.md pm/STATUS.md
+88eb5d4d0781dddafc78b9a191288650ac03a346,pm/docs,T14: record scheduler stop rerun and review request,pm/STATUS.md
+cce92656c9aa32aa73ff757b723a5cb082ac9226,pm/docs,T14: track scheduler completion preservation regression,pm/STATUS.md
+10cc11b0a553e239a0172be7a7f585a2fd006a01,pm/docs,T14: record integration boundaries and parallel assignments,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+430626b07b7a457f470b1c2390d7e4539ee6904d,pm/docs,T14: record reproduced M2 no-go and boundary review,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e652f8299eb0be5e19faa31ccbd8b03a6ebf1a32,pm/docs,T14: record integrated fixture acceptance handoff,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+7544577c4409ac4c72e2a66a92514ab24878b076,pm/docs,T13-a: accept independently verified quality fixture,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+7914bcd9969c0479a54fc195af788c0ceaed7b33,pm/docs,T13-a: record PM fixture rerun and independent review request,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+b03caa9e7aea0fb9f42e9994417e6bdf8dd5a3d1,pm/docs,T13-a: record quality loop assignment and T14 dependency,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+d2e41cc13b6028bf250b1fe301d3d197485d0ef8,pm/docs,T12: accept independently verified multi-parent fixture,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+7f4966d24d8c2f9229d17f1924652256b4abf8c6,pm/docs,T12: record PM multi-parent fixture tests and review request,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+3ef8ddf80811d6e3465464c5ed4c2ad9961fdd44,pm/docs,T11: accept independently verified scheduler fixture,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+8d00669e228341cd9a0b5d6b50b1289c58b67dc7,pm/docs,PM: keep T11 acceptance and release rows in their tables,pm/DECISIONS.md pm/ROADMAP.md
+00b47f3d802e49db9ff804a2894d79c0e74ed72b,pm/docs,T11: record PM fixture reproduction and review request,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+0910926ae9000dd0bd407a1c9655b42f143f9f06,pm/docs,T11/T12: track approved fixture handoffs and review gates,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+a70102b94f6742be8979ff7f2782cf42481a80bd,pm/docs,T11/T12: record approved fixture rules and restart gate,pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md pm/STATUS.md
+e8f6b398ff36b2e05cf58ff953aba73551e6031c,pm/docs,PM-MERGE: record approved main merge and safety tags,CHANGELOG.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md
+6d5156c37018f465f65c575b9e5a358dc09a2148,pm/docs,PM-MERGE: record tested integration and approval gate,CHANGELOG.md pm/DECISIONS.md pm/RESUME.md pm/ROADMAP.md
+c1fd58852d924c5ec6c356e8ff4f461c8bbc01ad,pm/docs,PM-RESUME: document decisions and safe restart order,pm/RESUME.md
+93f5e3c497bff4e7f4f8a994efeceb0ccf8f87b2,pm/docs,PM30: record accepted fixture progress and shutdown gates,pm/DECISIONS.md pm/ROADMAP.md pm/STATUS.md
+770914ebddd0854f153495d679e051defd0c6ad3,pm/docs,HANDOFF: record PM shutdown state and blockers,pm/HANDOFF.md
+3ce4546f1a5bb4ce9e0832265b40d9f6db5cc1bb,pm/docs,PM-UI: preserve thirteen verified preview screenshots,pm/ui-screenshots/preview-2026-12-02/01-task-desktop.png pm/ui-screenshots/preview-2026-12-02/02-project-clarification.png pm/ui-screenshots/preview-2026-12-02/03-run-in-progress.png pm/ui-screenshots/preview-2026-12-02/04-run-stopped.png pm/ui-screenshots/preview-2026-12-02/05-merged-and-diff.png pm/ui-screenshots/preview-2026-12-02/06-queued-for-merge.png pm/ui-screenshots/preview-2026-12-02/07-broken-branch.png pm/ui-screenshots/preview-2026-12-02/08-retries-exhausted.png pm/ui-screenshots/preview-2026-12-02/09-reported-child-task.png pm/ui-screenshots/preview-2026-12-02/10-knowledge-base.png pm/ui-screenshots/preview-2026-12-02/11-knowledge-base-search.png pm/ui-screenshots/preview-2026-12-02/12-mobile-task-dark.png pm/ui-screenshots/preview-2026-12-02/13-mobile-history-dark.png
+b743bd297642982cf231e322d0615cffcfd67850,pm/docs,PM63: preserve accepted milestone dates and forecast,pm/FORECAST.md
+54bc6fa6ee4c8a36e559587fa09293ae87fc8e6e,pm/docs,T16: record failed-run restart limit from the slide audit,docs/IMPLEMENTATION.md
+06abf62665bab8302c245f25b3cfef647c1e5d98,pm/docs,docs: record the pm/docs cleanup in the changelog,CHANGELOG.md
+c328020a7066776b96e0b86728ac5a239629519c,pm/docs,chore: archive the placeholder-only Docker stack reconstruction,docker-stack/docker-compose.yml docker-stack/init.sql docker-stack/litellm_config.yaml
+f8b8e76167b72641e74df9bdf3f66a092cd05c19,pm/docs,"docs: preserve the PM roadmap, decisions, and structure plan",pm/DECISIONS.md pm/ROADMAP.md pm/STATUS.md pm/STRUCTURE_PLAN.md
+fd05506350c66722b18f9a82571cddbeee0c3644,pm/docs,docs: capture the existing project guide and schema notes,README.md docs/arsitektur.md docs/database.md docs/flow.md docs/konsep.md docs/roadmap.md
+36df3af84208f83996b687d17f638cff3908ad16,pm/docs,"chore: ignore local secrets, caches, and build outputs",.gitignore
+6c078e7cb161dc2b38bd4db1f66b4aa4f5b3c499,pm/docs,docs: import Orca changelog and record Markdown migration,CHANGELOG.md
+80f8336bbf565a0627b1240e4625528e0ba75ed2,pm/docs,docs: import the Orca implementation guide,docs/IMPLEMENTATION.md
+3fdd09c26c2fbbbbf8466bf934a197db4756f962,pm/docs,docs: document the approved Nusa repository structure,docs/STRUCTURE.md
+f75ba718d3edd2642452b6af02a0e9c9f68b9bab,build/foundation,HANDOFF Record Dec 4 Foundation branch freeze,HANDOFF.md
+e116e1806da6445cc61df96f69d25a1db9e32fe2,build/foundation,HANDOFF Record Foundation shutdown checkpoint,HANDOFF.md
+214f81b581ae1536ef95dc81034613ab0ef488ff,build/foundation,T04 Archive reconstructed Docker baseline for reference,docker-stack/docker-compose.yml docker-stack/init.sql docker-stack/litellm_config.yaml
+24d3003a46458f86451b4a682f545103c4f89ec2,build/reviewer,HANDOFF Record Dec 4 checkpoint B and local acceptance pins,tests/contracts/HANDOFF.md
+42237c2517c49f6bc09f13d582e8ed700c0c37f0,build/reviewer,T24 Record independent local fixture review evidence,REVIEW.md
+d743127a8eeacdf1f4f5359cd35df795f5849135,build/reviewer,T19 Record independent local fixture review evidence,REVIEW.md
+3ccb37373d77d9e79c529a8acb2bc73dad024c5f,build/reviewer,T18 Record independent local fixture review evidence,REVIEW.md
+e7603b9c70d1d6a2d7632165be532e42b5828381,build/reviewer,T16 Record independent local fixture review evidence,REVIEW.md
+9d26724b62a23726f4ffa151a031926f30683e93,build/reviewer,T17-a Record independent local fixture review evidence,REVIEW.md
+1d5c1cf805e79ecb28d21016e9ebcfe2d8474693,build/reviewer,T15 Record independent local fixture review evidence,REVIEW.md
+5ae33a31392fbd65cd0d472cee928ab1b0e974bb,build/reviewer,T14 Record boundary and M2 fixture acceptance evidence,REVIEW.md tests/contracts/run_t14.py tests/contracts/t14_contract.py
+f0791445994f4f15325f9620fbcf3f72243ffc3a,build/reviewer,T13-a Record quality loop fixture verification,REVIEW.md
+a73000612f74e45dcabf70d8dd3051d6dd53b2ae,build/reviewer,T12 Record multi-parent fixture verification,REVIEW.md
+d04234427f3aa8ec52a5721b613a9586174c5df9,build/reviewer,T11 Record scheduler fixture verification,REVIEW.md
+d4041f12ecb95e657386e0ea4cffad95cb2e0fd2,build/reviewer,HANDOFF Record Reviewer shutdown and resume gates,tests/contracts/HANDOFF.md
+c05ee0ba417251680794ff2e20773639fa6f8d66,build/reviewer,T09-a Record cost reconciliation and trace evidence,REVIEW.md
+58923dc837d19ec1366e1231e314d188f68ec58a,build/reviewer,T08 Record near-boundary fix and regressions,REVIEW.md
+9070b37a4aa130dd244b3cb82a65b544437ccc85,build/reviewer,T08 Record shared-role and native-window evidence,REVIEW.md
+622cb292a21ba285d66887347853d86dfb976bfc,build/reviewer,T12 Record zero-or-one-parent fixture evidence,REVIEW.md
+11d03280471428a48f4f5b6e3f1ca14ee5d6e035,build/reviewer,T08 Record budget-stop and proxy-cap evidence,REVIEW.md
+2cd5129980cd22ab6047d4bfa97294fcef28fa0b,build/reviewer,T10-a Record planner fixture verification,REVIEW.md
+29ede386812d21fb64261b037b44c8b4f640cc9f,build/reviewer,T07 Record the M1 setup acceptance decision,REVIEW.md
+dc965fac7b7b50488ce17e3ac4cf4e7ee6a65fd5,build/reviewer,T06-a Record local calculator acceptance evidence,REVIEW.md
+3108724772b8ce7bee9272c7993c79d6504f2aad,build/reviewer,T08 Record early per-run budget proof,REVIEW.md
+f0328801d0784a6bc8fb4627dc3269017cc989fb,build/reviewer,T12 Record early single-parent Git review,REVIEW.md
+5d474c0bd4037c8e2f800e899fb9d767fbed2767,build/reviewer,T05-a Record alias and pricing audit evidence,REVIEW.md
+21cfddf0d75bd9aa95b84573acc92cc5c808ba4a,build/reviewer,T02 Record strict budget acceptance evidence,REVIEW.md
+f9e28e7ba77bcd0cf76a03b4cadb2aef7d73ce45,build/reviewer,T03 Record contract and T01 planner-model verification,REVIEW.md
+6d3e0bbbae1a35403e9268a6cb572243512498af,build/orchestrator,HANDOFF: record Orchestrator checkpoint B freeze,orchestrator/HANDOFF.md
+25845a832be688c1efe37b2b411b6f844f10ebff,build/orchestrator,HANDOFF: record Orchestrator shutdown checkpoint,orchestrator/HANDOFF.md
+2cadea0b433232276d7cdb9d65e6445008c615a7,build/merge-control,HANDOFF: freeze Merge and Control at checkpoint B,merge/HANDOFF.md
+40d3d651813c0c41ebc1536dc9ea6b7557c55148,build/merge-control,HANDOFF: record Merge and Control shutdown checkpoint,merge/HANDOFF.md
+f6534e1e5f7741818ed2af4726349b9c60bee994,build/kb-frontend,HANDOFF: record checkpoint B freeze and reviewed KB and Frontend pins,kb/HANDOFF.md
+585c7432b41211a230cf06df8526d1c1277ad6a5,build/kb-frontend,HANDOFF: record KB and Frontend shutdown checkpoint,kb/HANDOFF.md
+7cba0af3939f782986ce81ed51a0fe3cfb47b664,build/gateway,HANDOFF: Record Gateway checkpoint B,gateway/HANDOFF.md
+9a3606977b9d1a04c40eefd75fbff4690f6a1221,build/gateway,HANDOFF: Record Gateway shutdown checkpoint,gateway/HANDOFF.md
+2562fefa4acb9d0d246c76108f8267a33eeaae3c,build/executor,HANDOFF: record Dec 4 checkpoint B for Executor,executor/HANDOFF.md
+2c927c7b607217f354480e9b33aa1c9a68dcaffa,build/executor,T12 HANDOFF: record accepted scope and shutdown checkpoint,executor/HANDOFF.md
+fc265955db4631dc39dceeb49dd1d7fbf5172701,build/benchmark,HANDOFF Benchmark: record Dec 4 checkpoint freeze,bench/HANDOFF.md
+99ff3e0192e07745c26266080afe6f9032080a64,build/benchmark,HANDOFF Benchmark: record shutdown state and restart conditions,bench/HANDOFF.md
+b4edfe55af1fd921bd695f8012c5b44c0a1ca474,codex/spec-t38a-backup,T38-a: backup and restore spec,docs/specs/T38-a-backup-restore-spec.md
+1ce4d18d2fa6e5448b1238926036b1339140cd2c,codex/spec-t29a-api,T29-a: API contract spec,docs/specs/T29-a-api-contract.md
+babdf34da77a9e4a439db75913b73db6841ae99d,codex/spec-t33a-merge,T33-a: merge queue spec,docs/specs/T33-a-merge-queue-spec.md
+985ec9ad22e1509fef1c82cbe3b7ec4327be285c,codex/spec-t36a-planner,T36-a: planner spec,docs/specs/T36-a-planner-spec.md
+fdbfb74b3d232da05aec0f7de6005973c44c8abe,codex/spec-t27a-recovery,T27-a: recovery spec,docs/specs/T27-a-recovery-spec.md
+5f1ce92ac4394911cb328d05f706c0ba9fd5e083,codex/spec-t34a-watchdog,T34-a: watchdog spec,docs/specs/T34-a-watchdog-spec.md
+ee130979a3cd490324f46c79d67c062a25d9bfb0,codex/docs-reference,"docs: glossary, budget and control, development guide",docs/budget-and-control.md docs/development-guide.md docs/glosarium.md
+ec7a10eb2f88a68bd3339062a9f28aa3afc5764c,codex/docs-structure,docs: folder structure and API routes,docs/api-routes.md docs/folder-structure.md
+e89ef8a592614c7c2c1be7841c224d3a0564726e,codex/t41-a-revision,T41-a: revise reservation schema spec,kb/T26-a-schema-spec.md
+c4dee74e5fdb6ac67f9d00f34c55778f2835a3d8,codex/t41-a-revision,T41-a: specify KB and reservation schema for Foundation,kb/T26-a-schema-spec.md
+6f185b70d4cc2084bb5ab4fee4d293ab30d1df01,codex/t41-a-revision,HANDOFF: record checkpoint B freeze and reviewed KB and Frontend pins,kb/HANDOFF.md
+3937e1bc307144d7b452271c03d4955a37e8f4f3,codex/t41-a-revision,HANDOFF: record KB and Frontend shutdown checkpoint,kb/HANDOFF.md
+903f00d8099434773f2c5afa6aabca9d32f59086,reviewer/t04,T04 Record independent local Compose acceptance,REVIEW.md

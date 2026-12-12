@@ -1,20 +1,14 @@
 """Project-scoped storage and Git artifact verification used only by T17-a."""
 
 import json
-from math import isfinite
 import subprocess
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from worker.kb.vectors import WIDTH, vector
+
 
 ALIAS = "kb-embedding-fixture"
-WIDTH = 3
-
-
-def vector(values):
-    if len(values) != WIDTH or not all(isfinite(value) for value in values):
-        raise ValueError("Expected three finite embedding components")
-    return json.dumps(values, separators=(",", ":"), allow_nan=False)
 
 
 def embed(text):

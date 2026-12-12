@@ -2,4 +2,4 @@ services:
   probe:
     entrypoint: ["python", "-B", "-u", "-m", "executor.integration_probe"]
     volumes:
-      - ../../orchestrator/orchestrator:/project/orchestrator:ro
+      - ../orchestrator:/project/orchestrator:ro

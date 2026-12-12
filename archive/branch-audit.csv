@@ -1,0 +1,24 @@
+branch,sha,ahead_main,behind_main,exclusive_commits,changed_files,classification,decision
+build/benchmark,fc265955db4631dc39dceeb49dd1d7fbf5172701,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/executor,2562fefa4acb9d0d246c76108f8267a33eeaae3c,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/foundation,f75ba718d3edd2642452b6af02a0e9c9f68b9bab,3,7,3,4,DROP,Stack docker-stack digantikan compose.yaml. Handoff ada di bundle.
+build/gateway,7cba0af3939f782986ce81ed51a0fe3cfb47b664,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/kb-frontend,f6534e1e5f7741818ed2af4726349b9c60bee994,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/merge-control,2cadea0b433232276d7cdb9d65e6445008c615a7,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/orchestrator,6d3e0bbbae1a35403e9268a6cb572243512498af,2,7,2,1,ARCHIVE,Handoff lama. Pertahankan bukti di bundle.
+build/reviewer,24d3003a46458f86451b4a682f545103c4f89ec2,25,7,25,4,REFACTOR,Integrasikan tes kontrak. Arsipkan laporan historis.
+codex/docs-reference,ee130979a3cd490324f46c79d67c062a25d9bfb0,1,18,1,3,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/docs-structure,ec7a10eb2f88a68bd3339062a9f28aa3afc5764c,1,18,1,2,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/pilot-codex-swebench,9ee8b633dcdd0ad4aa8c7fe8ec595e918e6c5684,0,6,0,0,REFACTOR,"Port bridge, runner dan tes terisolasi. PR #1 sudah masuk main. Konsolidasikan tanpa duplikasi."
+codex/spec-t27a-recovery,fdbfb74b3d232da05aec0f7de6005973c44c8abe,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/spec-t29a-api,1ce4d18d2fa6e5448b1238926036b1339140cd2c,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/spec-t33a-merge,babdf34da77a9e4a439db75913b73db6841ae99d,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/spec-t34a-watchdog,5f1ce92ac4394911cb328d05f706c0ba9fd5e083,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/spec-t36a-planner,985ec9ad22e1509fef1c82cbe3b7ec4327be285c,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/spec-t38a-backup,b4edfe55af1fd921bd695f8012c5b44c0a1ca474,1,18,1,1,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+codex/t41-a-revision,e89ef8a592614c7c2c1be7841c224d3a0564726e,4,18,4,2,ARCHIVE,Spesifikasi historis. Pindahkan keputusan yang sesuai PDF ke panduan aktif.
+develop,467ab01d1734b088565b75553873050bd9fb426c,0,3,0,0,REUSE,Branch permanen.
+feature/T00-consolidation,c57a002ea15631c3e92839236a11299233caf41f,0,4,0,0,REUSE,Sudah terintegrasi. Dipakai kembali untuk PR lanjutan T00.
+main,b9baeb13b0d60c2af2485ee68d761fd3970585d9,0,0,0,0,REUSE,Branch permanen.
+pm/docs,ba50befe2faf2821c8b7b610e71ed40a1a870182,97,64,97,52,ARCHIVE,"Simpan audit, peta cherry-pick dan screenshot. Abaikan stack duplikat."
+reviewer/t04,903f00d8099434773f2c5afa6aabca9d32f59086,1,63,1,1,ARCHIVE,Laporan pengujian historis.

@@ -13,8 +13,8 @@ from orchestrator.check_coordinator import HERE
 
 
 PINS = {
-    "contracts": "0d11e3b", "gateway": "70d1861", "executor": "a33fa8a3a4230c468e1543e6d28b5f31bdbbbbea",
-    "control": "cf2d854", "merge": "9f9958c", "kb": "199ac14",
+    "contracts": "0d11e3b", "gateway": "2acca083d65f1cfed265b4008b3dca990f315be1", "executor": "bd60f7d7afdabd61fc5632259aeef56838f683ba",
+    "control": "b0d571b29d429a949b707582568771073169aaf1", "merge": "b9139046f5ce5ddfa68785df3899c7ae73c9611d", "kb": "7af169f6797aaef19a82eaee3158afa3d7ba717d",
 }
 
 
@@ -32,7 +32,7 @@ def main():
             with ZipFile(BytesIO(archive)) as files:
                 files.extractall(snapshot)
         if options.unit_only:
-            sources = {**{path: snapshot / path for path in PINS}, "orchestrator": HERE}
+            sources = {**{path: snapshot / path for path in PINS}, "orchestrator": HERE, "worker": HERE.parent / "worker"}
             mounts = [arg for path, source in sources.items()
                       for arg in ("--mount", f"type=bind,source={source},target=/project/{path},readonly")]
             subprocess.run([
