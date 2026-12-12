@@ -5,7 +5,7 @@
 | Area | Sebelum | Sesudah di feature branch |
 | --- | --- | --- |
 | Branch | 21 branch, tanpa develop | Dua branch baru dari b5757ea. [Inventaris](inventory.md) merekam tip, selisih commit dan file untuk 21 branch awal. |
-| Navigasi | Roadmap lama dan hasil eksperimen di root | README dan indeks docs menautkan migrasi. [SPIKES.md](../archive/SPIKES.md) masuk arsip tanpa perubahan isi. |
+| Navigasi | Roadmap 14 langkah di docs dan eksperimen di root | [Roadmap aktif](../roadmap.md) terhubung dengan [pembagian tugas](../tasks/README.md). [Roadmap lama](../archive/roadmap-14-step.md) masuk arsip. [SPIKES.md](../archive/SPIKES.md) masuk arsip tanpa perubahan isi. |
 | Tes | 16 modul unit test dan 17 file probe tersebar | [Satu perintah](../../tests/README.md) untuk 8 suite offline. Lokasi modul tetap kompatibel. |
 | Benchmark | Pilot SWE-bench di branch terpisah | [Peta T18–T23](../../benchmarks/README.md) memisahkan pilot dan target evaluasi. |
 | Runtime dan data | Python, Compose, UI Preview, schema 0001–0005 | Tidak diubah. [Matriks](reuse-matrix.md) menentukan pengujian sebelum port atau skip. |

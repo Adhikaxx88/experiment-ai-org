@@ -35,7 +35,7 @@ Brief subtask di Step 9 berisi tujuan, scope, tool yang boleh dipakai, format ou
 
 Dalam rancangan Nusagent, LiteLLM memetakan alias `small`, `medium`, dan `large` ke model yang berbeda. Router mempertimbangkan brief dan sisa budget. Kriteria tier masih **TBD**. Di Step 5, kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Aturan saat ini adalah 1 retry per tier (2 call per tier). Retry membawa context sebelumnya. Jika retry gagal, naik satu tier. Jika retry di tier `large` gagal, hentikan subtask dan laporkan ke orchestrator sebagai task baru.
 
-Nusagent mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasil Step 7 untuk menilai routing dan paralelisme serta menyesuaikan [parameter retry per tier](roadmap.md#parameter-desain).
+Nusagent mengukur kualitas dan biaya dari hasil benchmark. Ukur persentase task yang lolos dan biaya untuk task yang sama dengan pengaturan uji yang konsisten. Gunakan hasil Step 7 untuk menilai routing dan paralelisme serta menyesuaikan [parameter retry per tier](archive/roadmap-14-step.md#parameter-desain).
 
 ## Knowledge base dan tujuan hasil
 
@@ -43,4 +43,4 @@ Setiap project dalam desain punya repo Git dan KB sendiri. Sumber KB Step 13 men
 
 Di Step 14, frontend selalu menampilkan ringkasan dan biaya run ke user. Jika task lolos, perubahan masuk ke merge queue Step 11 untuk digabung ke repo Git target bersama perubahan dari task sebelumnya. Hasil berhasil dan catatan error masuk ke KB project dengan referensi run serta status. Run berikutnya bisa memakai potongan KB yang relevan sebagai context.
 
-Konsep ini mengikuti PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 5 dari user. Lihat [flow](flow.md) untuk urutan satu run dan [roadmap](roadmap.md) untuk pembagian step inti dan tahap lanjut.
+Konsep ini mengikuti PDF *Skenario Gabung Repo Model Routing dengan LangChain Ecosystem.pdf* dan revisi aturan retry Step 5 dari user. Lihat [flow](flow.md) untuk urutan satu run dan [roadmap](archive/roadmap-14-step.md) untuk pembagian step inti dan tahap lanjut.

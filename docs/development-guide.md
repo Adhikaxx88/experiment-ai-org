@@ -70,4 +70,4 @@ Compose mendefinisikan `postgres_pgvector_data` untuk Postgres dan `product_repo
 
 - **fixture.** Catat command, exit code, SHA, image/versi, case yang diuji, cleanup dan spend aktual. Untuk hasil run, sertakan branch/SHA, source payload yang aman, ledger serta status akhir bila relevan.
 - **planned.** T40-a memakai audit yang dikomit pada `861167f` sebagai baseline dan menguji integrated pin setelah dependensinya diterima.
-- **live-only.** Provider dan LangSmith cloud menunggu izin #44. Jangan memasukkan key, `.env` nyata, dump atau secret ke Git. [Roadmap dan keputusan](roadmap.md#perlu-keputusan)
+- **live-only.** Provider dan LangSmith cloud menunggu izin #44. Jangan memasukkan key, `.env` nyata, dump atau secret ke Git. [Roadmap dan keputusan](archive/roadmap-14-step.md#perlu-keputusan)

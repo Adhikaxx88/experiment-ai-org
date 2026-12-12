@@ -2,7 +2,7 @@
 
 Baca dari atas untuk memahami stack lokal, fixture, dan spesifikasi yang sudah diperiksa. Nama dokumen lama dipertahankan agar tautan dan riwayat Git tetap bisa diikuti.
 
-Mulai dari [konsolidasi T00](migration/README.md) untuk urutan migrasi baru. Nomor step pada roadmap lama memakai rencana sebelumnya. [Eksperimen Foundation](archive/SPIKES.md) menyimpan hasil historis.
+Mulai dari [jadwal T00–T24](roadmap.md), [pembagian tugas](tasks/README.md) dan [konsolidasi T00](migration/README.md). Nomor step lama mengacu pada [arsip 14 langkah](archive/roadmap-14-step.md). [Eksperimen Foundation](archive/SPIKES.md) menyimpan hasil historis.
 
 ## Urutan baca
 
@@ -17,7 +17,7 @@ Mulai dari [konsolidasi T00](migration/README.md) untuk urutan migrasi baru. Nom
 | [api-routes.md](api-routes.md) | Route root, route fixture dan kontrak produk yang belum terhubung. |
 | [budget-and-control.md](budget-and-control.md) | Key, hold, settlement, retry, limit, Stop dan watchdog. |
 | [development-guide.md](development-guide.md) | Cara mengecek kode dan menjalankan fixture lokal. |
-| [roadmap.md](roadmap.md) | Urutan desain, status dan keputusan yang masih terbuka. |
+| [roadmap.md](roadmap.md) | Tanggal target, dependensi dan Done When per task. |
 | [glosarium.md](glosarium.md) | Istilah Indonesia dan Inggris yang dipakai di dokumentasi. |
 
 ## Spesifikasi yang sudah diperiksa
