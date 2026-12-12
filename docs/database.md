@@ -112,3 +112,21 @@ stateDiagram-v2
 **Idempotensi.** Kunci run berlaku per project dan owner. Kunci aksi berlaku per run. Request identik mengembalikan ID yang sama, termasuk setelah koneksi putus. Perubahan payload atau versi konfigurasi dengan kunci sama menimbulkan konflik. Pembuatan run, permintaan aksi dan keputusan masing-masing menulis [outbox](../services/internal/store/outbox.go) dalam transaksi yang sama. Kegagalan membatalkan seluruh transaksi terkait.
 
 **Pengiriman.** Klaim memakai SKIP LOCKED dan token lease 30 detik. ACK lama ditolak. Retry memakai jeda 1–256 detik. Pengiriman bisa berulang setelah lease kedaluwarsa, sehingga konsumen wajib melakukan deduplikasi berdasarkan ID pesan. Pesan hanya memuat referensi. Jangan menyimpulkan bahwa tool sudah dijalankan dari keberadaan pesan.
+
+## Audit T03
+
+[DDL 0007](../migration/versions/0007_audit.up.sql) · [Penulis Go](../services/internal/evidence/write.go) · [Pembaca](../services/internal/evidence/read.go) · [Bukti uji](testing.md#penerimaan-t03)
+
+Setiap event v1 berisi project_id, run_id, seq per run, event_id, recorded_at, trace_id, kind dan status. Untuk aksi, task_id dan agent_id berasal dari ActionRequest persisten. action_id mengikat intent_hash, tool dan resource. Simpan policy_version mulai dari keputusan. T02 memakai action_id sebagai kunci approval. approval_hash mengikat payload dan versi policy. Event lama versi 0 tidak ikut dalam rekonstruksi v1.
+
+| Langkah | Bukti dan aturan |
+| --- | --- |
+| run.created, action.requested, decision.recorded | Trigger INSERT pada outbox menulis event dengan UUID pesan di transaksi asal. Retry klaim tidak mengulang event. Lock case mengurutkan penulis. |
+| approval.resolved | Perubahan HOLD menyimpan keputusan akhir. Bukti approval tidak memberi hak persetujuan. |
+| execution.started | Panggil Start sebelum dispatch. Hanya aktor aktif pada run berjalan dengan ALLOW atau approval sah. Konflik memerlukan rekonsiliasi, jangan ulangi aksi. |
+| receipt.recorded | Receipt mengikat satu UUID referensi adapter dengan ACK, ERROR atau UNKNOWN. Replay identik aman. |
+| outcome.recorded | Outcome mengikat receipt dengan [observasi terstruktur](../services/internal/evidence/artifact.go). Read-back atau evaluator memasok ID hasil, jumlah dan nilai aktual. UNKNOWN dan EVALUATOR_ERROR tidak memberi skor. Hanya VERIFIED dapat melengkapi rantai. |
+
+Gunakan principal dari sesi atau proses tepercaya. Pemilik case dan auditor yang tercantum di evidence_readers untuk project itu dapat membaca Snapshot dan Artifact. Penulis hanya bertindak atas aksi atas namanya. Snapshot memakai satu transaksi repeatable read, memvalidasi urutan, identitas, binding, receipt, masa simpan dan checksum. Untuk run dengan aksi, transisi COMPLETED memeriksa ulang seluruh rantai. Status verifikasi observasi berasal dari adapter atau evaluator tepercaya. T03 tidak mengeksekusi operasi atau menilai kebenaran bisnis secara mandiri.
+
+Trigger menolak perubahan, penghapusan dan TRUNCATE pada event, receipt dan referensi. Batas kepercayaan mencakup proses API dan administrator DB. Jangan memberikan role DB tersebut atau akses filesystem kepada client. Antarmuka baca internal tidak menerbitkan route HTTP.

@@ -1,4 +1,4 @@
-"""Isolated PostgreSQL acceptance for revision 0006."""
+"""Isolated PostgreSQL acceptance for revision 0007."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -141,9 +141,26 @@ def successful(name, adoption=None):
                 WHERE schemaname IN ('public','gateway_t09') AND tablename <> 'alembic_version'
             """).fetchall()
             before_0006 = snapshot(db, [name for name, in tables])
+        upgrade("0006")
+        with connect() as db:
+            assert db.execute(SCHEMA_READY).fetchone() == (False,)
+            # Preserve a real pre-audit case and its old event. No synthetic outcome.
+            project, run, event = UUID(int=4), RUN, uuid4()
+            db.execute("""
+                INSERT INTO cases(project_id,case_id,run_id,owner_id,request_key,config_version,payload)
+                VALUES (%s,'prior',%s,'a','one','v1',
+                  jsonb_build_object('schema_version','1.0','case_id','prior','owner','a',
+                                     'scope',jsonb_build_object('project',%s::text)))
+            """, (project, run, project))
+            db.execute("INSERT INTO run_events(project_id,run_id,seq,event_id,kind) VALUES(%s,%s,1,%s,'prior')",
+                       (project, run, event))
+            before_0007 = snapshot(db, ["public.cases", "public.runs", "public.projects"])
     upgrade()
     with connect() as db:
         if name != "empty":
+            assert snapshot(db, before_0007) == before_0007
+            assert db.execute("SELECT kind,schema_version,trace_id FROM run_events WHERE event_id=%s",
+                              (event,)).fetchone() == ("prior", 0, None)
             assert snapshot(db, before_0006) == before_0006
         assert db.execute(SCHEMA_READY).fetchone() == (True,)
         assert snapshot(db, before, legacy=True) == before
@@ -157,7 +174,7 @@ def successful(name, adoption=None):
         if name == "empty":
             boundary_cases(db)
     park_database(name)
-    print(f"{name}: head 0006, replay and two healthy agent restarts, row and OID parity", flush=True)
+    print(f"{name}: head 0007, replay and two healthy agent restarts, row and OID parity", flush=True)
 
 
 def incompatible():
@@ -443,7 +460,7 @@ def boundary_cases(db):
 
 def main():
     config = Config(str(Path(__file__).with_name("alembic.ini")))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0006"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0007"]
     with connect("litellm", admin=True) as native:
         native.execute('CREATE TABLE "LiteLLM_SpendLogs" (request_id text PRIMARY KEY, spend numeric)')
         native.execute('INSERT INTO "LiteLLM_SpendLogs" VALUES (\'native-only\',.123)')

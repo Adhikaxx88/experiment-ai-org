@@ -1,4 +1,4 @@
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0006']::varchar[]
+SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0007']::varchar[]
   AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
        WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
   AND NOT EXISTS (
@@ -21,3 +21,11 @@ SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0006
       AND tgrelid IN (to_regclass('gateway_t09.reservations'),to_regclass('gateway_t09.attempts'),
           to_regclass('gateway_t09.reservation_release_audit'),
           to_regclass('gateway_t09.reservation_writeoff_audit'))) = 4
+  AND to_regclass('public.evidence_readers') IS NOT NULL
+  AND (SELECT count(*) FROM pg_trigger
+       WHERE (tgrelid,tgname) IN (
+         (to_regclass('public.outbox'),'audit_outbox'),
+         (to_regclass('public.approvals'),'audit_approval'),
+         (to_regclass('public.run_events'),'freeze_events'),
+         (to_regclass('public.receipts'),'freeze_receipts'),
+         (to_regclass('public.evidence_refs'),'freeze_refs')) AND tgenabled='O') = 5

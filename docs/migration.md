@@ -71,7 +71,7 @@ Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di
 | --- | --- | --- |
 | 00–00.1 | [Migrasi](migration.md), [folder](folder-structure.md) | Restore Git lulus, data operasional N/A, cleanup remote terverifikasi |
 | 01–02 | [Arsitektur](architecture.md), [deployment](deployment.md) | Empat layanan persisten di T00, tujuh pada konfigurasi T01 |
-| 03–04 | [Database](database.md), [desain](system-design.md) | Skema 0006 dan gap audit |
+| 03–04 | [Database](database.md), [desain](system-design.md) | Skema 0006 dan audit 0007 |
 | 05–06 | [API](api-contracts.md), [alur](system-flow.md) | FastAPI lokal dan Preview dibedakan dari target |
 | 07–08 | [Gateway](subscription-gateway.md) | Bridge Python terpisah dari gateway Go |
 | 09–11 | [Governance](ai-governance.md) | Policy, identitas, Broker dan approval |
@@ -89,3 +89,11 @@ Sebelum integrasi, tutup PR dan gunakan revisi dasar. Sesudah merge, ajukan reve
 Basis `develop@c4444eb` setelah PR #10. Pertahankan 15 file versi 0001–0005, termasuk SQL, constraint, trigger reservasi, pgvector berdimensi 3 dan seluruh riwayat fixture. Tidak ada penggantian ledger. [0006](../migration/versions/0006_contract_state.up.sql) menambah relasi tanpa mengisi data fiktif untuk run lama. [Probe](../migration/t26_probe.py) membandingkan OID dan baris aplikasi setelah upgrade dari 0005. Jalur baru memakai kontrak v1. Dataclass Python lama tetap melayani fixture.
 
 Sebelum upgrade database yang berisi data, hentikan penulisan dan uji restore backup 0005 ke database terpisah. Jika transaksi migrasi gagal, periksa revisi sebelum mencoba lagi. Sesudah commit, hentikan penulisan dan rekonsiliasi request, HOLD dan receipt yang lebih baru sebelum beralih ke restore terverifikasi dengan binary lama. Jangan memutar ulang aksi yang hasilnya belum pasti. Downgrade destruktif ditolak.
+
+## Audit T03
+
+Adhika menyetujui desain dan reuse T03 sesudah [PR #10](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/10) dan [PR #11](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/11) masuk ke develop. Basis `ae307cdb156b56c5a863ea4a952e89ef9c680650`. Pertahankan kontrak v1, Compose terisolasi, outbox dan riwayat 0001–0006. [0007](../migration/versions/0007_audit.up.sql) memperluas run_events dan menggunakan kembali receipts serta evidence_refs. Modul baru menangani [rekonstruksi](database.md#audit-t03), volume privat dan tracing.
+
+Sebelum upgrade, hentikan penulisan, selesaikan atau rekonsiliasi run aktif pada 0006 dan uji restore terpisah. Riwayat lama dipertahankan tanpa membuat event v1 fiktif. Run tanpa run.created v1 tidak bisa menerbitkan aksi terverifikasi. Setelah upgrade gunakan binary dan readiness 0007 bersama-sama.
+
+Untuk rollback, hentikan penulisan dan simpan snapshot DB dan volume bukti yang konsisten. Rekonsiliasi efek, receipt dan file tanpa referensi bila hasil commit tidak diketahui. Pulihkan backup 0006 teruji bersama aplikasi sebelumnya lewat PR revert. Jangan menghapus riwayat atau mengulangi aksi. Lihat [prosedur restore](deployment.md).

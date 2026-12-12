@@ -46,7 +46,7 @@ Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `
 | --- | --- |
 | postgres | `POSTGRES_USER` dan `POSTGRES_DB` tetap `litellm` untuk kompatibilitas cluster. `PGPORT` mengikuti registry. `pg_isready` memeriksa koneksi TCP |
 | migrate | Menunggu Postgres sehat. `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`, `NUSA_POSTGRES_PASSWORD` dan `NUSA_POSTGRES_PORT` dipakai untuk [upgrade](../migration/upgrade.py) pada host `postgres`. Job harus keluar 0 |
-| api | `PGHOST=postgres`, `PGDATABASE=nusa`, `PGUSER=nusa`, `PGPORT` dan `PGPASSWORD` menghubungkan API dengan database aplikasi. [Query readiness](../backend/schema_ready.sql) memeriksa revisi 0006, extension dan objek skema |
+| api | `PGHOST=postgres`, `PGDATABASE=nusa`, `PGUSER=nusa`, `PGPORT` dan `PGPASSWORD` menghubungkan API dengan database aplikasi. [Query readiness](../backend/schema_ready.sql) memeriksa revisi 0007, extension dan objek skema |
 | subscription-gateway dan sandbox-runner | Menunggu migrasi selesai. Probe hanya menguji proses, tanpa login CLI atau pembuatan workspace |
 | broker | Menunggu kedua service sehat dan memeriksa `/ready` melalui `GATEWAY_URL` dan `RUNNER_URL` |
 | worker | Memeriksa `BROKER_ADDRESS` lewat HTTP. Health server hanya mendengarkan loopback di dalam container |
@@ -71,3 +71,10 @@ Volume `postgres_pgvector_data` terikat pada project dan terpasang di `/var/lib/
 `python scripts/check_t01.py --preflight` memeriksa hasil render Compose, port valid dan unik, pemetaan host, URL, dependency, volume dan jaringan. Skrip mencoba bind kedua port publik dan langsung melepaskannya. Hentikan stack yang masih aktif atau pilih override host bila terpakai. Mode `--start` mengulang pemeriksaan sebelum build. Docker memeriksa binding lagi ketika membuat container. Mode `--static` memeriksa kedua konfigurasi, termasuk daftar bind mount dan target build. Tambahkan `--dev` pada startup, preflight atau uji penerimaan untuk memilih overlay.
 
 Uji penerimaan tanpa argumen membuat `.env` sementara dari template dan menggunakan project acak. Untuk menghindari benturan tanpa mengubah registry, atur kedua override host melalui shell bila perlu. Pengujian ini tidak membaca kredensial `.env` pengembangan.
+
+## Observability lokal T03
+
+- Hanya API memakai volume Compose `evidence_private` pada `/evidence`. Direktori `NUSA_ARTIFACT_DIR=/evidence/data` dibuat dalam image untuk UID 65532 dengan mode 0700. API menguji tulis saat startup. Untuk tes lokal gunakan direktori sementara privat. File memakai UUID acak, mode 0600, penulisan eksklusif, fsync dan checksum SHA-256.
+- `NUSA_RETENTION_DAYS` opsional di shell Compose, default lokal 30 hari, rentang 1–3650. Perubahan berlaku pada bukti baru. Pembaca menolak akses yang kedaluwarsa. Pembersihan fisik memerlukan rekonsiliasi operator sesuai kebijakan retensi. Tentukan kebijakan produksi sebelum rilis.
+- [Go](../services/internal/telemetry/) dan [Python](../worker/telemetry/) meneruskan traceparent W3C versi 00. Header cacat mendapat trace baru. Log JSON ke stderr hanya berisi metadata terpilih. Periksa `docker compose logs --tail 30 worker broker subscription-gateway`. Jangan menyalin log mentah ke laporan. Tidak ada exporter atau API key LangSmith. Modul telemetry dalam image perlu rebuild setelah perubahan.
+- Jangan masukkan secret dalam ID. Payload, prompt, alasan bebas, header otorisasi dan argumen tidak disalin ke audit. Label berformat tidak biasa atau mirip kredensial diganti digest. Artefak hanya menerima proyeksi hasil yang bertipe.

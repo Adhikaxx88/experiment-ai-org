@@ -7,10 +7,13 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+from worker import telemetry
+
+
 def ready(address: str, timeout: float = 3) -> bool:
     connection = http.client.HTTPConnection(address, timeout=timeout)
     try:
-        connection.request("GET", "/ready")
+        connection.request("GET", "/ready", headers=telemetry.headers())
         response = connection.getresponse()
         payload = response.read(1025)
         return response.status == 200 and len(payload) <= 1024 and json.loads(payload) == {"status": "ok"}
@@ -21,17 +24,28 @@ def ready(address: str, timeout: float = 3) -> bool:
 
 
 class HealthHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # BaseHTTPRequestHandler logs the raw request line, including query secrets.
+        pass
+
     def do_GET(self) -> None:
+        parents = self.headers.get_all("traceparent", [])
+        with telemetry.span(parents[0] if len(parents) == 1 else "") as fields:
+            fields["status"] = self._handle()
+
+    def _handle(self) -> int:
         if self.path not in ("/health", "/ready"):
             self.send_error(404)
-            return
+            return 404
         ok = self.path == "/health" or ready(os.environ["BROKER_ADDRESS"])
         body = b'{"status":"ok"}' if ok else b'{"detail":"Broker not ready"}'
         self.send_response(200 if ok else 503)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("traceparent", telemetry.headers()["traceparent"])
         self.end_headers()
         self.wfile.write(body)
+        return 200 if ok else 503
 
 
 if __name__ == "__main__":

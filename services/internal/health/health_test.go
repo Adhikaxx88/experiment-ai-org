@@ -56,3 +56,19 @@ func TestProbe(t *testing.T) {
 		bad.Close()
 	}
 }
+
+func TestBrokerPropagatesSpan(t *testing.T) {
+	seen := make(chan string, 1)
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Get("traceparent")
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer target.Close()
+	req := httptest.NewRequest("GET", "/ready", nil)
+	req.Header.Set("traceparent", "00-11111111111111111111111111111111-1234567812345678-01")
+	out := httptest.NewRecorder()
+	handler(func(ctx context.Context) bool { return Probe(ctx, target.URL) }).ServeHTTP(out, req)
+	if out.Code != 200 || out.Header().Get("traceparent") == "" || <-seen != out.Header().Get("traceparent") {
+		t.Fatal("lost span")
+	}
+}

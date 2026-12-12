@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/evidence"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/telemetry"
 	_ "github.com/lib/pq"
 )
 
@@ -76,6 +78,11 @@ func (s Store) CreateRun(ctx context.Context, p Principal, requestKey, config c.
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO public.runs(id,project_id,goal) VALUES($1,$2,$3)", id, p.Project, in.Goal); err != nil {
 			return "", err
+		}
+		if trace := telemetry.ID(ctx); trace != "" {
+			if _, err = tx.ExecContext(ctx, "SELECT set_config('nusa.trace_id',$1,true)", trace); err != nil {
+				return "", err
+			}
 		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO public.outbox(project_id,run_id,kind) VALUES($1,$2,'run.created')", p.Project, id)
 		return id, err
@@ -162,6 +169,11 @@ func (s Store) Transition(ctx context.Context, project, id c.UUID, version int64
 			}
 			if blocked {
 				return false, ErrConflict
+			}
+		}
+		if next == c.RunStatusCompleted {
+			if err = evidence.CheckCompletion(ctx, tx, project, id); err != nil {
+				return false, err
 			}
 		}
 		return true, move(ctx, tx, r, next)

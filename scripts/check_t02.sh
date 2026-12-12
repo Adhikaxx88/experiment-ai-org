@@ -2,8 +2,9 @@
 # Test only a new private Postgres cluster. No Docker or existing database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-case "${1:-store}" in probe|store) ;; *) echo "usage: bash scripts/check_t02.sh [probe|store]" >&2; exit 2;; esac
+case "${1:-store}" in probe|store|evidence) ;; *) echo "usage: bash scripts/check_t02.sh [probe|store|evidence]" >&2; exit 2;; esac
 for key in "${!PG@}"; do unset "$key"; done
+unset LANGSMITH_API_KEY LANGCHAIN_API_KEY
 export LANGSMITH_TRACING=false NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 umask 077
 d=$(mktemp -d)
@@ -34,7 +35,16 @@ unset PGHOSTADDR
 export NUSA_T02_TEST=1
 psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t02_test_cluster AS SELECT 1 AS marker"
 go -C services test -race -count=1 -v ./internal/store
+if [[ ${1:-} == evidence ]]; then
+    export NUSA_ARTIFACT_DIR=$d/private NUSA_RETENTION_DAYS=30 NUSA_T03_TEST=write
+    go -C services test -count=1 -race -v -run "^TestWorkerBrokerGateway$" ./internal/health
+    mkdir -m 700 "$NUSA_ARTIFACT_DIR"
+    go -C services test -race -count=1 -v ./internal/evidence
+fi
 pg_ctl -D "$d/db" -m fast -w restart -l "$d/pg.log"
+if [[ ${1:-} == evidence ]]; then
+    NUSA_T03_TEST=restart go -C services test -race -count=1 -v ./internal/evidence
+fi
 psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.approvals a JOIN public.runs r ON a.run_id=r.id
     WHERE a.status='HOLD' AND r.status='waiting_approval'" | grep -x 1
 psql -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.t02_test_cluster"

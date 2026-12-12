@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/telemetry"
 )
 
 type Check func(context.Context) bool
@@ -30,7 +32,7 @@ func handler(ready Check) http.Handler {
 		}
 		io.WriteString(w, `{"status":"ok"}`)
 	})
-	return mux
+	return telemetry.HTTP(mux)
 }
 
 var client = &http.Client{
@@ -44,6 +46,9 @@ func Probe(ctx context.Context, base string) bool {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/ready", nil)
 	if err != nil {
 		return false
+	}
+	if parent := telemetry.Header(ctx); parent != "" {
+		req.Header.Set("Traceparent", parent)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
