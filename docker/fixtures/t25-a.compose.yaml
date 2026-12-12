@@ -1,20 +1,31 @@
-# Run with root compose.yaml first. Keep its production mount and initialization.
+# Standalone legacy repo-volume probe. The T01 worker never mounts product repos.
 services:
   project-repos-init:
-    build: !reset null
     image: nusa-foundation-t04-agent
+    user: "0:0"
+    network_mode: none
+    command: ["chown", "65532:65532", "/product-repos"]
+    volumes:
+      - product_repos:/product-repos:nocopy
   agent:
-    build: !reset null
     image: nusa-foundation-t04-agent
     command: ["sleep", "infinity"]
     stop_grace_period: 1s
-    depends_on: !override
+    depends_on:
       project-repos-init:
         condition: service_completed_successfully
-    ports: !reset []
     network_mode: none
-    healthcheck: !override
+    environment:
+      NUSA_PROJECT_REPO_ROOT: ${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}
+    volumes:
+      - ../../backend:/app/backend:ro
+      - ../../tests:/app/tests:ro
+      - product_repos:${NUSA_PROJECT_REPO_ROOT:-/var/lib/nusagent/project-repos}:nocopy
+    healthcheck:
       test: ["CMD", "python", "-B", "-c", "import os; from backend.project_repos import project_repo_root; assert os.access(project_repo_root(), os.W_OK)"]
       interval: 2s
       timeout: 3s
       retries: 5
+
+volumes:
+  product_repos:

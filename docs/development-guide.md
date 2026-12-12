@@ -11,6 +11,7 @@ git fetch origin
 git worktree add -b feature/T01-foundation ../nusa-t01 origin/develop
 cd ../nusa-t01
 python scripts/init_env.py
+python scripts/check_t01.py --static
 python -B tests/baseline.py
 python scripts/verify_docs.py
 ```
@@ -24,7 +25,7 @@ Foundation memegang migrasi, kontrak, Compose dan store bersama Backend. Backend
 - Pertahankan dependency terkunci. Gunakan `uv sync --locked --no-dev` untuk environment Python dan `npm --prefix frontend ci` untuk frontend. Jangan mengganti revisi Git ketika akses dependency gagal.
 - Gunakan tipe yang jelas pada batas modul, error terstruktur, trace yang disaring dan kunci idempoten. Untuk Go gunakan gofmt dan go test setelah module Go tersedia. Frontend memakai TypeScript dan client hasil generate setelah kontrak disepakati.
 - Jalankan `python -m compileall -q backend worker`, `uv build --wheel` untuk paket FastAPI, `npm --prefix frontend test` dan `npm --prefix frontend run build` sesuai perubahan. Ikuti [matriks tes](testing.md). Perbarui dokumentasi dengan kontrak dan lokasi aktual.
-- Jalankan Compose dengan project terpisah dan port loopback yang tidak bentrok. Project berbeda masih dapat memakai port host yang sama. Gunakan fake provider dan mock tools kecuali ada persetujuan live.
+- Ikuti [pemeriksaan konfigurasi](configuration.md#pemeriksaan-sebelum-startup) dan gunakan project terpisah untuk tes. Gunakan fake provider dan mock tools kecuali ada persetujuan live.
 
 ## Serah terima
 

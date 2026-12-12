@@ -4,7 +4,7 @@
 
 **Target 10 Februari** adalah persetujuan PR rilis dari `develop` ke `main` setelah uji integrasi, pemulihan data dan empat benchmark lulus.
 
-**T00 · MANUAL CLEANUP REQUIRED.** [Laporan migrasi dan cabang](migration.md) · [Bukti pengujian](testing.md). Tidak ada task yang memenuhi syarat skip penuh. T01 menunggu penerimaan T00.
+**T00 · DONE. T01 · BLOCKED pada verifikasi Docker.** [Laporan migrasi dan cabang](migration.md) · [Uji penerimaan T01](testing.md#penerimaan-t01). T02 menunggu hasil Docker dan review T01.
 
 Sumber desain dan kriteria selesai adalah *Nusa AI Organization Visual Master Plan Migration First*, slide 00–27. Pembagian subtask dan tanggal merupakan usulan berdasarkan hari kalender. Tanggal yang berimpitan menandakan kerja paralel. Jika bukti belum diterima, tunda pekerjaan yang bergantung padanya dan perbarui jadwal.
 
@@ -60,9 +60,9 @@ flowchart TD
 | 12 Des 2026 | **T00.1** · Bekukan baseline dan petakan branch<br>DONE | SHA, selisih commit, file unik, skema 0001–0005 dan status tes tercatat untuk baseline `b5757ea` serta seluruh branch awal. |
 | 13–14 Des 2026 | **T00.2** · Buat backup privat dan uji restore<br>DONE | Mirror baru lolos verifikasi Git, SHA-256 dan kesamaan seluruh ref. Restore DB dan artefak operasional N/A sesuai konfirmasi owner bahwa seluruh data dummy. |
 | 15 Des 2026 | **T00.3** · Pilih modul yang bisa dipakai ulang<br>DONE | Owner modul meninjau matriks sumber dan tujuan. Setiap bagian yang dilewati punya bukti uji kontrak baru. Selisih yang belum diputuskan tetap tersimpan. |
-| 16 Des 2026 | **T00.4** · Rapikan repo dan uji integrasi<br>PARSIAL | Dokumen, probe dan eksperimen punya indeks. Fixture dan import lama tetap berfungsi. Regresi dari checkout bersih dan build `develop` lulus. Reviewer menerima bukti T00. |
+| 16 Des 2026 | **T00.4** · Rapikan repo dan uji integrasi<br>DONE | Dokumen, probe dan eksperimen punya indeks. Fixture dan import lama tetap berfungsi. Regresi dari checkout bersih dan build `develop` lulus. Reviewer menerima bukti T00. |
 
-**Bukti T00.** [Snapshot dan matriks](migration.md#audit-branch-dan-backup) mencakup 23 branch dan 16 tag. Owner menerima matriks reuse dan hasil review PR #6. Tidak ada task produk yang dilewati. PR #6 dan #7 mengintegrasikan tree yang sama di `develop` dan `main`. T00.4 tetap PARSIAL sampai owner menghapus branch usang sesuai manifest terbaru dan memverifikasi hanya dua branch permanen yang tersisa.
+**Bukti T00.** [Snapshot dan matriks](migration.md#audit-branch-dan-backup) mencakup 23 branch dan 16 tag. Owner menerima matriks reuse dan hasil review PR #6. Tidak ada task produk yang dilewati. PR #6 dan #7 mengintegrasikan tree yang sama di `develop` dan `main`. Sesudah PR #8 dan #9, pemeriksaan remote sebelum membuat branch T01 menemukan tepat `develop@3d337fa` dan `main@5dd08f9` dengan tree identik `e60e844`. Backup final 39 ref dan 249 commit lulus restore Git. Startup Docker tetap harus dibuktikan pada T01.
 
 **Batas T00.** Pisahkan fixture dari runtime secara bertahap dengan import yang tetap kompatibel. Pertahankan satu implementasi aktif per modul. Pemindahan kode ke `services/` dan `worker/` mengikuti task masing-masing. Riwayat migrasi dan data tetap dipertahankan.
 
@@ -70,8 +70,8 @@ flowchart TD
 
 | Tanggal | Target dan status | Done When |
 | --- | --- | --- |
-| 17 Des 2026 | **T01.1** · Susun layanan Compose<br>RENCANA | Web, API, worker, Broker, gateway, sandbox runner dan Postgres berjalan di jaringan privat. Gateway boleh berada di host. Migrasi dan benchmark berjalan sesuai kebutuhan. |
-| 18 Des 2026 | **T01.2** · Uji startup dan restart<br>RENCANA | Dari checkout bersih, `docker compose up --build --wait` sukses. Readiness, persistensi volume dan isolasi lulus. Worker tidak mendapat akses langsung ke sistem bisnis atau socket Docker host. |
+| 17 Des 2026 | **T01.1** · Susun layanan Compose<br>PARSIAL | Tujuh layanan dan migrasi mengikuti [konfigurasi](configuration.md). Checkout baru dapat diinisialisasi dari template dan file lokal lama tetap utuh. Runner benchmark mengikuti T18–T21. |
+| 18 Des 2026 | **T01.2** · Uji startup dan restart<br>BLOCKED | Verifikasi konfigurasi dan penolakan konflik port lulus sebelum `docker compose up --build --wait` dari checkout bersih. Readiness, persistensi volume dan isolasi lulus. Worker tidak mendapat akses langsung ke sistem bisnis atau socket Docker host. |
 | 19–20 Des 2026 | **T02.1** · Tetapkan kontrak lintas bahasa<br>RENCANA | Tipe Go, TypeScript dan Python yang dihasilkan dari skema Case, Run, Task dan ActionRequest konsisten. Kunci jawaban hanya tersedia untuk evaluator. |
 | 21–22 Des 2026 | **T02.2** · Uji migrasi dan idempotensi<br>RENCANA | Foundation mengaudit 0001–0005 sebelum menambah migrasi 0006+. Instalasi baru dan upgrade lulus. Data lama utuh. Request berulang tidak menggandakan run atau aksi. |
 | 23 Des 2026 | **T03.1** · Rekam intent dan hasil aksi<br>RENCANA | Event berurutan mengikat identitas, versi policy, keputusan, approval, receipt dan hasil aktual dengan satu trace. Artefak privat memiliki checksum dan masa simpan. |
@@ -154,8 +154,8 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 
 | Task, deliverable dan status | Slide | Owner | Prasyarat | Lokasi kerja |
 | --- | --- | --- | --- | --- |
-| **T00** · Inventaris, backup dan PR konsolidasi<br>PARSIAL | 00, 00.1 | PM + Foundation + Reviewer + owner modul | Rencana disetujui dan baseline dibekukan | `docs/migration.md`, `docs/roadmap.md`, `tests/`, `benchmarks/` |
-| **T01** · Stack Compose yang siap dijalankan<br>RENCANA | 02 | Foundation | T00 | `compose.yaml`, `docker/`, `services/`, `worker/`, `frontend/`, `contracts/`, `migration/` |
+| **T00** · Inventaris, backup dan PR konsolidasi<br>DONE | 00, 00.1 | PM + Foundation + Reviewer + owner modul | Rencana disetujui dan baseline dibekukan | `docs/migration.md`, `docs/roadmap.md`, `tests/`, `benchmarks/` |
+| **T01** · Stack Compose yang siap dijalankan<br>BLOCKED | 02 | Foundation | T00 | `compose.yaml`, `docker/`, `services/`, `worker/`, `frontend/`, `contracts/`, `migration/` |
 | **T02** · Schema dan tipe lintas bahasa<br>RENCANA | 03 | Foundation | T01 | `contracts/`, `migration/`, `services/internal/store/`, `worker/contracts/` |
 | **T03** · Event store dan audit<br>RENCANA | 04 | Foundation + Backend | T02 | `services/internal/evidence/`, `worker/telemetry/`, `migration/` |
 | **T04** · REST API dan SSE<br>RENCANA | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |

@@ -1,16 +1,21 @@
-"""Validate the T00 document set, local links, task inventory and dates."""
+"""Validate the document set, configuration registry, links, tasks and dates."""
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 import re
 import sys
 
+if __package__:
+    from .init_env import HOST_KEYS, PORT_KEYS, template
+else:
+    from init_env import HOST_KEYS, PORT_KEYS, template
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 EXPECTED = set("""
 README roadmap architecture system-design system-flow folder-structure database
 api-contracts ai-organization ai-governance subscription-gateway benchmark
-development-guide testing deployment migration
+development-guide testing deployment migration configuration
 """.split())
 
 
@@ -30,7 +35,24 @@ def main():
     errors = []
     expected = {DOCS / (name + ".md") for name in EXPECTED}
     if set(DOCS.rglob("*.md")) != expected:
-        errors.append("Expected the exact 16-file docs set")
+        errors.append(f"Expected the exact {len(EXPECTED)}-file docs set")
+    config = (DOCS / "configuration.md").read_text(encoding="utf-8")
+    values = template(ROOT)
+    for key in values:
+        if f"`{key}`" not in config:
+            errors.append(f"Missing configuration reference for {key}")
+    for service, key in PORT_KEYS.items():
+        port = values[key]
+        host = "127.0.0.1" if service == "worker" else service
+        scheme = "" if service == "postgres" else "http://"
+        prefix = f"| `{service}` | `{key}` | {port} | `{scheme}{host}:{port}`"
+        rows = [row for row in config.splitlines() if row.startswith(prefix)]
+        access = f"http://127.0.0.1:{port}/" if service in HOST_KEYS else "Privat"
+        if len(rows) != 1 or access not in rows[0]:
+            errors.append(f"Check service, port and URL for {service} against .env.example")
+    for page in [ROOT / "README.md", DOCS / "deployment.md"]:
+        if "configuration.md" not in page.read_text(encoding="utf-8"):
+            errors.append(f"Missing configuration link in {page.name}")
     index = (DOCS / "README.md").read_text(encoding="utf-8")
     for path in expected - {DOCS / "README.md"}:
         if "(" + path.name + ")" not in index:
@@ -80,7 +102,7 @@ def main():
                         errors.append(f"Dependency T{num:02} overlaps {task}")
     if errors:
         sys.exit("\n".join(errors))
-    print(f"OK: 16 documents, {links} local links, 25 tasks, 54 subtasks, dependencies and dates")
+    print(f"OK: {len(EXPECTED)} documents, {len(PORT_KEYS)} service ports, {links} local links, 25 tasks, 54 subtasks, dependencies and dates")
 
 
 if __name__ == "__main__":

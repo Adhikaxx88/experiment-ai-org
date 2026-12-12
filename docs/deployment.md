@@ -1,23 +1,15 @@
 # Deployment dan pemulihan
 
-Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Tujuh layanan target](architecture.md)
+Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Arsitektur](architecture.md)
 
-## Stack Compose yang tersedia
+## Startup dan diagnosis
 
-| Service | Dependency dan readiness | Persistensi atau akses |
-| --- | --- | --- |
-| postgres | pgvector/pgvector:pg16 dan pg_isready | Loopback 1029, volume postgres_pgvector_data |
-| litellm | Postgres sehat, health/readiness melaporkan db connected | Loopback 1234, database litellm |
-| migrate | Postgres sehat. Jalankan [upgrade](../migration/upgrade.py) sekali dan keluar 0 | Database nusa dan extension vector serta btree_gist |
-| project-repos-init | Job tanpa jaringan, siapkan owner UID/GID 65532 | Volume product_repos |
-| agent | LiteLLM sehat dan kedua job sukses. GET /ready memeriksa schema | Loopback 4675 dan mount repo |
-| frontend | Agent sehat, proxy Vite dapat membaca /api/health | Loopback 1729 |
+[Setup checkout](../README.md#mulai-dari-checkout-baru) · [Konfigurasi dan urutan startup](configuration.md#koneksi-dan-health-check) · [Bukti penerimaan](testing.md#penerimaan-t01)
 
-Gunakan [template](../.env.example). `POSTGRES_PASSWORD` untuk admin litellm dan `NUSA_POSTGRES_PASSWORD` untuk role nusa. Dua key LiteLLM melindungi proxy lokal. `NUSA_PROJECT_REPO_ROOT` harus berupa path absolut di container yang sesuai mount. Tracing dimatikan. Jangan menyimpan secret asli dalam repo atau menyalin konfigurasi ke trace. Jangan mengarahkan checkout uji ke volume produksi.
-
-## Validasi dan diagnosis
-
-Dari project uji, gunakan `docker compose -p nusa-t00 config --quiet` sebelum build. Jika startup gagal, periksa `docker compose -p nusa-t00 ps -a` dan log service yang gagal. Jangan mereset volume untuk mengatasi password salah. Cocokkan kredensial awal, revisi Alembic dan extension. Uji restart dengan `stop` lalu `up --wait` dan cek ulang data serta health. Hindari penghapusan volume.
+1. Gunakan `python scripts/check_t01.py --preflight` untuk diagnosis sebelum startup. Bila port bentrok, ikuti [pengaturan host](configuration.md#port-dan-endpoint).
+2. Periksa `docker compose ps -a` dan `docker compose logs --tail 60 migrate api`. Jika migrasi gagal, periksa password awal, owner extension, revisi Alembic dan volume yang dipilih sebelum mencoba lagi. Hindari reset volume.
+3. Jika worker belum siap, lihat `docker compose logs --tail 60 worker broker subscription-gateway sandbox-runner`. Cocokkan dengan [dependensi probe](configuration.md#koneksi-dan-health-check).
+4. Untuk menguji pemulihan, gunakan [project uji terpisah](testing.md#penerimaan-t01). Jangan menjalankan fixture pada database pengguna.
 
 ## Backup dan restore
 
@@ -29,4 +21,4 @@ Dari project uji, gunakan `docker compose -p nusa-t00 config --quiet` sebelum bu
 
 ## Rilis
 
-Compose lokal memakai reload dan bind mount untuk development. Deployment tujuh service belum tersedia. T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.
+T01 memakai image hasil build. Bukti Docker dari checkout bersih masih diperlukan. T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.

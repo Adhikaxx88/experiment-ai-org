@@ -1,6 +1,6 @@
 # Kontrol AI dan tanggung jawab manusia
 
-Slide 04, 08–12, 15–18 · **Target**. Aturan berikut menggambarkan rilis yang direncanakan. Belum ada Runtime Broker Go aktif pada stack lokal.
+Slide 04, 08–12, 15–18 · **Target**. Aturan berikut menggambarkan rilis yang direncanakan. Broker Go pada T01 hanya menyediakan health dan readiness. Otorisasi dan dispatch belum aktif.
 
 ## Sebelum eksekusi
 

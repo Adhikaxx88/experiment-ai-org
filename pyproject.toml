@@ -21,3 +21,10 @@ deepagents = { git = "https://github.com/Adhikaxx88/deepagents.git", rev = "65d3
 # separate Compose job, worker fixtures and the CLI bridge stay out of it.
 [tool.setuptools]
 packages = ["backend"]
+
+# Install only the database tooling for the one-shot migration container.
+[dependency-groups]
+migration = ["alembic", "psycopg[binary]", "sqlalchemy>=2,<3"]
+
+[tool.setuptools.package-data]
+backend = ["schema_ready.sql"]

@@ -4,7 +4,7 @@ Slide 03, 05–07, 11 · [State](database.md) · [Gateway internal](subscription
 
 ## Aktual
 
-[FastAPI](../backend/agent.py) mendaftarkan dua endpoint aplikasi. Keduanya lokal, tanpa sesi. `GET /health` mengembalikan 200 dan `{"status":"ok"}`. `GET /ready` mengembalikan hasil yang sama hanya jika DB dapat diakses dan pemeriksaan [skema](../backend/schema_readiness.py) lulus. Saat gagal, 503 memakai field `detail`. Proxy Vite membuang awalan `/api` sehingga `/api/health` diteruskan sebagai `/health`. Route T18 dan T19 historis hanya ada di fixture.
+[API Go](../services/cmd/api/main.go) hanya menyediakan [endpoint kesehatan T01](configuration.md#koneksi-dan-health-check). [FastAPI](../backend/agent.py) mempertahankan probe yang sama untuk kompatibilitas. Route T18 dan T19 historis hanya ada di fixture.
 
 ## Target T02, T04 dan T05
 

@@ -2,6 +2,22 @@
 
 Slide 00, 02–26 · [Kriteria per subtask](roadmap.md)
 
+## Penerimaan T01
+
+Gunakan checkout bersih dari SHA yang diperiksa, Python 3.12, Docker lokal dan Compose v2. Dari root jalankan `python scripts/check_t01.py`. Pada Windows dengan Docker Desktop gunakan Linux containers. Gunakan [referensi konfigurasi](configuration.md#pemeriksaan-sebelum-startup) untuk mengatasi konflik port.
+
+| Tahap | Bukti yang dicari |
+| --- | --- |
+| Konfigurasi | Inisialisasi checkout baru dari template, validasi registry dan alamat antarlayanan, penolakan konflik port sebelum startup, urutan dependency, jaringan internal, volume terpisah, izin worker dan dua port loopback |
+| Startup | `up --build --wait`, job keluar 0, tujuh service sehat, HTML React, health dan readiness API langsung serta melalui Nginx |
+| Isolasi | Dari worker, Broker siap. Akses langsung ke lima service lain gagal lewat nama dan IP. Tidak ada kredensial, socket Docker atau UID root |
+| Persistensi | Sisipkan satu project sintetis. Baca ulang setelah stop dan up, kemudian down dan up dengan volume yang sama. Ulangi pengecekan status dan isolasi |
+| Cleanup | Hanya project uji dan volume acaknya yang dihapus. Simpan SHA, versi Docker/Compose, output dan exit code untuk reviewer |
+
+Tanpa daemon gunakan `python scripts/check_t01.py --static`. Mode ini hanya memeriksa konfigurasi. Di cloud, uji proses lokal memeriksa perubahan readiness ketika runner atau database berhenti, migrasi ulang dan pembacaan data setelah restart PostgreSQL. **Penerimaan T01 masih menunggu hasil Docker penuh** dengan pesan `PASS T01 Docker acceptance` dan review.
+
+Jalankan `go -C services test ./...`, `go -C services vet ./...` serta `python -B -m unittest tests.test_foundation`. Uji Go mencakup deadline, dependensi gagal, payload dan route yang tidak tersedia. Uji worker mencakup kegagalan Broker, recovery, timeout dan penolakan route eksekusi.
+
 ## Jalur offline
 
 Gunakan Python 3.12 dan Git dengan history lengkap. Jalankan dari root checkout yang dapat ditulis. Baseline menjalankan suite di proses terpisah karena beberapa fixture memasang modul pengganti. Tidak memerlukan kredensial model.
@@ -28,8 +44,8 @@ Hasil checkout kandidat dan hambatan aktual ada di [laporan T00](migration.md#ha
 
 1. Setelah instalasi terkunci, jalankan `uv run --frozen python -B -m unittest tests.test_project_repos orchestrator.test_scheduler orchestrator.test_runtime_dispatch`. Periksa validasi repo, DAG, konflik file dan penghentian dispatch.
 2. Untuk unit test host, jalankan `uv run --frozen python -B -m unittest orchestrator.test_coordinator orchestrator.test_runtime` dengan tracing nonaktif. Periksa identitas import scheduler menggunakan environment yang sama. Jalankan `npm --prefix frontend test` dan `npm --prefix frontend run build`. T05 menambah tes komponen dan Playwright untuk approval, cancel, refresh, reconnect dan unduh bukti.
-3. Pada host Docker tepercaya, validasi Compose dan kedua image sesuai [deployment](deployment.md). Dengan image lokal yang dibutuhkan, `python migration/check_t26_a.py` menguji startup dan skema di project terpisah. Periksa instalasi baru, upgrade dengan baris lama, extension dan readiness setelah restart. Simpan volume drill terpisah.
-4. Untuk coordinator dan runtime gunakan image `nusa-foundation-t04-agent:latest`, checkout dengan objek Git dan input read-only. Jalankan `python -m orchestrator.check_coordinator --unit-only` dan `python -m orchestrator.check_runtime --unit-only`. Jalankan skenario terhubung hanya dengan provider palsu dan jaringan internal. Probe reviewer lama `python tests/contracts/run_t14.py connected` memakai project disposable tersendiri.
+3. Pada host Docker tepercaya, validasi Compose dan image sesuai [deployment](deployment.md). Untuk probe historis siapkan `docker build -t nusa-foundation-t04-agent .`. Dengan image lokal yang dibutuhkan, `python migration/check_t26_a.py` menguji startup dan skema di project terpisah. Periksa instalasi baru, upgrade dengan baris lama, extension dan readiness setelah restart. Simpan volume drill terpisah.
+4. Untuk coordinator dan runtime gunakan image `nusa-foundation-t04-agent:latest`, checkout dengan objek Git dan input read-only. Jalankan `python -m orchestrator.check_coordinator --unit-only` dan `python -m orchestrator.check_runtime --unit-only`. Jalankan skenario terhubung hanya dengan provider palsu dan jaringan internal. Untuk fixture web lama gunakan `docker build --target dev -t nusa-foundation-t04-frontend frontend`. Probe reviewer lama `python tests/contracts/run_t14.py connected` memakai project disposable tersendiri.
 
 ## Bukti wajib sebelum menerima fitur
 

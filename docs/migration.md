@@ -1,12 +1,12 @@
 # Laporan konsolidasi T00
 
-**T00 · MANUAL CLEANUP REQUIRED.** PR #4 mengintegrasikan restrukturisasi ke `develop@20ad95f`. PR #5 membawa tree yang sama ke `main@ae9dc32`. Owner menerima matriks reuse dan perubahan adapter CLI. PR #6 masuk ke `develop@f6468fd` dan PR #7 ke `main@489e0b9`. Kedua commit memiliki tree `594fe3e`. Lihat [status per subtask](roadmap.md#p0-konsolidasi-repo). Baseline PDF adalah `b5757ea`.
+**T00 · DONE.** PR #4 mengintegrasikan restrukturisasi ke `develop@20ad95f`. PR #5 membawa tree yang sama ke `main@ae9dc32`. Owner menerima matriks reuse dan perubahan adapter CLI. PR #6 masuk ke `develop@f6468fd` dan PR #7 ke `main@489e0b9`. Kedua commit memiliki tree `594fe3e`. Lihat [status per subtask](roadmap.md#p0-konsolidasi-repo). Baseline PDF adalah `b5757ea`.
 
 ## Sebelum dan sesudah
 
 | Area | Sebelum konsolidasi | Hasil T00 |
 | --- | --- | --- |
-| Branch | 23 termasuk 20 branch historis | 23 saat audit, dua permanen, satu fitur T00 dan 20 branch historis yang belum dihapus |
+| Branch | 23 termasuk 20 branch historis | Dua branch permanen setelah cleanup, diverifikasi sebelum T01 |
 | Dokumentasi | 24 file di docs termasuk beberapa generasi roadmap, eksperimen, spesifikasi dan folder migrasi | 16 dokumen aktif dalam satu tingkat, [arsip berversi](../archive/README.md) dan satu roadmap |
 | Implementasi | Modul Python dan harness berdampingan, beberapa import mengambil fixture sebagai sumber logic | Worker terpisah untuk scheduler, pengaturan, worktree, evaluasi, rilis dan validasi vektor. Adapter lama mengarah ke sumber yang sama |
 | Backend dan tes | Handler fixture dan tes berada di backend | Handler di tests/fixtures/routes, tes repo di tests. Compose fixture me-mount handler terpisah |
@@ -16,7 +16,7 @@
 
 ## Audit branch dan backup
 
-[Audit awal](../archive/README.md) memuat inventaris branch dan [150 commit di luar main](../archive/unique-commits.csv) pada freeze sebelumnya. Sesudah PR #4 dan #5 hanya tiga tip yang berubah. Dua puluh tip historis dan seluruh tag tetap identik. Status berikut berlaku pada snapshot sebelum PR final.
+[Audit awal](../archive/README.md) memuat inventaris branch dan [150 commit di luar main](../archive/unique-commits.csv) pada freeze sebelumnya. Sesudah PR #4 dan #5 hanya tiga tip yang berubah. Dua puluh tip historis dan seluruh tag tetap identik. Tabel berikut mencatat keputusan pada snapshot sebelum PR final.
 
 | Kelompok | Keputusan dan bukti |
 | --- | --- |
@@ -27,6 +27,8 @@
 | `pm/docs` dan `reviewer/t04` | ARCHIVE 52 perubahan PM termasuk catatan, screenshot dan stack usang. Simpan laporan reviewer di bundle |
 
 Bundle privat dengan 243 commit, 23 branch dan 16 tag memuat baseline kedua PR. Verifikasi ulang setelah perubahan tip. Bandingkan seluruh SHA terhadap manifest privat terbaru, termasuk tip fitur setelah review. Jika ada selisih, hentikan penghapusan branch terkait, klasifikasikan delta dan perbarui backup. Owner menyetujui penghapusan branch usang setelah pemeriksaan tersebut. Jangan menghapus branch permanen.
+
+**Hasil akhir T00.** PR #8 dan #9 mencatat penerimaan owner. Sebelum T01, GitHub hanya memuat `develop@3d337fa` dan `main@5dd08f9`. Kedua commit menunjuk tree `e60e844f708e6e323636e4e571d18e73ee28b353`. Restore bundle final sebelum cleanup memverifikasi 23 branch, 16 tag dan 249 commit. T01 tetap membutuhkan pengujian Docker tersendiri.
 
 ## Matriks reuse dan skip
 
@@ -58,7 +60,8 @@ Bundle privat dengan 243 commit, 23 branch dan 16 tag memuat baseline kedua PR. 
 | Drill sintetis saat PR #4 | pg_dump dan pg_restore ke DB baru, 21 tabel dengan 22 baris memiliki jumlah dan hash isi yang sama. Tidak mencakup data atau volume pengguna |
 | Dokumentasi | Validasi lokal memeriksa 16 dokumen, 25 task, 54 subtask, tanggal, dependensi serta tautan. Sembilan diagram lulus parser Mermaid 11 |
 | Restore operasional | N/A. Owner mengonfirmasi data dummy saja. Skema dan riwayat migrasi tetap wajib dipertahankan |
-| Integrasi | Checkout bersih hasil merge PR #6 lulus 75 tes Python dan 8 tes frontend, kedua build, migrasi serta validasi Compose. PR #7 mempertahankan tree yang sama |\n| Batas verifikasi | Tidak ada check run CI GitHub pada kandidat, daemon Docker atau panggilan provider live. Owner masih perlu menghapus branch usang dan menghitung ulang ref remote |
+| Integrasi | Checkout bersih hasil merge PR #6 lulus 75 tes Python dan 8 tes frontend, kedua build, migrasi serta validasi Compose. PR #7 mempertahankan tree yang sama |
+| Batas verifikasi | Tidak ada check run CI GitHub pada kandidat, daemon Docker atau panggilan provider live. Hasil cleanup ada di bagian audit branch. |
 
 Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di luar checkout. Cocokkan checksum dengan catatan tepercaya, lalu jalankan `python scripts/verify_backup.py ../Nusa-T00-final.bundle`. Pemeriksaan mencakup SHA-256, restore mirror kosong, fsck strict, ref dan jumlah commit. [Inventaris](../archive/README.md) mencatat sejarah keputusan. Untuk keputusan hapus gunakan manifest terbaru.
 
@@ -66,8 +69,8 @@ Simpan bundle dan manifest bernama sama dengan ekstensi `.bundle` dan `.json` di
 
 | Slide | Dokumen aktif | Batas |
 | --- | --- | --- |
-| 00–00.1 | [Migrasi](migration.md), [folder](folder-structure.md) | Restore Git lulus, data operasional N/A, cleanup menunggu verifikasi remote |
-| 01–02 | [Arsitektur](architecture.md), [deployment](deployment.md) | Empat layanan persisten saat ini, tujuh dituju |
+| 00–00.1 | [Migrasi](migration.md), [folder](folder-structure.md) | Restore Git lulus, data operasional N/A, cleanup remote terverifikasi |
+| 01–02 | [Arsitektur](architecture.md), [deployment](deployment.md) | Empat layanan persisten di T00, tujuh pada konfigurasi T01 |
 | 03–04 | [Database](database.md), [desain](system-design.md) | Skema 0005 dan gap audit |
 | 05–06 | [API](api-contracts.md), [alur](system-flow.md) | FastAPI lokal dan Preview dibedakan dari target |
 | 07–08 | [Gateway](subscription-gateway.md) | Bridge Python terpisah dari gateway Go |

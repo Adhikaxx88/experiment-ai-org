@@ -1,0 +1,60 @@
+# Konfigurasi T01
+
+[Mulai dari checkout baru](../README.md#mulai-dari-checkout-baru) · [Diagnosis dan restore](deployment.md) · [Uji penerimaan](testing.md#penerimaan-t01)
+
+[.env.example](../.env.example) menjadi sumber nilai awal. [Compose](../compose.yaml) membentuk alamat internal dari nama service dan port container. [Validator dokumen](../scripts/verify_docs.py) membandingkan tabel di bawah dengan template. Nama service hanya berlaku di jaringan Docker terkait.
+
+## Port dan endpoint
+
+| Service | Variabel port container | Port | Alamat internal | Akses host default |
+| --- | --- | ---: | --- | --- |
+| `web` | `NUSA_WEB_PORT` | 3179 | `http://web:3179` | [Buka web](http://127.0.0.1:3179/) |
+| `api` | `NUSA_API_PORT` | 1379 | `http://api:1379` | [Cek API](http://127.0.0.1:1379/ready) |
+| `worker` | `NUSA_WORKER_PORT` | 1437 | `http://127.0.0.1:1437` di dalam worker | Privat |
+| `broker` | `NUSA_BROKER_PORT` | 1483 | `http://broker:1483` | Privat |
+| `subscription-gateway` | `NUSA_GATEWAY_PORT` | 1589 | `http://subscription-gateway:1589` | Privat |
+| `sandbox-runner` | `NUSA_RUNNER_PORT` | 1673 | `http://sandbox-runner:1673` | Privat |
+| `postgres` | `NUSA_POSTGRES_PORT` | 5432 | `postgres:5432` melalui TCP | Privat |
+
+`NUSA_WEB_HOST_PORT` dan `NUSA_API_HOST_PORT` kosong secara default sehingga port host mengikuti port container. Hanya kedua variabel ini yang perlu diubah jika port localhost terpakai. Misalnya, `NUSA_WEB_HOST_PORT=3190` mengubah URL browser tanpa mengubah koneksi internal. Binding tetap di IPv4 `127.0.0.1`. Job `migrate` tidak membuka port.
+
+## Inisialisasi dan secret
+
+- [Generator](../scripts/init_env.py) memvalidasi template dan membuat `.env` satu kali dengan dua nilai acak independen. Pada POSIX mode file 0600. File yang sudah ada tidak ditimpa. Jangan commit `.env`, log berisi password atau hasil lengkap `docker compose config`.
+- `POSTGRES_PASSWORD` digunakan oleh Postgres dan migrasi sebagai admin. `NUSA_POSTGRES_PASSWORD` digunakan oleh migrasi dan API untuk role aplikasi. Nilai template keduanya kosong dan wajib diisi saat startup. Simpan password asli saat menggunakan ulang volume.
+- Perintah `--start` dan `--preflight` pada [skrip T01](../scripts/check_t01.py) membaca pengaturan port dari shell, lalu `.env` lokal, lalu default template, dalam urutan prioritas tersebut. Bila memakai `.env` lama, pertahankan kredensial dan tambahkan hanya variabel port yang hilang sebelum memakai Compose langsung. Skrip dapat memakai default template tanpa menyunting file lama.
+- Stack ini tidak membutuhkan API key provider, akun CLI, konfigurasi tracing atau token proxy. Fixture lama memasok pengaturan LiteLLM dan repo produknya sendiri. [Bridge opt-in](subscription-gateway.md#codex-http-bridge) memiliki siklus login terpisah. Nilai lama di `.env` tidak diteruskan ke worker.
+
+## Koneksi dan health check
+
+Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `GET /ready` mengembalikan HTTP 200 dan `{"status":"ok"}` bila siap, atau 503 jika dependensi gagal. Probe Compose berjalan setiap 5 detik dengan timeout 5 detik, 12 percobaan dan masa awal 5 detik. Kebijakan restart tujuh service adalah `unless-stopped`.
+
+| Service | Konfigurasi dan syarat siap |
+| --- | --- |
+| postgres | `POSTGRES_USER` dan `POSTGRES_DB` tetap `litellm` untuk kompatibilitas cluster. `PGPORT` mengikuti registry. `pg_isready` memeriksa koneksi TCP |
+| migrate | Menunggu Postgres sehat. `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`, `NUSA_POSTGRES_PASSWORD` dan `NUSA_POSTGRES_PORT` dipakai untuk [upgrade](../migration/upgrade.py) pada host `postgres`. Job harus keluar 0 |
+| api | `PGHOST=postgres`, `PGDATABASE=nusa`, `PGUSER=nusa`, `PGPORT` dan `PGPASSWORD` menghubungkan API dengan database aplikasi. [Query readiness](../backend/schema_ready.sql) memeriksa revisi 0005, extension dan objek skema |
+| subscription-gateway dan sandbox-runner | Menunggu migrasi selesai. Probe hanya menguji proses, tanpa login CLI atau pembuatan workspace |
+| broker | Menunggu kedua service sehat dan memeriksa `/ready` melalui `GATEWAY_URL` dan `RUNNER_URL` |
+| worker | Memeriksa `BROKER_ADDRESS` lewat HTTP. Health server hanya mendengarkan loopback di dalam container |
+| web | Menunggu API dan worker sehat. Nginx menyajikan React di `/` dan meneruskan `/api/health` serta `/api/ready` ke `API_ADDRESS` tanpa awalan `/api`. Probe memakai `/api/ready` |
+
+Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web dan menghubungi API melalui host. Hentikan web Compose terlebih dahulu bila memakai port yang sama. `NUSA_DEV_API_URL` hanya untuk override proxy Vite pada fixture historis. Image web T01 menggunakan Nginx.
+
+## Jaringan dan volume
+
+| Jaringan | Anggota | Batas |
+| --- | --- | --- |
+| `edge` | web, api | Bridge untuk kedua port loopback |
+| `database` | postgres, migrate, api | Internal |
+| `dispatch` | worker, broker | Internal |
+| `provider` | broker, subscription-gateway | Internal |
+| `sandbox` | broker, sandbox-runner | Internal |
+
+Nama project default adalah `nusa-t01`. Volume `postgres_pgvector_data` terikat pada project dan terpasang di `/var/lib/postgresql/data`. Mengganti project memilih volume lain. Hentikan stack tanpa menghapus volume untuk mempertahankan data. Web memiliki tmpfs sementara 16 MiB di `/tmp`. Service aplikasi menggunakan UID/GID 65532, filesystem read-only, seluruh capability dilepas dan `no-new-privileges`. Worker tidak mendapat mount, socket Docker atau akses langsung ke database, gateway, runner maupun jaringan bisnis.
+
+## Pemeriksaan sebelum startup
+
+`python scripts/check_t01.py --preflight` memeriksa hasil render Compose, port valid dan unik, pemetaan host, URL, dependency, volume dan jaringan. Skrip mencoba bind kedua port publik dan langsung melepaskannya. Hentikan stack yang masih aktif atau pilih override host bila terpakai. Mode `--start` mengulang pemeriksaan sebelum build. Docker memeriksa binding lagi ketika membuat container. Mode `--static` hanya memvalidasi konfigurasi.
+
+Uji penerimaan tanpa argumen membuat `.env` sementara dari template dan menggunakan project acak. Untuk menghindari benturan tanpa mengubah registry, atur kedua override host melalui shell bila perlu. Pengujian ini tidak membaca kredensial `.env` pengembangan.

@@ -1,4 +1,4 @@
-"""Verify D97 using the production volume definition and cached agent image.
+"""Verify D97 using the legacy fixture volume definition and cached agent image.
 
 T38-a should archive repositories from this Compose project's product_repos
 named volume at NUSA_PROJECT_REPO_ROOT. Back up relative registry mappings
@@ -79,7 +79,7 @@ def run(command, *, env=None, source=None, capture=False):
 def main():
     project = f"nusa-t25a-{uuid4().hex[:12]}"
     compose = [
-        "docker", "compose", "-p", project, "-f", "compose.yaml",
+        "docker", "compose", "-p", project,
         "-f", "docker/fixtures/t25-a.compose.yaml",
     ]
     env = os.environ.copy()
@@ -111,7 +111,7 @@ def main():
     print(f"Compose project: {project}", flush=True)
     try:
         dc("up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "30", "agent")
-        dc("exec", "-T", "agent", "python", "-B", "-m", "unittest", "-v", "backend.test_project_repos")
+        dc("exec", "-T", "agent", "python", "-B", "-m", "unittest", "-v", "tests.test_project_repos")
         first_container = container_id()
         initial = snapshot("seed")
         assert initial["root"] == "/var/lib/nusagent/project-repos"
