@@ -22,4 +22,4 @@ Slide 01, 03–18 · **Target** · [Alur](system-flow.md) · [Kontrak HTTP](api-
 
 Satu case bisa menghasilkan satu run yang berisi banyak task. Setiap percobaan memiliki identitas tersendiri. Retry terhadap satu tindakan memakai kunci idempotensi yang sama. Koreksi atas aksi yang sudah terjadi memerlukan permintaan baru. Trace mengikat ID run, task, actor, aksi dan versi policy. Status terminal mensyaratkan hasil aktual dan bukti wajib.
 
-**Batas implementasi.** Tipe lama [contracts](../contracts/__init__.py) baru mencakup Subtask, Attempt dan RunRecord. Operasi bisnis API Go, outbox persisten, registry serta kontrak baru masih menunggu T02–T10. Lihat [matriks migrasi](migration.md).
+**Batas implementasi.** T02 mempertahankan [tipe fixture lama](../contracts/__init__.py) dan memakai [kontrak v1](api-contracts.md) untuk [store dan outbox](database.md). Endpoint bisnis, dispatch, audit serta otorisasi runtime masih menunggu integrasi. Lihat [matriks migrasi](migration.md).

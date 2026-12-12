@@ -7,7 +7,7 @@ Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desa
 | 1 | [Migrasi](migration.md) dan [roadmap](roadmap.md) | Apa yang berubah, apa yang masih perlu diuji, kapan task diterima? |
 | 2 | [Arsitektur](architecture.md) dan [struktur folder](folder-structure.md) | Di mana komponen berjalan dan siapa yang memegang kode? |
 | 3 | [Desain sistem](system-design.md) dan [alur](system-flow.md) | Bagaimana case menjadi hasil terverifikasi? |
-| 4 | [Database](database.md) dan [kontrak API](api-contracts.md) | Apa yang persisten dan apa yang ditukar antarlayanan? |
+| 4 | [Database](database.md) dan [kontrak API](api-contracts.md) | Bagaimana T02 menyimpan data dan memvalidasi [kontrak v1](../contracts/v1/contracts.schema.json)? |
 | 5 | [AI Organization](ai-organization.md), [governance](ai-governance.md) dan [gateway](subscription-gateway.md) | Siapa mengerjakan, mengizinkan dan membatasi tindakan? |
 | 6 | [Benchmark](benchmark.md) dan [pengujian](testing.md) | Bukti apa yang sah untuk evaluasi dan penerimaan? |
 | 7 | [Konfigurasi](configuration.md) | Port, alamat, variabel environment, secret dan volume apa yang digunakan? |

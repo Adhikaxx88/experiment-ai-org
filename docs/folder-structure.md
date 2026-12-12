@@ -1,8 +1,8 @@
-# Struktur repo pada T01
+# Struktur repo pada T02
 
 Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](roadmap.md#pembagian-tugas)
 
-## Checkout T01
+## Checkout T02
 
 | Path | Fungsi | Penanggung jawab |
 | --- | --- | --- |
@@ -10,8 +10,9 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 | `pyproject.toml`, `uv.lock` | Dependency Python 3.12 dan revisi Deep Agents | Foundation |
 | `frontend/` | Vite, React, TypeScript, Tailwind, aset, Preview dan client fixture | Frontend |
 | `backend/` | FastAPI, DB, model, pemeriksaan skema dan repositori produk | Backend |
-| `contracts/`, `migration/` | Dataclass lintas modul, Alembic, SQL, probe upgrade | Foundation |
+| `contracts/`, `migration/` | Skema v1, generator, tipe TypeScript, dataclass lama, Alembic dan probe upgrade | Foundation |
 | `services/cmd/`, `services/internal/health/` | Empat entry point Go dan handler health/readiness | Foundation |
+| `services/internal/contracts/`, `services/internal/store/`, `worker/contracts/` | Validasi, tipe Go dan Python, transaksi dan outbox | Foundation |
 | `worker/service.py` | Proses Python dan probe ke Broker | Foundation |
 | `worker/orchestrator/` | Scheduler LangGraph dan pengaturan runtime | Orchestrator |
 | `worker/executor/`, `worker/evaluators/` | Worktree dan pemeriksaan kualitas | Executor |
@@ -30,7 +31,7 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 
 ## Target lanjutan
 
-- T02–T04 melengkapi API dengan `api/`, `store/` dan `evidence/` di bawah `services/internal/`.
+- T03–T04 melengkapi API dengan `api/` dan `evidence/` di bawah `services/internal/`.
 - T06–T11 melengkapi gateway, Broker dan runner dengan provider, kuota, policy, identity, registry, approval dan adapter.
 - T12–T17 melengkapi routing, graph komunikasi, domain pack, checkpoint, release, recovery, KB dan learning. Folder Python lama tetap dibutuhkan oleh fixture sampai paritas teruji.
 - T18–T24 memisahkan adapter, domain, evaluasi, eksperimen dan tes end-to-end. Tidak ada service aktif yang diwakili folder kosong.

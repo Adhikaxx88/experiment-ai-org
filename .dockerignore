@@ -7,6 +7,7 @@
 !migration/
 !services/
 !worker/
+!contracts/v1/contracts.schema.json
 **/__pycache__/
 **/.env*
 **/*.pyc

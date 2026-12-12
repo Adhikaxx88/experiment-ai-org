@@ -23,6 +23,15 @@ Gunakan satu baris per skenario. Mulai dari task paling awal yang masih menunggu
 
 Setelah M06–M08, periksa `git diff --check` dan `git status --short` agar tidak ada edit uji tertinggal. [Hentikan stack dev](deployment.md#mode-development) tanpa menghapus volume.
 
+## T02 · Kontrak dan migrasi
+
+Gunakan checkout bersih dengan Docker Desktop Linux containers. Catat SHA, versi Docker dan exit code. Gunakan project uji terpisah dan data sintetis. Hentikan bila hasil aktual berbeda.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T02 | T02-M01 | Kontrak dalam image worker | Dari root repo jalankan `docker build -f docker/python.Dockerfile --target worker -t nusa-t02-contract-test .` lalu `docker run --rm --network none --entrypoint python nusa-t02-contract-test -c "from worker.contracts import validate, generated; validate('Version','1.0'); print(generated.Case.__name__)"` | Exit 0 dan Case tercetak tanpa mount, jaringan atau kredensial. | | PENDING MANUAL VERIFICATION |
+| T02 | T02-M02 | Migrasi 0006 dan readiness dalam stack Docker | Dari checkout yang sama jalankan `py -3.12 scripts/check_t01.py` pada Windows atau `python3 scripts/check_t01.py` pada Linux. | Job migrasi selesai, API siap pada 0006, marker bertahan sesudah restart, project uji dibersihkan dan muncul PASS T01 Docker acceptance dengan exit 0. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

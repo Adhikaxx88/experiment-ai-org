@@ -60,3 +60,24 @@ Hasil checkout kandidat dan hambatan aktual ada di [laporan T00](migration.md#ha
 | End-to-end | Satu dan banyak task, deny, approval, stop, restart, order USD 800 | Satu receipt yang cocok dengan hasil baca ulang dan audit UI |
 
 Simpan SHA, command, exit code, jumlah tes, environment dan batasan pada PR. Tanpa bukti, acceptance tetap terbuka.
+
+## Penerimaan T02
+
+Gunakan checkout bersih, Python 3.12, Node 24, Go 1.26 dan PostgreSQL 16 dengan pgvector serta btree_gist. Jalankan sebagai pengguna non-root. Siapkan binary klien dan server PostgreSQL di PATH serta port loopback 18026 yang kosong untuk probe FastAPI. Jangan menjalankan probe database langsung pada cluster pengguna.
+
+```sh
+uv sync --locked --no-dev
+npm --prefix frontend ci
+python contracts/generate.py --check
+uv run --frozen python -B -m unittest tests.test_t02 tests.test_project_repos
+frontend/node_modules/.bin/tsc --noEmit --strict --module esnext --moduleResolution bundler --resolveJsonModule --allowImportingTsExtensions --target es2022 tests/t02/check.ts
+node tests/t02/check.ts
+go -C services test -count=1 -race ./...
+go -C services vet ./...
+go -C services build ./...
+bash scripts/check_t02.sh probe
+bash scripts/check_t02.sh store
+python scripts/verify_docs.py
+```
+
+Mode store mengaktifkan tes integrasi Go yang dilewati oleh go test biasa. Setiap mode membuat cluster sementara terpisah dengan password acak. Mode probe menguji instalasi kosong, upgrade dengan data dan adopsi, penolakan skema cacat, replay serta restart API. Mode store menguji 16 permintaan paralel per jenis, konflik payload dan versi, FK lintas scope, rollback saat outbox gagal, klaim ulang dan ACK kedaluwarsa, persistensi HOLD setelah restart PostgreSQL serta perbandingan restore. Tambahkan tes regresi pada bagian sebelumnya. Untuk Docker gunakan [checklist bersama](manual-verification.md#t02--kontrak-dan-migrasi).

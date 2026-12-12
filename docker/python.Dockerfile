@@ -4,6 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 FROM base AS worker
 COPY worker/__init__.py worker/service.py ./worker/
+COPY worker/contracts/ ./worker/contracts/
+COPY contracts/v1/contracts.schema.json ./contracts/v1/
 USER 65532:65532
 ENTRYPOINT ["python", "-m", "worker.service"]
 

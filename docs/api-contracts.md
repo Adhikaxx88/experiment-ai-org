@@ -6,7 +6,15 @@ Slide 03, 05–07, 11 · [State](database.md) · [Gateway internal](subscription
 
 [API Go](../services/cmd/api/main.go) hanya menyediakan [endpoint kesehatan T01](configuration.md#koneksi-dan-health-check). [FastAPI](../backend/agent.py) mempertahankan probe yang sama untuk kompatibilitas. Route T18 dan T19 historis hanya ada di fixture.
 
-## Target T02, T04 dan T05
+## Kontrak v1 T02
+
+[Sumber JSON Schema](../contracts/v1/contracts.schema.json) memakai Draft 2020-12. Ubah skema lebih dulu lalu jalankan `python contracts/generate.py` dengan gofmt di PATH. Commit hasil [Go](../services/internal/contracts/generated.go), [Python](../worker/contracts/generated.py), [TypeScript](../contracts/v1/generated.ts) dan salinan skema yang disematkan Go. Jangan mengedit hasil generator. Tambah versi baru bila perubahan memutus kompatibilitas.
+
+Kelima record di [contoh lintas bahasa](../tests/t02/records.json) bersifat tertutup. Semua field wajib. Gunakan `contracts.Decode` untuk JSON mentah di Go, `worker.contracts.validate` dan [valid](../contracts/v1/validate.ts) untuk nilai JSON yang sudah diparsing. Validasi sebelum menyimpan atau memakai tipe. Batas masuk harus menolak nama field ganda sebelum parsing menghilangkannya. Tipe saja tidak memeriksa input.
+
+ID internal memakai UUID huruf kecil. Nilai uang memakai sen USD bulat dalam rentang aman JavaScript. Argumen operasi merujuk input lewat input_refs dan memakai amount_cents nol untuk operasi tanpa nilai uang. Batasi input ke referensi publik yang sah. Evaluator membaca kunci jawaban dari sumber privat terpisah. Jangan menyalin oracle ke goal, referensi publik, prompt, DB operasional, atau outbox. Skema menolak field tambahan tetapi tidak dapat mendeteksi rahasia dalam teks bebas.
+
+## Target T04 dan T05
 
 API Go memakai prefix `/api/v1`, sesi lokal terautentikasi, izin sesuai project, validasi OpenAPI dan rate limit. Client TypeScript dihasilkan dari kontrak bersama. Sesuaikan aturan proxy ketika API baru mempertahankan prefix. PDF menetapkan operasi berikut. Bentuk JSON adalah contoh pemetaan, belum skema final.
 
@@ -25,21 +33,22 @@ T04 menetapkan path final kontrol, CRUD, bentuk cursor, mekanisme sesi dan respo
 
 ```json
 {
+  "schema_version": "1.0",
   "case_id": "case-20",
   "goal": "Pesan 20 kursi hitam",
   "domain": "customer_ops",
   "owner": "owner-a",
-  "scope": {"project": "A", "stores": ["Store A"]},
+  "scope": {"project": "10000000-0000-4000-a000-000000000001", "resources": ["store-a"]},
   "risk": "consequential",
   "input_refs": ["quote-7"],
-  "limits": {"business_usd": 900, "max_requests": 10},
+  "limits": {"business_cents": 90000, "max_requests": 10},
   "success_criteria": ["jumlah, warna dan harga terverifikasi"],
   "evidence": ["receipt", "read_back"]
 }
 ```
 
 ```json
-{"run_id":"run-20","status":"QUEUED"}
+{"run_id":"20000000-0000-4000-a000-000000000002","status":"QUEUED"}
 ```
 
 Nilai owner dari client wajib dicocokkan dengan identitas sesi. Oracle benchmark tidak ada di input. Kontrak Task menyimpan ID, objective, done_when, depends_on, capability, workspace dan attempt limit. ActionRequest membawa actor, tool, resource, args dan idempotency_key.
@@ -49,7 +58,7 @@ Nilai owner dari client wajib dicocokkan dengan identitas sesi. Oracle benchmark
 ```text
 id: 17
 event: run.status
-data: {"run_id":"run-20","status":"WAITING_APPROVAL","approval_id":"ap-7"}
+data: {"run_id":"20000000-0000-4000-a000-000000000002","status":"WAITING_APPROVAL","approval_id":"ap-7"}
 
 ```
 

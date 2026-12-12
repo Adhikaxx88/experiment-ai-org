@@ -2,7 +2,7 @@
 
 Slide 03–04, 08, 16–17 · [Source migrasi](../migration/versions/) · [Startup](deployment.md)
 
-## Skema aktual pada revisi 0005
+## Fondasi yang dipertahankan dari 0005
 
 Postgres memisahkan database `nusa` dari `litellm`. Diagram pertama menunjukkan relasi aplikasi di `nusa.public`. Kolom dipilih untuk memperlihatkan identitas dan referensi.
 
@@ -74,7 +74,7 @@ erDiagram
 | 0004 | Batch integrasi, parent batch dan urutan anggota |
 | 0005 | Adopsi tabel KB, hasil web dan gateway. Validasi skema lama dan perluasan ledger reservasi |
 
-## Transisi target
+## Transisi run T02
 
 ```mermaid
 stateDiagram-v2
@@ -97,6 +97,18 @@ stateDiagram-v2
     FAILED --> [*]
 ```
 
-Status `public.runs` saat ini dibatasi ke `queued`, `running`, `succeeded`, `failed` dan `cancelled`. Transisi target di atas merupakan rancangan. T02 harus memetakan status lama, menambah case, identity, policy, approval, lease, receipt, outbox transaksional, event, evidence dan benchmark run dengan scope, FK dan kunci unik. T03 menyimpan event append-only dengan sequence per run. Simpan file besar di volume privat beserta checksum, owner, tipe dan batas retensi.
+## State persisten 0006
 
-**Strategi migrasi.** Foundation mengaudit relasi, extension, ledger serta kompatibilitas data sebelum menambah 0006+. Uji DB baru dan salinan 0005 yang berisi data. Bandingkan jumlah baris, FK, trigger, dimensi dan idempotensi request. Gunakan restore yang sudah diuji untuk rollback yang berisiko kehilangan data. Jangan panggil `kb.fixture.initialize` pada DB aplikasi.
+[DDL](../migration/versions/0006_contract_state.up.sql) · [Transaksi Go](../services/internal/store/store.go) · [Pemulihan](migration.md#audit-t02)
+
+| Relasi | Aturan |
+| --- | --- |
+| Projects, cases, runs | Proyek tanpa repo memakai NULL. Resolver Git menolaknya. Satu case per project dan case_id terhubung ke satu run melalui FK majemuk yang diperiksa saat commit. Run lama tetap ada tanpa case buatan. |
+| Runs dan subtasks | `runs.status` tetap huruf kecil. `succeeded` berarti COMPLETED. Tiga status tambahan ialah waiting_approval, stopping dan needs_review. Store mengunci baris dan memeriksa state_version. Brief v1 dan dependensi hanya merujuk task yang sudah ada di run yang sama. |
+| Action requests dan keputusan | Aktor aktif dalam project, resource dalam scope, FK ke task dan policy berversi. REQUIRE_APPROVAL menyimpan HOLD 15 menit, hash SHA-256 atas request dan versi policy, lalu WAITING_APPROVAL dalam transaksi yang sama. Ini hanya pencatatan, tanpa izin atau eksekusi bisnis. |
+| Lease, receipt dan kuota | Lease memiliki generation dan expiry. Satu receipt per aksi. View run_quota_holds menghubungkan reservasi ledger lama lewat run. |
+| Event, evidence dan benchmark | Hanya tabel dengan FK, sequence unik, referensi dan metadata. Audit, penulisan artefak serta runner berada di luar T02. Kunci jawaban tetap di evaluator. |
+
+**Idempotensi.** Kunci run berlaku per project dan owner. Kunci aksi berlaku per run. Request identik mengembalikan ID yang sama, termasuk setelah koneksi putus. Perubahan payload atau versi konfigurasi dengan kunci sama menimbulkan konflik. Pembuatan run, permintaan aksi dan keputusan masing-masing menulis [outbox](../services/internal/store/outbox.go) dalam transaksi yang sama. Kegagalan membatalkan seluruh transaksi terkait.
+
+**Pengiriman.** Klaim memakai SKIP LOCKED dan token lease 30 detik. ACK lama ditolak. Retry memakai jeda 1–256 detik. Pengiriman bisa berulang setelah lease kedaluwarsa, sehingga konsumen wajib melakukan deduplikasi berdasarkan ID pesan. Pesan hanya memuat referensi. Jangan menyimpulkan bahwa tool sudah dijalankan dari keberadaan pesan.
