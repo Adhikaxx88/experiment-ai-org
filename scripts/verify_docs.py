@@ -15,7 +15,7 @@ DOCS = ROOT / "docs"
 EXPECTED = set("""
 README roadmap architecture system-design system-flow folder-structure database
 api-contracts ai-organization ai-governance subscription-gateway benchmark
-development-guide testing deployment migration configuration
+development-guide testing deployment migration configuration manual-verification
 """.split())
 
 
