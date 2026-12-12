@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/evidence"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/health"
 	_ "github.com/lib/pq"
 )
@@ -23,6 +24,14 @@ func main() {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(4)
+	audit, err := evidence.Open(db)
+	if err != nil {
+		log.Fatal("private evidence storage unavailable")
+	}
+	defer audit.Close()
+	if audit.Probe() != nil {
+		log.Fatal("private evidence storage not writable")
+	}
 	health.Run(func(ctx context.Context) bool {
 		var ready bool
 		return db.QueryRowContext(ctx, string(query)).Scan(&ready) == nil && ready

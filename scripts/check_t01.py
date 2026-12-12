@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from uuid import uuid4
 
 if __package__:
@@ -72,6 +73,12 @@ def check_host_ports(services):
 def validate_sources(name, service, dev):
     allowed = DEV_BINDS.get(name, {}) if dev else {}
     mounts = service.get("volumes", [])
+    if name == "api":
+        private = [m for m in mounts if m.get("type") == "volume"]
+        check(len(private) == 1 and private[0]["source"] == "evidence_private"
+              and private[0]["target"] == "/evidence" and not private[0].get("read_only")
+              and not private[0].get("volume", {}).get("nocopy"), "Invalid private evidence mount")
+        mounts = [m for m in mounts if m not in private]
     check(len(mounts) == len(allowed), f"Unexpected mount count on {name}")
     for relative, target in allowed.items():
         path = ROOT / relative
@@ -133,7 +140,12 @@ def validate(config, dev=False):
           and not any(services["worker"].get(k) for k in
                       ("secrets", "configs", "devices", "extra_hosts", "volumes_from", "pid")),
           "Worker may only connect to the broker")
-    check(set(config["volumes"]) == {"postgres_pgvector_data"}, "Unexpected volume")
+    check(set(config["volumes"]) == {"postgres_pgvector_data", "evidence_private"}, "Unexpected volume")
+    check(config["volumes"]["evidence_private"] == {"name": config["name"] + "_evidence_private"},
+          "Refusing shared evidence volume")
+    api = services["api"]["environment"]
+    check(api["NUSA_ARTIFACT_DIR"] == "/evidence/data" and 1 <= int(api["NUSA_RETENTION_DAYS"]) <= 3650,
+          "Invalid evidence configuration")
     volume = config["volumes"]["postgres_pgvector_data"]
     check(volume == {"name": config["name"] + "_postgres_pgvector_data"},
           "Refusing a non-project or external database volume")
@@ -202,6 +214,37 @@ def verify_stack(dc, ports, dev):
                       else json.loads(body) == {"status": "ok"}), f"Failed {service} {path}")
             finally:
                 conn.close()
+
+    # The API probes writability on startup. Verify exclusive project-volume
+    # ownership and a real worker -> broker -> gateway span across containers.
+    for name in sorted(CORE):
+        mounts = json.loads(subprocess.check_output([
+            "docker", "inspect", "-f", "{{json .Mounts}}", dc("ps", "-q", name)
+        ], text=True))
+        private = [m for m in mounts if m.get("Name", "").endswith("_evidence_private")]
+        check(len(private) == int(name == "api"), f"Unexpected evidence volume on {name}")
+        if private:
+            check(private[0]["Destination"] == "/evidence" and private[0]["RW"], "Wrong evidence mount")
+    trace = uuid4().hex
+    dc("exec", "-T", "worker", "python", "-c", """
+import http.client, os, sys
+conn = http.client.HTTPConnection("127.0.0.1", int(os.environ["PORT"]), timeout=6)
+conn.request("GET", "/ready", headers={"traceparent": "00-"+sys.argv[1]+"-1234567890abcdef-01"})
+response = conn.getresponse()
+assert response.status == 200 and response.getheader("traceparent").split("-")[1] == sys.argv[1]
+response.read()
+""", trace)
+    for name in ("worker", "broker", "subscription-gateway", "sandbox-runner"):
+        container = dc("ps", "-q", name)
+        for _ in range(10):
+            logs = subprocess.check_output(["docker", "logs", "--tail", "40", container],
+                                           stderr=subprocess.STDOUT, text=True)
+            if trace in logs:
+                break
+            time.sleep(0.2)
+        else:
+            raise RuntimeError(f"Missing private trace on {name}")
+    print("PASS T03 private volume and local trace", flush=True)
 
     blocked = {}
     for name in sorted(CORE - {"worker", "broker"}):

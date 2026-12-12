@@ -7,6 +7,8 @@ ENV CGO_ENABLED=0
 COPY services/cmd/${SERVICE}/ ./cmd/${SERVICE}/
 COPY services/internal ./internal
 
+RUN mkdir -p /evidence/data && chmod 0700 /evidence/data && chown 65532:65532 /evidence/data
+
 FROM modules AS dev
 ENV HOME=/tmp GOPROXY=off GOTOOLCHAIN=local GOCACHE=/tmp/go-cache GOMAXPROCS=2 SERVICE=${SERVICE}
 COPY backend/schema_ready.sql ./backend/schema_ready.sql
@@ -20,6 +22,7 @@ RUN go build -buildvcs=false -mod=readonly -trimpath -o /service "./cmd/${SERVIC
 FROM scratch
 WORKDIR /app
 COPY --from=build /service /service
+COPY --from=build --chown=65532:65532 /evidence/ /evidence/
 COPY backend/schema_ready.sql ./backend/schema_ready.sql
 USER 65532:65532
 ENTRYPOINT ["/service"]

@@ -32,6 +32,15 @@ Gunakan checkout bersih dengan Docker Desktop Linux containers. Catat SHA, versi
 | T02 | T02-M01 | Kontrak dalam image worker | Dari root repo jalankan `docker build -f docker/python.Dockerfile --target worker -t nusa-t02-contract-test .` lalu `docker run --rm --network none --entrypoint python nusa-t02-contract-test -c "from worker.contracts import validate, generated; validate('Version','1.0'); print(generated.Case.__name__)"` | Exit 0 dan Case tercetak tanpa mount, jaringan atau kredensial. | | PENDING MANUAL VERIFICATION |
 | T02 | T02-M02 | Migrasi 0006 dan readiness dalam stack Docker | Dari checkout yang sama jalankan `py -3.12 scripts/check_t01.py` pada Windows atau `python3 scripts/check_t01.py` pada Linux. | Job migrasi selesai, API siap pada 0006, marker bertahan sesudah restart, project uji dibersihkan dan muncul PASS T01 Docker acceptance dengan exit 0. | | PENDING MANUAL VERIFICATION |
 
+## T03 · Volume dan tracing
+
+Catat SHA dan versi Docker. Gunakan checkout bersih, Docker Linux containers dan port kosong. Skrip memakai project sementara dengan data sintetis dan membersihkannya sesudah pengujian.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T03 | T03-M01 | Volume bukti privat dan trace pada image default | Jalankan `python scripts/check_t01.py` dari root repo. Periksa keluaran awal serta setelah stop/up dan down/up. | Exit 0. Tiga kali muncul PASS T03 private volume and local trace. Hanya API memasang volume bukti dan berhasil menulis sebagai non-root. Trace worker sampai di Broker, gateway dan runner. | | PENDING MANUAL VERIFICATION |
+| T03 | T03-M02 | Isolasi bukti dan trace pada overlay development | Jalankan `python scripts/check_t01.py --dev` dari root repo. Periksa keluaran setelah kedua siklus restart. | Exit 0. Tiga kali muncul PASS T03 private volume and local trace. Bind mount dev tidak menutupi volume privat atau memutus propagasi trace. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

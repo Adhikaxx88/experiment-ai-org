@@ -81,3 +81,20 @@ python scripts/verify_docs.py
 ```
 
 Mode store mengaktifkan tes integrasi Go yang dilewati oleh go test biasa. Setiap mode membuat cluster sementara terpisah dengan password acak. Mode probe menguji instalasi kosong, upgrade dengan data dan adopsi, penolakan skema cacat, replay serta restart API. Mode store menguji 16 permintaan paralel per jenis, konflik payload dan versi, FK lintas scope, rollback saat outbox gagal, klaim ulang dan ACK kedaluwarsa, persistensi HOLD setelah restart PostgreSQL serta perbandingan restore. Tambahkan tes regresi pada bagian sebelumnya. Untuk Docker gunakan [checklist bersama](manual-verification.md#t02--kontrak-dan-migrasi).
+
+## Penerimaan T03
+
+Siapkan toolchain [T02](#penerimaan-t02). Jalankan dari checkout bersih tanpa akun provider.
+
+```sh
+python -B -m unittest tests.test_telemetry tests.test_foundation
+go -C services test -count=1 -race ./...
+bash scripts/check_t02.sh probe
+bash scripts/check_t02.sh evidence
+python scripts/check_t01.py --static
+python scripts/verify_docs.py
+```
+
+Mode evidence mencakup store T02 dan mengaktifkan [tes audit](../services/internal/evidence/evidence_test.go) serta [HTTP worker ke gateway](../services/internal/health/trace_test.go) yang dilewati suite Go biasa. Tes memakai cluster dan direktori privat sementara. Verifikasi tujuh event dengan satu trace, HOLD dan DENY, delapan start paralel, rollback receipt, replay dan hasil berbeda, kegagalan evaluator, akses auditor dan pencabutan, isolasi lintas project, redaction, symlink dan checksum rusak. Proses baru membaca ulang setelah restart PostgreSQL. Restore membandingkan tabel database. Simpan file privat terpisah saat backup.
+
+Mode probe menguji upgrade dengan event 0006, adopsi, replay dan instalasi kosong. Verifikasi daemon Docker mengikuti [checklist T03](manual-verification.md#t03--volume-dan-tracing).

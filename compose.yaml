@@ -62,10 +62,14 @@ services:
       dockerfile: docker/go.Dockerfile
       args: {SERVICE: api}
     networks: [edge, database]
+    volumes:
+      - evidence_private:/evidence
     ports:
       - "127.0.0.1:${NUSA_API_HOST_PORT:-${NUSA_API_PORT}}:${NUSA_API_PORT}"
     environment:
       PORT: ${NUSA_API_PORT:?Set ports from .env.example}
+      NUSA_ARTIFACT_DIR: /evidence/data
+      NUSA_RETENTION_DAYS: ${NUSA_RETENTION_DAYS:-30}
       PGHOST: postgres
       PGPORT: *db-port
       PGDATABASE: nusa
@@ -155,3 +159,4 @@ networks:
 
 volumes:
   postgres_pgvector_data:
+  evidence_private:
