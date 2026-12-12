@@ -2,7 +2,7 @@ name: nusa-codex-pilot
 services:
   codex-endpoint:
     build:
-      context: ../../gateway/codex_pilot
+      context: ../../benchmarks/pilot/bridge
     environment:
       CODEX_HOME: /codex-home
       NUSA_CODEX_TOKEN_FILE: /run/secrets/codex_pilot_token
@@ -22,7 +22,7 @@ services:
   swe-runner:
     profiles: ["bench"]
     build:
-      context: ../../bench/codex_pilot
+      context: ../../benchmarks/pilot/runner
       target: runner
     depends_on:
       codex-endpoint:

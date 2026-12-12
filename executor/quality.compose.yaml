@@ -26,4 +26,4 @@ services:
   probe:
     entrypoint: ["python", "-B", "-u", "-m", "executor.quality_probe"]
     volumes:
-      - ../../gateway/gateway:/project/gateway:ro
+      - ../gateway:/project/gateway:ro

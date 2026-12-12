@@ -25,6 +25,7 @@ services:
         - ./orchestrator:/project/orchestrator:ro
         - ./contracts:/project/contracts:ro
         - ${T17_KB:?}:/project/kb:ro
+        - ${T17_KB:?}/../worker:/project/worker:ro
         - ./gateway:/project/gateway:ro
         - ./executor:/project/executor:ro
     entrypoint: ["python", "-B", "-m", "kb.provider"]

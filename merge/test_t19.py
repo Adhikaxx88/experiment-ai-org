@@ -17,8 +17,8 @@ from merge.t19 import merge_artifacts, nested_calculator_check
 ROOT = Path(__file__).resolve().parent
 PINS = {
     "contracts": "0d11e3b93eed725bd6ca70b21d64a0f0a2a58274",
-    "executor": "88eabbad0eecd598bdd999e24e187e08d7e85f54",
-    "gateway": "70d186167e2acfa7f3c777f09a0d71c4adba62b1",
+    "executor": "6cf4e046ca7c2177d0276a4d372bd960009d622b",
+    "gateway": "2acca083d65f1cfed265b4008b3dca990f315be1",
 }
 
 

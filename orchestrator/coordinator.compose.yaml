@@ -23,6 +23,7 @@ services:
         LANGSMITH_TRACING: "false"
       volumes:
         - ${T14_ORCHESTRATOR:?}:/project/orchestrator:ro
+        - ${T14_ORCHESTRATOR:?}/../worker:/project/worker:ro
         - ./contracts:/project/contracts:ro
         - ./gateway:/project/gateway:ro
         - ./executor:/project/executor:ro

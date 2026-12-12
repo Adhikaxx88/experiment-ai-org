@@ -13,6 +13,13 @@ SUITES = (
     "kb.test_runtime_web",
     "kb.test_web_fixture",
     "orchestrator.test_fixture",
+    "merge.test_t15",
+    "merge.test_t19",
+    "control.test_t16",
+    "tests.pilot.test_server",
+    "tests.pilot.test_run",
+    "tests.pilot.test_integration",
+    "tests.test_layout",
 )
 
 
