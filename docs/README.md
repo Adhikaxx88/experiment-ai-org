@@ -1,47 +1,22 @@
-# Panduan dokumentasi Nusa
+# Panduan Nusa
 
-Baca dari atas untuk memahami stack lokal, fixture, dan spesifikasi yang sudah diperiksa. Nama dokumen lama dipertahankan agar tautan dan riwayat Git tetap bisa diikuti.
+Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desain** adalah *Nusa AI Organization Visual Master Plan Migration First*, slide 00–27. Pembagian subtask dan jadwal sampai 10 Februari 2027 adalah rencana pelaksanaan tim.
 
-Mulai dari [roadmap dan pembagian tugas T00–T24](roadmap.md) serta [konsolidasi T00](migration/README.md). Nomor step lama mengacu pada [arsip 14 langkah](archive/roadmap-14-step.md). [Eksperimen Foundation](archive/SPIKES.md) menyimpan hasil historis.
+| Urutan | Bacaan | Pertanyaan yang dijawab |
+| --- | --- | --- |
+| 1 | [Migrasi](migration.md) dan [roadmap](roadmap.md) | Apa yang berubah, apa yang menghalangi T01, kapan task diterima? |
+| 2 | [Arsitektur](architecture.md) dan [struktur folder](folder-structure.md) | Di mana komponen berjalan dan siapa yang memegang kode? |
+| 3 | [Desain sistem](system-design.md) dan [alur](system-flow.md) | Bagaimana case menjadi hasil terverifikasi? |
+| 4 | [Database](database.md) dan [kontrak API](api-contracts.md) | Apa yang persisten dan apa yang ditukar antarlayanan? |
+| 5 | [AI Organization](ai-organization.md), [governance](ai-governance.md) dan [gateway](subscription-gateway.md) | Siapa mengerjakan, mengizinkan dan membatasi tindakan? |
+| 6 | [Benchmark](benchmark.md) dan [pengujian](testing.md) | Bukti apa yang sah untuk evaluasi dan penerimaan? |
+| 7 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana bekerja, menguji, merilis dan memulihkan? |
 
-## Urutan baca
+## Membaca status
 
-| Dokumen | Isi dan padanan topik |
-| --- | --- |
-| [konsep.md](konsep.md) | Gambaran produk, batas Preview dan konsep multi-agent. Menempati topik 01-overview. |
-| [flow.md](flow.md) | Logika sistem, satu run lokal dari UI ke Git dan KB, serta alur target. Menempati topik 02-system-logic. |
-| [arsitektur.md](arsitektur.md) | Service root, topologi fixture dan batas integrasi. Menempati topik 03-architecture. |
-| [folder-structure.md](folder-structure.md) | Peta folder kode, dokumen dan ownership. |
-| [fitur.md](fitur.md) | Katalog fitur dengan status dan bukti kode. |
-| [database.md](database.md) | Schema, DB, KB, repo dan penyimpanan saat restart. Menempati topik 06-data-and-storage. |
-| [api-routes.md](api-routes.md) | Route root, route fixture dan kontrak produk yang belum terhubung. |
-| [budget-and-control.md](budget-and-control.md) | Key, hold, settlement, retry, limit, Stop dan watchdog. |
-| [development-guide.md](development-guide.md) | Cara mengecek kode dan menjalankan fixture lokal. |
-| [roadmap.md](roadmap.md) | Jadwal hingga 10 Februari 2027, Done When per subtask, owner, prasyarat dan lokasi kerja. |
-| [glosarium.md](glosarium.md) | Istilah Indonesia dan Inggris yang dipakai di dokumentasi. |
+- **Aktual** menunjukkan perilaku yang ditemukan di source. Hasil eksekusi dilaporkan terpisah di pengujian.
+- **Reuse** menunjukkan bagian yang dapat dipertahankan dengan batas uji yang disebutkan.
+- **Target** mengikuti PDF. **Rencana** menunjukkan task yang akan mengerjakannya.
+- **Gap** menandai kemampuan yang belum terhubung, belum ada atau belum terverifikasi.
 
-## Spesifikasi yang sudah diperiksa
-
-- [T41-a, skema dan startup](../kb/T26-a-schema-spec.md)
-- [T27-a, pemulihan run](specs/T27-a-recovery-spec.md)
-- [T29-a, kontrak API](specs/T29-a-api-contract.md)
-
-- [T33-a, antrean merge](specs/T33-a-merge-queue-spec.md)
-- [T34-a, watchdog](specs/T34-a-watchdog-spec.md)
-- [T36-a, planner](specs/T36-a-planner-spec.md)
-- [T38-a, backup dan restore](specs/T38-a-backup-restore-spec.md)
-
-Penerimaan spesifikasi menetapkan kontrak. Status implementasi ada di [katalog fitur](fitur.md).
-
-## Legenda status
-
-| Label | Arti |
-| --- | --- |
-| `implemented` | Perilaku nyata tersedia pada stack atau kode utama, sesuai batas yang disebutkan. |
-| `fixture` | Perilaku nyata diuji di lingkungan lokal terbatas dengan repo disposable, provider fake atau input sintetis. |
-| `stubbed` | Hasil berasal dari simulasi, data contoh atau respons yang ditentukan sebelumnya. |
-| `planned` | Pekerjaan atau keputusan desain tercatat, tetapi belum menjadi perilaku baseline. |
-| `missing` | Perilaku yang dibutuhkan tidak ada atau tidak tersambung pada jalur yang disebut. |
-| `live-only` | Verifikasi membutuhkan provider, kredensial, tagihan atau pengiriman trace nyata dan memiliki gate tersendiri. |
-
-Bukti uji yang dirujuk menyebutkan kondisi dan revisinya. Dokumentasi ini tidak mengubah gate release, model live atau spend.
+[Arsip](../archive/README.md) menyimpan referensi historis. Nomor T pada probe dan nama file lama berasal dari program kerja sebelumnya.

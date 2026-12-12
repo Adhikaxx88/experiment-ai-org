@@ -139,10 +139,10 @@ class RunControlTests(unittest.TestCase):
 
     def test_manual_stop_preserves_committed_branch_and_project_kb(self):
         kb_source = subprocess.check_output(
-            ["git", "show", "8d96e2b:kb/fixture.py"], cwd=ROOT,
+            ["git", "show", "143e16e13cb4b007c336607804d14c983600bbea:kb/fixture.py"], cwd=ROOT,
         )
         kb = {"__name__": "t17_pinned_fixture"}
-        exec(compile(kb_source, "8d96e2b:kb/fixture.py", "exec"), kb)
+        exec(compile(kb_source, "143e16e13cb4b007c336607804d14c983600bbea:kb/fixture.py", "exec"), kb)
 
         with TemporaryDirectory(prefix=".t16-", dir=ROOT) as directory:
             scratch = Path(directory)

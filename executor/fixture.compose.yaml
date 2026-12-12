@@ -38,7 +38,8 @@ services:
       LANGSMITH_TRACING: "false"
     volumes:
       - .:/project/executor
-      - ../../foundation/contracts:/project/contracts:ro
+      - ../contracts:/project/contracts:ro
+      - ../worker:/project/worker:ro
     depends_on:
       proxy:
         condition: service_healthy

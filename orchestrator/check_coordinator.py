@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 
 HERE = Path(__file__).resolve().parent
-PINS = {"contracts": "0d11e3b", "gateway": "70d1861", "executor": "631c8a1"}
+PINS = {"contracts": "0d11e3b", "gateway": "2acca083d65f1cfed265b4008b3dca990f315be1", "executor": "f1b9fdef53dea33a8281c529e111e638e52b8253"}
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
             with ZipFile(BytesIO(archive)) as snapshot:
                 snapshot.extractall(root)
         if options.unit_only:
-            sources = {**{path: root / path for path in PINS}, "orchestrator": HERE}
+            sources = {**{path: root / path for path in PINS}, "orchestrator": HERE, "worker": HERE.parent / "worker"}
             mounts = [arg for path, source in sources.items()
                       for arg in ("--mount", f"type=bind,source={source},target=/project/{path},readonly")]
             subprocess.run([

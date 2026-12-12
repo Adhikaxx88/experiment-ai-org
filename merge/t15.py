@@ -11,13 +11,15 @@ from types import ModuleType
 from unittest.mock import patch
 from uuid import uuid4
 
+from worker.release.gates import next_ready, promotion_allowed
+
 
 ROOT = Path(__file__).resolve().parent
 PINS = {
     "contracts": ("0d11e3b", "contracts/__init__.py"),
-    "calculator_plan": ("6ba0fa2", "orchestrator/fixture.py"),
-    "calculator_provider": ("631c8a1", "executor/fixture_provider.py"),
-    "quality": ("631c8a1", "executor/quality.py"),
+    "calculator_plan": ("6176dbb2ebd36246e8a1a49b265a87eede834df9", "orchestrator/fixture.py"),
+    "calculator_provider": ("f1b9fdef53dea33a8281c529e111e638e52b8253", "executor/fixture_provider.py"),
+    "quality": ("f1b9fdef53dea33a8281c529e111e638e52b8253", "executor/quality.py"),
 }
 IMPORT_CHECK = "from calculator import add, subtract, multiply, divide"
 ZERO_CHECK = """from calculator import divide
@@ -28,14 +30,6 @@ except ZeroDivisionError:
 else:
     raise SystemExit('missing ZeroDivisionError')
 """
-
-
-def next_ready(tasks, passed_ids):
-    return next((key for key, task in tasks if set(task.depends_on) <= passed_ids), None)
-
-
-def promotion_allowed(*, owner_approved, tested_commit, integration_commit):
-    return owner_approved and tested_commit is not None and tested_commit == integration_commit
 
 
 def pinned(name, **imports):
