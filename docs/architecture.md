@@ -38,4 +38,4 @@ flowchart TD
 
 **Urutan startup target.** Postgres sehat, job migrasi selesai, layanan inti siap, lalu web. Migrasi, benchmark Python dan workspace eksekusi hidup sesuai kebutuhan. Grader memiliki akses terpisah ke oracle. Artefak besar berada di volume privat. Status dan bukti kembali melalui API.
 
-**Batas T01.** Build image, startup, persistensi dan isolasi memerlukan [uji Docker](testing.md#penerimaan-t01). Koneksi worker dan Broker ke store, lease, artefak, otorisasi, pemanggilan CLI, workspace dan UI live mengikuti task berikutnya. Diagram target di atas menunjukkan alur produk setelah integrasi.
+**Batas T01.** Lihat [mode default dan dev](configuration.md#mode-default-dan-development) serta [bukti Docker](manual-verification.md). Koneksi worker dan Broker ke store, lease, artefak, otorisasi, pemanggilan CLI, workspace dan UI live mengikuti task berikutnya. Diagram target di atas menunjukkan alur produk setelah integrasi.

@@ -1,0 +1,82 @@
+# Opt in with -f compose.yaml -f compose.dev.yaml. Inherit ports, networks and DB.
+name: nusa-t01-dev
+
+x-bind: &source
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+x-health-source: &health-source
+  <<: *source
+  source: ./services/internal/health
+  target: /src/internal/health
+
+x-go-dev: &go-dev
+  build:
+    target: dev
+  init: true
+  tmpfs:
+    - /tmp:rw,exec,nosuid,nodev,mode=1777,size=512m
+  healthcheck:
+    test: ["CMD", "/tmp/service", "probe"]
+    start_period: 90s
+
+services:
+  web:
+    build:
+      target: dev
+    init: true
+    environment:
+      HOME: /tmp
+    tmpfs:
+      - /app/node_modules/.vite:rw,nosuid,nodev,mode=1777,size=128m
+      - /app/node_modules/.vite-temp:rw,nosuid,nodev,mode=1777,size=16m
+    volumes:
+      - <<: *source
+        source: ./frontend/src
+        target: /app/src
+      - <<: *source
+        source: ./frontend/index.html
+        target: /app/index.html
+
+  api:
+    <<: *go-dev
+    volumes:
+      - *health-source
+      - <<: *source
+        source: ./services/cmd/api
+        target: /src/cmd/api
+
+  broker:
+    <<: *go-dev
+    volumes:
+      - *health-source
+      - <<: *source
+        source: ./services/cmd/broker
+        target: /src/cmd/broker
+
+  subscription-gateway:
+    <<: *go-dev
+    volumes:
+      - *health-source
+      - <<: *source
+        source: ./services/cmd/subscription-gateway
+        target: /src/cmd/subscription-gateway
+
+  sandbox-runner:
+    <<: *go-dev
+    volumes:
+      - *health-source
+      - <<: *source
+        source: ./services/cmd/sandbox-runner
+        target: /src/cmd/sandbox-runner
+
+  worker:
+    build:
+      target: worker-dev
+    init: true
+    volumes:
+      - <<: *source
+        source: ./worker/service.py
+        target: /app/worker/service.py

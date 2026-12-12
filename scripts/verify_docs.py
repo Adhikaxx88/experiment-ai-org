@@ -31,11 +31,39 @@ def interval(label):
                  for v in [days[0], days[-1]])
 
 
+def checklist_errors(text):
+    header = "| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |"
+    if header not in text.splitlines():
+        yield "Missing manual verification checklist header"
+    ids, scenarios = set(), set()
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("|") or line == header or line.startswith("| ---"):
+            continue
+        fields = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
+        if len(fields) != 7 or not all(fields[:5]):
+            yield f"Incomplete manual check on line {number}"
+            continue
+        task, key, feature, _, _, actual, status = fields
+        scenario = (task, " ".join(feature.casefold().split()))
+        if not re.fullmatch(r"T\d{2}", task) or not re.fullmatch(re.escape(task) + r"-M\d{2,}", key):
+            yield f"Invalid manual check ID on line {number}"
+        if key in ids or scenario in scenarios:
+            yield f"Duplicate manual check on line {number}"
+        ids.add(key)
+        scenarios.add(scenario)
+        if status not in {"PASS", "FAIL", "PENDING MANUAL VERIFICATION"} or (
+                bool(actual) != (status in {"PASS", "FAIL"})):
+            yield f"Check status and actual result for {key}"
+    if not ids:
+        yield "Empty manual verification checklist"
+
+
 def main():
     errors = []
     expected = {DOCS / (name + ".md") for name in EXPECTED}
     if set(DOCS.rglob("*.md")) != expected:
         errors.append(f"Expected the exact {len(EXPECTED)}-file docs set")
+    errors.extend(checklist_errors((DOCS / "manual-verification.md").read_text(encoding="utf-8")))
     config = (DOCS / "configuration.md").read_text(encoding="utf-8")
     values = template(ROOT)
     for key in values:

@@ -7,6 +7,10 @@ COPY worker/__init__.py worker/service.py ./worker/
 USER 65532:65532
 ENTRYPOINT ["python", "-m", "worker.service"]
 
+FROM worker AS worker-dev
+COPY docker/dev-watch.sh /dev-watch.sh
+ENTRYPOINT ["/bin/sh", "/dev-watch.sh", "worker"]
+
 FROM base AS migrate
 COPY --from=ghcr.io/astral-sh/uv:0.9.22 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./

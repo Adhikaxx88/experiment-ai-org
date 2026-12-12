@@ -4,6 +4,19 @@
 
 [.env.example](../.env.example) menjadi sumber nilai awal. [Compose](../compose.yaml) membentuk alamat internal dari nama service dan port container. [Validator dokumen](../scripts/verify_docs.py) membandingkan tabel di bawah dengan template. Nama service hanya berlaku di jaringan Docker terkait.
 
+## Mode default dan development
+
+[Compose default](../compose.yaml) menggunakan image hasil build tanpa bind mount source. [Overlay dev](../compose.dev.yaml) hanya berlaku jika dipilih bersama file default. Kedua mode menggunakan registry port, urutan startup, pemisahan jaringan dan probe kesiapan yang sama. Gunakan [perintah deployment](deployment.md#mode-development) untuk berpindah mode.
+
+| Komponen | Default berorientasi produksi | Development |
+| --- | --- | --- |
+| Web | Nginx dan build statis React | Vite HMR dengan polling pada `frontend/src/` dan `frontend/index.html`. Cache Vite di tmpfs. `PORT` dan `API_ADDRESS` berasal dari Compose |
+| Empat service Go | Binary statis pada image scratch | Setiap service hanya memasang `services/cmd/<nama-service>/` dan `services/internal/health/`. Toolchain lokal mengompilasi ulang tanpa mengunduh modul saat runtime. Binary dan cache di tmpfs terpisah per container |
+| Worker Python | Modul dalam image | Satu file `worker/service.py`. Proses dimulai ulang setelah file berubah |
+| PostgreSQL dan migrate | Project `nusa-t01` | Project `nusa-t01-dev`. Definisi volume dan job diwarisi dari file default. Masing-masing project memiliki volume terpisah |
+
+Semua bind mount di dev bersifat read-only. [Pemantau dev](../docker/dev-watch.sh) memeriksa perubahan isi setiap detik. Jika kompilasi Go gagal, binary terakhir tetap berjalan sampai perbaikan berhasil. Perubahan dependency, Dockerfile dan konfigurasi build memerlukan build ulang. File yang disimpan dengan penggantian inode oleh editor tertentu dapat memerlukan pembuatan ulang container untuk bind satu file. Jangan menyimpan rahasia di direktori source yang dipasang.
+
 ## Port dan endpoint
 
 | Service | Variabel port container | Port | Alamat internal | Akses host default |
@@ -27,7 +40,7 @@
 
 ## Koneksi dan health check
 
-Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `GET /ready` mengembalikan HTTP 200 dan `{"status":"ok"}` bila siap, atau 503 jika dependensi gagal. Probe Compose berjalan setiap 5 detik dengan timeout 5 detik, 12 percobaan dan masa awal 5 detik. Kebijakan restart tujuh service adalah `unless-stopped`.
+Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `GET /ready` mengembalikan HTTP 200 dan `{"status":"ok"}` bila siap, atau 503 jika dependensi gagal. Probe Compose berjalan setiap 5 detik dengan timeout 5 detik, 12 percobaan dan masa awal 5 detik. Di dev, service Go memiliki masa awal 90 detik untuk kompilasi pertama. Kebijakan restart tujuh service adalah `unless-stopped`.
 
 | Service | Konfigurasi dan syarat siap |
 | --- | --- |
@@ -37,9 +50,9 @@ Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `
 | subscription-gateway dan sandbox-runner | Menunggu migrasi selesai. Probe hanya menguji proses, tanpa login CLI atau pembuatan workspace |
 | broker | Menunggu kedua service sehat dan memeriksa `/ready` melalui `GATEWAY_URL` dan `RUNNER_URL` |
 | worker | Memeriksa `BROKER_ADDRESS` lewat HTTP. Health server hanya mendengarkan loopback di dalam container |
-| web | Menunggu API dan worker sehat. Nginx menyajikan React di `/` dan meneruskan `/api/health` serta `/api/ready` ke `API_ADDRESS` tanpa awalan `/api`. Probe memakai `/api/ready` |
+| web | Menunggu API dan worker sehat. Server web menyajikan React di `/` dan meneruskan `/api/health` serta `/api/ready` ke `API_ADDRESS` tanpa awalan `/api`. Probe memakai `/api/ready` |
 
-Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web dan menghubungi API melalui host. Hentikan web Compose terlebih dahulu bila memakai port yang sama. `NUSA_DEV_API_URL` hanya untuk override proxy Vite pada fixture historis. Image web T01 menggunakan Nginx.
+Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web dan menghubungi API melalui host. Hentikan web Compose terlebih dahulu bila memakai port yang sama. `NUSA_DEV_API_URL` hanya untuk override proxy Vite pada fixture historis. Untuk HMR dengan Docker pilih overlay dev.
 
 ## Jaringan dan volume
 
@@ -51,10 +64,10 @@ Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web d
 | `provider` | broker, subscription-gateway | Internal |
 | `sandbox` | broker, sandbox-runner | Internal |
 
-Nama project default adalah `nusa-t01`. Volume `postgres_pgvector_data` terikat pada project dan terpasang di `/var/lib/postgresql/data`. Mengganti project memilih volume lain. Hentikan stack tanpa menghapus volume untuk mempertahankan data. Web memiliki tmpfs sementara 16 MiB di `/tmp`. Service aplikasi menggunakan UID/GID 65532, filesystem read-only, seluruh capability dilepas dan `no-new-privileges`. Worker tidak mendapat mount, socket Docker atau akses langsung ke database, gateway, runner maupun jaringan bisnis.
+Volume `postgres_pgvector_data` terikat pada project dan terpasang di `/var/lib/postgresql/data`. Mengganti project memilih volume lain. Hentikan stack tanpa menghapus volume untuk mempertahankan data. Web memiliki tmpfs sementara 16 MiB di `/tmp`. Service aplikasi menggunakan UID/GID 65532, filesystem read-only, seluruh capability dilepas dan `no-new-privileges`. Worker tidak mendapat mount di mode default. Kedua mode melarang socket Docker, secret host dan akses langsung ke database, gateway, runner maupun jaringan bisnis.
 
 ## Pemeriksaan sebelum startup
 
-`python scripts/check_t01.py --preflight` memeriksa hasil render Compose, port valid dan unik, pemetaan host, URL, dependency, volume dan jaringan. Skrip mencoba bind kedua port publik dan langsung melepaskannya. Hentikan stack yang masih aktif atau pilih override host bila terpakai. Mode `--start` mengulang pemeriksaan sebelum build. Docker memeriksa binding lagi ketika membuat container. Mode `--static` hanya memvalidasi konfigurasi.
+`python scripts/check_t01.py --preflight` memeriksa hasil render Compose, port valid dan unik, pemetaan host, URL, dependency, volume dan jaringan. Skrip mencoba bind kedua port publik dan langsung melepaskannya. Hentikan stack yang masih aktif atau pilih override host bila terpakai. Mode `--start` mengulang pemeriksaan sebelum build. Docker memeriksa binding lagi ketika membuat container. Mode `--static` memeriksa kedua konfigurasi, termasuk daftar bind mount dan target build. Tambahkan `--dev` pada startup, preflight atau uji penerimaan untuk memilih overlay.
 
 Uji penerimaan tanpa argumen membuat `.env` sementara dari template dan menggunakan project acak. Untuk menghindari benturan tanpa mengubah registry, atur kedua override host melalui shell bila perlu. Pengujian ini tidak membaca kredensial `.env` pengembangan.

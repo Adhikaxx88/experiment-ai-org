@@ -1,11 +1,21 @@
-FROM golang:1.26-alpine AS build
+FROM golang:1.26-alpine AS modules
 WORKDIR /src
 COPY services/go.mod services/go.sum ./
 RUN go mod download
-COPY services/cmd ./cmd
-COPY services/internal ./internal
 ARG SERVICE
-RUN CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -trimpath -o /service "./cmd/${SERVICE}"
+ENV CGO_ENABLED=0
+COPY services/cmd/${SERVICE}/ ./cmd/${SERVICE}/
+COPY services/internal ./internal
+
+FROM modules AS dev
+ENV HOME=/tmp GOPROXY=off GOTOOLCHAIN=local GOCACHE=/tmp/go-cache GOMAXPROCS=2 SERVICE=${SERVICE}
+COPY backend/schema_ready.sql ./backend/schema_ready.sql
+COPY docker/dev-watch.sh /dev-watch.sh
+USER 65532:65532
+ENTRYPOINT ["/bin/sh", "-c", "exec /bin/sh /dev-watch.sh \"$SERVICE\""]
+
+FROM modules AS build
+RUN go build -buildvcs=false -mod=readonly -trimpath -o /service "./cmd/${SERVICE}"
 
 FROM scratch
 WORKDIR /app

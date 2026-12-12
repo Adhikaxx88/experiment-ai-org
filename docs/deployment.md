@@ -6,10 +6,27 @@ Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Arsitektur](architecture.
 
 [Setup checkout](../README.md#mulai-dari-checkout-baru) · [Konfigurasi dan urutan startup](configuration.md#koneksi-dan-health-check) · [Bukti penerimaan](testing.md#penerimaan-t01)
 
-1. Gunakan `python scripts/check_t01.py --preflight` untuk diagnosis sebelum startup. Bila port bentrok, ikuti [pengaturan host](configuration.md#port-dan-endpoint).
-2. Periksa `docker compose ps -a` dan `docker compose logs --tail 60 migrate api`. Jika migrasi gagal, periksa password awal, owner extension, revisi Alembic dan volume yang dipilih sebelum mencoba lagi. Hindari reset volume.
-3. Jika worker belum siap, lihat `docker compose logs --tail 60 worker broker subscription-gateway sandbox-runner`. Cocokkan dengan [dependensi probe](configuration.md#koneksi-dan-health-check).
-4. Untuk menguji pemulihan, gunakan [project uji terpisah](testing.md#penerimaan-t01). Jangan menjalankan fixture pada database pengguna.
+### Mode default
+
+Gunakan `python scripts/check_t01.py --start` setelah setup. Periksa `docker compose ps -a` dan `docker compose logs --tail 60 migrate api`. Untuk menghentikan layanan jalankan `docker compose stop`. Mode ini menggunakan konfigurasi berorientasi produksi. Persetujuan rilis tetap terpisah.
+
+### Mode development
+
+Hentikan mode default lebih dulu jika memakai port host yang sama. Jalankan dari root repo. Skrip memeriksa konfigurasi dan port sebelum menjalankan Compose dengan kedua file.
+
+```sh
+python scripts/check_t01.py --dev --start
+docker compose -f compose.yaml -f compose.dev.yaml ps -a
+docker compose -f compose.yaml -f compose.dev.yaml logs --tail 60 web api broker subscription-gateway sandbox-runner worker
+```
+
+Untuk menghentikan mode dev gunakan `docker compose -f compose.yaml -f compose.dev.yaml stop`. Gunakan kembali perintah start pada mode yang sama untuk mempertahankan data. Hindari `down -v` pada project yang datanya masih diperlukan. Periksa [perbedaan mode dan volume](configuration.md#mode-default-dan-development) sebelum berpindah.
+
+### Diagnosis
+
+- Jalankan `python scripts/check_t01.py --static` untuk memvalidasi kedua mode. Untuk cek konflik port sebelum startup gunakan `--preflight` dan tambahkan `--dev` bila perlu.
+- Bila migrasi gagal, periksa password awal, owner extension, revisi Alembic dan volume yang dipilih. Hindari reset volume.
+- Jika edit worker tidak terbaca setelah penyimpanan atomik, jalankan `docker compose -f compose.yaml -f compose.dev.yaml up -d --no-deps --force-recreate worker`. Untuk kegagalan kompilasi Go periksa log dan perbaiki source. Periksa [checklist](manual-verification.md) untuk membuktikan reload.
 
 ## Backup dan restore
 
@@ -21,4 +38,4 @@ Slide 00, 02, 26 · [Setup dari nol](../README.md) · [Arsitektur](architecture.
 
 ## Rilis
 
-T01 memakai image hasil build. Bukti Docker dari checkout bersih masih diperlukan. T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.
+T01 memakai image hasil build. Bukti uji lokal tersedia di [checklist manual](manual-verification.md). T24 memerlukan checkout bersih, CI, integrasi, restore, UI live dan empat smoke benchmark. Reviewer memeriksa bukti kandidat, lalu Adhika menyetujui PR dari `develop` ke `main`. Jika rilis gagal, hentikan dispatch, kembalikan versi aplikasi yang kompatibel, lakukan revert lewat PR dan gunakan snapshot tervalidasi bila perlu.

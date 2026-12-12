@@ -9,8 +9,9 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from scripts.check_t01 import check_host_ports, port_map
+from scripts.check_t01 import check_host_ports, port_map, validate_sources
 from scripts.init_env import HOST_KEYS, PORT_KEYS, ROOT, initialize, template
+from scripts.verify_docs import checklist_errors
 from worker import service
 
 
@@ -96,3 +97,59 @@ class ConfigurationTests(unittest.TestCase):
             services = {name: {"ports": [{"published": str(port)}]} for name in HOST_KEYS}
             with self.assertRaisesRegex(RuntimeError, "unavailable"):
                 check_host_ports(services)
+
+
+class ManualChecklistTests(unittest.TestCase):
+    header = "| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |"
+    row = "| T01 | T01-M01 | Startup | Run | Healthy | | PENDING MANUAL VERIFICATION |"
+
+    def test_unique_id_and_scenario_per_task(self):
+        for duplicate in (self.row.replace("Startup", "Reload"), self.row.replace("M01", "M02")):
+            self.assertTrue(list(checklist_errors("\n".join([self.header, self.row, duplicate]))))
+        self.assertFalse(list(checklist_errors("\n".join([self.header, self.row, self.row.replace("T01", "T02")]))))
+
+    def test_completed_checks_need_evidence_and_pending_checks_stay_empty(self):
+        pending = self.header + "\n" + self.row
+        complete = pending.replace("PENDING MANUAL VERIFICATION", "PASS")
+        self.assertFalse(list(checklist_errors(pending)))
+        self.assertTrue(list(checklist_errors(complete)))
+        self.assertTrue(list(checklist_errors(pending.replace("| |", "| OK |"))))
+        self.assertFalse(list(checklist_errors(complete.replace("| |", "| OK |"))))
+
+
+class DevelopmentMountTests(unittest.TestCase):
+    def setUp(self):
+        self.source = {"type": "bind", "source": str(ROOT / "worker/service.py"),
+                       "target": "/app/worker/service.py", "read_only": True}
+        self.worker = {"volumes": [self.source], "build": {"target": "worker-dev"}}
+
+    def test_source_is_opt_in(self):
+        validate_sources("worker", self.worker, dev=True)
+        with self.assertRaises(RuntimeError):
+            validate_sources("worker", self.worker, dev=False)
+        with self.assertRaises(RuntimeError):
+            validate_sources("worker", {"build": {"target": "worker-dev"}}, dev=False)
+
+    def test_forbid_broad_or_writable_worker_mounts(self):
+        for override in [{"source": str(ROOT)}, {"source": str(ROOT / ".env")},
+                         {"source": str(ROOT / "worker")}, {"source": "/var/run/docker.sock"},
+                         {"read_only": False}, {"target": "/etc"}, {"type": "volume"},
+                         {"bind": {"create_host_path": True}}]:
+            with self.subTest(override=override), self.assertRaises(RuntimeError):
+                validate_sources("worker", {**self.worker, "volumes": [self.source | override]}, dev=True)
+
+    def test_extra_mount_is_rejected(self):
+        self.worker["volumes"].append({"type": "bind", "source": "/", "target": "/host"})
+        with self.assertRaises(RuntimeError):
+            validate_sources("worker", self.worker, dev=True)
+
+    def test_broker_cannot_mount_another_command(self):
+        broker = {"build": {"target": "dev"}, "volumes": [
+            {"type": "bind", "source": str(ROOT / "services" / path),
+             "target": "/src/" + path, "read_only": True}
+            for path in ("cmd/broker", "internal/health")
+        ]}
+        validate_sources("broker", broker, dev=True)
+        broker["volumes"][0]["source"] = str(ROOT / "services/cmd/api")
+        with self.assertRaises(RuntimeError):
+            validate_sources("broker", broker, dev=True)

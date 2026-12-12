@@ -11,8 +11,8 @@ Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desa
 | 5 | [AI Organization](ai-organization.md), [governance](ai-governance.md) dan [gateway](subscription-gateway.md) | Siapa mengerjakan, mengizinkan dan membatasi tindakan? |
 | 6 | [Benchmark](benchmark.md) dan [pengujian](testing.md) | Bukti apa yang sah untuk evaluasi dan penerimaan? |
 | 7 | [Konfigurasi](configuration.md) | Port, alamat, variabel environment, secret dan volume apa yang digunakan? |
-| 8 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana bekerja, menguji, merilis dan memulihkan? |
-| 9 | [Verifikasi manual](manual-verification.md) | Tes apa yang perlu dijalankan di laptop dan di mana hasilnya dicatat? |
+| 8 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana menjalankan mode default dan dev, merilis dan memulihkan? |
+| 9 | [Verifikasi manual](manual-verification.md) | Tes apa yang masih menunggu pemilik dan apa bukti yang sudah tersedia? |
 
 ## Membaca status
 

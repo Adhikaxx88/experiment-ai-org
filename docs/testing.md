@@ -4,17 +4,17 @@ Slide 00, 02–26 · [Kriteria per subtask](roadmap.md)
 
 ## Penerimaan T01
 
-Gunakan checkout bersih dari SHA yang diperiksa, Python 3.12, Docker lokal dan Compose v2. Dari root jalankan `python scripts/check_t01.py`. Pada Windows dengan Docker Desktop gunakan Linux containers. Gunakan [referensi konfigurasi](configuration.md#pemeriksaan-sebelum-startup) untuk mengatasi konflik port.
+Gunakan checkout bersih dari SHA yang diperiksa, Python 3.10+ untuk skrip setup, Docker lokal dan Compose v2. Dari root jalankan `python scripts/check_t01.py`. Untuk menguji overlay gunakan `python scripts/check_t01.py --dev`. Pada Windows dengan Docker Desktop gunakan Linux containers. Gunakan [referensi konfigurasi](configuration.md#pemeriksaan-sebelum-startup) untuk mengatasi konflik port.
 
 | Tahap | Bukti yang dicari |
 | --- | --- |
 | Konfigurasi | Inisialisasi checkout baru dari template, validasi registry dan alamat antarlayanan, penolakan konflik port sebelum startup, urutan dependency, jaringan internal, volume terpisah, izin worker dan dua port loopback |
-| Startup | `up --build --wait`, job keluar 0, tujuh service sehat, HTML React, health dan readiness API langsung serta melalui Nginx |
+| Startup | `up --build --wait`, job keluar 0, tujuh service sehat, HTML React, health dan readiness API langsung serta melalui web. Client Vite hanya boleh muncul di dev |
 | Isolasi | Dari worker, Broker siap. Akses langsung ke lima service lain gagal lewat nama dan IP. Tidak ada kredensial, socket Docker atau UID root |
 | Persistensi | Sisipkan satu project sintetis. Baca ulang setelah stop dan up, kemudian down dan up dengan volume yang sama. Ulangi pengecekan status dan isolasi |
 | Cleanup | Hanya project uji dan volume acaknya yang dihapus. Simpan SHA, versi Docker/Compose, output dan exit code untuk reviewer |
 
-Tanpa daemon gunakan `python scripts/check_t01.py --static`. Mode ini hanya memeriksa konfigurasi. Di cloud, uji proses lokal memeriksa perubahan readiness ketika runner atau database berhenti, migrasi ulang dan pembacaan data setelah restart PostgreSQL. **Penerimaan T01 masih menunggu hasil Docker penuh** dengan pesan `PASS T01 Docker acceptance` dan review.
+Tanpa daemon gunakan `python scripts/check_t01.py --static`. Mode ini memeriksa kedua konfigurasi serta izin dan sumber bind mount tanpa menjalankan container. Di cloud, uji proses lokal memeriksa perubahan readiness ketika runner atau database berhenti, migrasi ulang dan pembacaan data setelah restart PostgreSQL. Catat hasil Docker dan reload di [checklist manual](manual-verification.md).
 
 Jalankan `go -C services test ./...`, `go -C services vet ./...` serta `python -B -m unittest tests.test_foundation`. Uji Go mencakup deadline, dependensi gagal, payload dan route yang tidak tersedia. Uji worker mencakup kegagalan Broker, recovery, timeout dan penolakan route eksekusi.
 

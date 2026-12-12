@@ -29,4 +29,6 @@ Foundation memegang migrasi, kontrak, Compose dan store bersama Backend. Backend
 
 ## Serah terima
 
-Periksa `git diff --check` serta `git diff --cached --check`. Push branch fitur dan ajukan satu PR ke `develop`. Sertakan task dan owner, ringkasan, SHA, file, perubahan kontrak atau migrasi, perintah dan hasil nyata, screenshot bila perlu, batasan, rollback serta status DONE, BLOCKED atau NEEDS DECISION. Reviewer memeriksa semua dependensi. Setelah merge dan backup terverifikasi, branch sementara yang sudah tidak diperlukan boleh dipensiunkan sesuai keputusan owner. [Rilis](deployment.md) mengikuti jalur develop ke main.
+Setiap agent memperbarui [checklist manual bersama](manual-verification.md) untuk skenario task-nya sebelum review. Gunakan ID yang sudah ada untuk skenario yang sama. Status PENDING MANUAL VERIFICATION mengikuti ketentuan di checklist dan tidak menggantikan approval.
+
+Periksa `git diff --check` serta `git diff --cached --check`. Push branch fitur dan ajukan satu PR ke `develop`. Sertakan task dan owner, ringkasan, SHA, file, perubahan kontrak atau migrasi, perintah dan hasil nyata, screenshot bila perlu, batasan, rollback serta status DONE, PENDING MANUAL VERIFICATION, BLOCKED atau NEEDS DECISION. Reviewer memeriksa semua dependensi. Setelah merge dan backup terverifikasi, branch sementara yang sudah tidak diperlukan boleh dipensiunkan sesuai keputusan owner. [Rilis](deployment.md) mengikuti jalur develop ke main.

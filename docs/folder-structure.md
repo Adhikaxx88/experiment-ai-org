@@ -6,7 +6,7 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 
 | Path | Fungsi | Penanggung jawab |
 | --- | --- | --- |
-| `compose.yaml`, `Dockerfile`, `.env.example` | Stack T01, image FastAPI untuk fixture lama dan konfigurasi awal | Foundation |
+| `compose.yaml`, `compose.dev.yaml`, `Dockerfile`, `.env.example` | Stack default, overlay dev, image FastAPI untuk fixture lama dan konfigurasi awal | Foundation |
 | `pyproject.toml`, `uv.lock` | Dependency Python 3.12 dan revisi Deep Agents | Foundation |
 | `frontend/` | Vite, React, TypeScript, Tailwind, aset, Preview dan client fixture | Frontend |
 | `backend/` | FastAPI, DB, model, pemeriksaan skema dan repositori produk | Backend |
@@ -23,7 +23,7 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 | `kb/` | Fixture Postgres, runtime web simulasi dan pemeriksaan isolasi | Knowledge |
 | `tests/` | Entry point offline, kontrak reviewer, route fixture, tes Subscription Gateway dan layout | Reviewer |
 | `benchmarks/` | Indeks empat benchmark T18–T21, belum ada runner | Benchmark |
-| `docker/` | Build Go, worker dan migrasi. Bridge opt-in dan fixture terpisah | Foundation |
+| `docker/` | Build Go, worker dan migrasi serta pemantau source untuk dev. Bridge opt-in dan fixture terpisah | Foundation |
 | `scripts/` | Inisialisasi environment, penerimaan T01, validasi dokumen dan bundle Git | Foundation dan PM |
 | `docs/`, `archive/` | Spesifikasi aktif serta indeks bukti historis terpisah | PM |
 | `AGENTS.md`, `CLAUDE.md` | Aturan kerja bersama dan rujukan agent | PM |

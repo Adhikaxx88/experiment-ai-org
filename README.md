@@ -20,25 +20,25 @@ Lihat [referensi konfigurasi](docs/configuration.md) untuk alamat, port, jaringa
 
 ## Mulai dari checkout baru
 
-Siapkan Git, Python 3.12 dan Docker Desktop dengan Linux containers atau Docker Engine dengan Compose v2. Pastikan daemon aktif dan registry image, modul Go, npm serta PyPI dapat diakses saat build. Perintah dijalankan di root checkout. Pada Windows gunakan `py -3.12` jika `python` tidak tersedia.
+Siapkan Git, Python 3.10+ untuk skrip setup dan Docker Desktop dengan Linux containers atau Docker Engine dengan Compose v2. Pastikan daemon aktif dan registry image, modul Go, npm serta PyPI dapat diakses saat build. Perintah dijalankan di root checkout. Pada Windows dengan Python 3.13, ganti `python` dengan `py -3.13`. Runtime worker dalam image tetap Python 3.12.
 
-**Uji penerimaan dari checkout bersih.** Perintah ini tidak memerlukan file `.env`. Jalankan [uji penerimaan T01](docs/testing.md#penerimaan-t01) dan simpan hasilnya bersama SHA kandidat. Uji Docker ini masih menunggu verifikasi.
+**Uji penerimaan dari checkout bersih.** Perintah ini tidak memerlukan file `.env`. Jalankan [uji penerimaan T01](docs/testing.md#penerimaan-t01) dan simpan hasilnya bersama SHA kandidat. Lihat [hasil dan tes manual yang tersisa](docs/manual-verification.md).
 
 ```sh
 git rev-parse HEAD
 python scripts/check_t01.py
 ```
 
-**Menjalankan stack untuk pengembangan.** Jalankan dari root checkout. Baca [inisialisasi dan secret](docs/configuration.md#inisialisasi-dan-secret) bila pernah menjalankan versi lama.
+## Menjalankan stack
 
-```sh
-python scripts/init_env.py
-python scripts/check_t01.py --start
-docker compose ps -a
-docker compose logs migrate
-```
+Jalankan `python scripts/init_env.py` satu kali. Baca [inisialisasi dan secret](docs/configuration.md#inisialisasi-dan-secret) untuk volume lama. Pilih satu mode dari root repo.
 
-Skrip memeriksa konflik port sebelum `docker compose up --build --wait`. Buka URL web yang dicetak skrip atau gunakan [alamat default](docs/configuration.md#port-dan-endpoint). Harus ada tujuh layanan sehat dan job migrasi dengan exit code 0. Untuk menghentikan stack jalankan `docker compose stop`. Jalankan kembali dengan `python scripts/check_t01.py --start`. Lihat [deployment](docs/deployment.md) untuk diagnosis dan restore.
+| Mode | Command | Kegunaan |
+| --- | --- | --- |
+| Default berorientasi produksi | `python scripts/check_t01.py --start` | Menjalankan image hasil build |
+| Development | `python scripts/check_t01.py --dev --start` | Mengembangkan React, Go dan Python dengan reload otomatis |
+
+Buka URL yang dicetak skrip. Lihat [perbedaan konfigurasi](docs/configuration.md#mode-default-dan-development) dan [cara melihat log, menghentikan atau mengganti mode](docs/deployment.md#startup-dan-diagnosis). Mode default masih memerlukan verifikasi rilis sebelum digunakan untuk produksi.
 
 ## Pengujian dan pengembangan
 

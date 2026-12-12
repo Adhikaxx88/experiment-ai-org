@@ -1,4 +1,4 @@
-"""Validate T01, start a development stack or run a disposable acceptance test."""
+"""Validate, launch or test the default stack and the opt-in development overlay."""
 
 import argparse
 import http.client
@@ -29,6 +29,13 @@ NETWORKS = {
     "subscription-gateway": {"provider"},
 }
 CORE = set(NETWORKS) - {"migrate"}
+GO_SERVICES = {"api", "broker", "subscription-gateway", "sandbox-runner"}
+DEV_BINDS = {
+    "worker": {"worker/service.py": "/app/worker/service.py"},
+    "web": {"frontend/src": "/app/src", "frontend/index.html": "/app/index.html"},
+    **{name: {f"services/cmd/{name}": f"/src/cmd/{name}",
+              "services/internal/health": "/src/internal/health"} for name in GO_SERVICES},
+}
 
 
 def check(ok, message):
@@ -62,7 +69,28 @@ def check_host_ports(services):
                                f"Stop the existing service or set {HOST_KEYS[name]}.") from exc
 
 
-def validate(config):
+def validate_sources(name, service, dev):
+    allowed = DEV_BINDS.get(name, {}) if dev else {}
+    mounts = service.get("volumes", [])
+    check(len(mounts) == len(allowed), f"Unexpected mount count on {name}")
+    for relative, target in allowed.items():
+        path = ROOT / relative
+        check(path.exists() and path.resolve() == path, f"Missing or redirected source {relative}")
+        if name == "worker":
+            check(path.is_file(), "Worker source must be a regular file")
+        check(any(m.get("type") == "bind" and m.get("read_only") and m.get("target") == target
+                  and Path(m["source"]) == path and not m.get("bind", {}).get("create_host_path")
+                  for m in mounts), f"Expected read-only source {relative} on {name}")
+    if name in DEV_BINDS:
+        stage = service["build"].get("target")
+        if dev:
+            expected = "worker-dev" if name == "worker" else "dev"
+        else:
+            expected = "worker" if name == "worker" else None
+        check(stage == expected, f"Unexpected build target for {name}")
+
+
+def validate(config, dev=False):
     services = config["services"]
     check(set(services) == set(NETWORKS), "Expected seven services and one migration job")
     internal = port_map(services)
@@ -85,10 +113,11 @@ def validate(config):
             check(probe.get("test") and not probe.get("disable"), f"{name} missing health check")
         if name != "postgres":
             check(service.get("read_only") and service.get("user") == "65532:65532"
-                  and "ALL" in service.get("cap_drop", []) and not service.get("privileged")
+                  and "ALL" in service.get("cap_drop", []) and not service.get("cap_add")
+                  and not service.get("privileged") and not service.get("network_mode")
                   and "no-new-privileges:true" in service.get("security_opt", []),
                   f"Invalid permissions for {name}")
-            check(not service.get("volumes"), f"Unexpected mount on {name}")
+            validate_sources(name, service, dev)
     endpoints = {
         "web": {"API_ADDRESS": f"api:{internal['api']}"},
         "broker": {"GATEWAY_URL": f"http://subscription-gateway:{internal['subscription-gateway']}",
@@ -146,7 +175,7 @@ for name, (port, addresses) in json.loads(sys.argv[1]).items():
 """
 
 
-def verify_stack(dc, ports):
+def verify_stack(dc, ports, dev):
     check(set(dc("ps", "--services", "--status", "running").split()) == CORE,
           "The seven core containers are not running")
     for name in sorted(CORE | {"migrate"}):
@@ -167,6 +196,8 @@ def verify_stack(dc, ports):
                 conn.request("GET", path)
                 response = conn.getresponse()
                 body = response.read()
+                if path == "/":
+                    check((b"/@vite/client" in body) == dev, "Unexpected web server mode")
                 check(response.status == 200 and (b'id="root"' in body if path == "/"
                       else json.loads(body) == {"status": "ok"}), f"Failed {service} {path}")
             finally:
@@ -186,10 +217,11 @@ def verify_stack(dc, ports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dev", action="store_true", help="Use the local development overlay")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--static", action="store_true", help="Check topology without a daemon")
+    mode.add_argument("--static", action="store_true", help="Validate both Compose configurations without a daemon")
     mode.add_argument("--preflight", action="store_true", help="Also check host port availability")
-    mode.add_argument("--start", action="store_true", help="Check ports and start the development stack")
+    mode.add_argument("--start", action="store_true", help="Check ports and start the selected stack")
     args = parser.parse_args()
     disposable = not (args.start or args.static or args.preflight)
     with tempfile.TemporaryDirectory() as directory:
@@ -223,13 +255,21 @@ def run(args, disposable, scratch):
         return dc("exec", "-T", "postgres", "psql", "-XAtq", "-v", "ON_ERROR_STOP=1",
                   "-U", "nusa", "-d", "nusa", "-c", statement)
 
-    config = json.loads(dc("config", "--format", "json"))
+    wait = "300" if args.dev else "180"
+    if args.static or not args.dev:
+        config = json.loads(dc("config", "--format", "json"))
+        validate(config)
+        print("PASS default Compose configuration", flush=True)
+    if args.static or args.dev:
+        command.extend(["-f", "compose.dev.yaml"])
+        config = json.loads(dc("config", "--format", "json"))
+        validate(config, dev=True)
+        print("PASS development Compose configuration", flush=True)
     if disposable:
         check(config["name"] == project, "Wrong project name")
         actual = port_map(config["services"])
         check(all(str(actual[name]) == defaults[key] for name, key in PORT_KEYS.items()),
               "Initialized ports do not match .env.example")
-    validate(config)
     print("PASS environment initialization, Compose topology and startup conditions", flush=True)
     if args.static:
         return
@@ -240,7 +280,7 @@ def run(args, disposable, scratch):
     if args.preflight:
         return
     if args.start:
-        dc("up", "--build", "--wait", "--wait-timeout", "180", capture=False)
+        dc("up", "--build", "--wait", "--wait-timeout", wait, capture=False)
         return
     ports = port_map(services)
     if not shutil.which("docker"):
@@ -249,14 +289,14 @@ def run(args, disposable, scratch):
     subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
     print(f"Temporary Compose project {project}", flush=True)
     try:
-        dc("up", "--build", "--wait", "--wait-timeout", "180", capture=False)
-        verify_stack(dc, ports)
+        dc("up", "--build", "--wait", "--wait-timeout", wait, capture=False)
+        verify_stack(dc, ports, args.dev)
         marker = uuid4()
         sql(f"INSERT INTO public.projects(id,name,repo_path) VALUES ('{marker}','{marker}','t01')")
         for shutdown in ("stop", "down"):
             dc(shutdown, capture=False)
-            dc("up", "--no-build", "--wait", "--wait-timeout", "180", capture=False)
-            verify_stack(dc, ports)
+            dc("up", "--no-build", "--wait", "--wait-timeout", wait, capture=False)
+            verify_stack(dc, ports, args.dev)
             check(sql(f"SELECT name FROM public.projects WHERE id = '{marker}'") == str(marker),
                   f"PostgreSQL lost the test row after {shutdown}")
             print(f"PASS persistence after {shutdown} and up", flush=True)
@@ -267,7 +307,7 @@ def run(args, disposable, scratch):
     finally:
         # Only this generated project's disposable volume. Never use the user's .env.
         dc("down", "--volumes", capture=False)
-    print("PASS T01 Docker acceptance")
+    print("PASS T01 development Docker acceptance" if args.dev else "PASS T01 Docker acceptance")
 
 
 if __name__ == "__main__":
