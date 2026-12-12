@@ -2,6 +2,8 @@
 
 Baca dari atas untuk memahami stack lokal, fixture, dan spesifikasi yang sudah diperiksa. Nama dokumen lama dipertahankan agar tautan dan riwayat Git tetap bisa diikuti.
 
+Mulai dari [konsolidasi T00](migration/README.md) untuk urutan migrasi baru. Nomor step pada roadmap lama memakai rencana sebelumnya. [Eksperimen Foundation](archive/SPIKES.md) menyimpan hasil historis.
+
 ## Urutan baca
 
 | Dokumen | Isi dan padanan topik |

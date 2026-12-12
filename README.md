@@ -27,6 +27,8 @@ Jalankan `docker compose up --wait` untuk menyalakan kembali stack. Tambahkan `-
 
 ## Dokumentasi proyek
 
+**Migrasi T00** · [Perubahan dan status](docs/migration/README.md) · [Tes lokal](tests/README.md) · [Benchmark](benchmarks/README.md)
+
 Lihat [indeks dokumentasi](docs/README.md) untuk panduan development, peta source dan spesifikasi yang sudah diperiksa.
 
 - [Konsep](docs/konsep.md) menjelaskan tujuan proyek dan peran agent.
