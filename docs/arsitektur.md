@@ -54,4 +54,4 @@ PDF mempertahankan empat container runtime saat fitur KB ditambahkan. Job migras
 | `agent` | Menyediakan API aplikasi. Orchestrator, subagent dengan evaluator masing-masing, scheduler, quality loop, merge queue, serta ingest dan pencarian KB berjalan di container ini. |
 | `frontend` | Antarmuka web untuk mengirim task, memakai **Stop run**, mengelola KB, dan membaca hasil serta biaya run melalui API di `agent`. **Stop run** saat ini hanya bekerja di Preview. |
 
-Runtime agent, API aplikasi di luar health dan readiness, checkpoint LangGraph, dan KB masih belum dibuat. Tracing LangSmith masih dinonaktifkan di Compose. PDF membagi pekerjaan menjadi step inti dan tahap lanjut. Lihat [roadmap dan status tiap step](roadmap.md).
+Runtime agent, API aplikasi di luar health dan readiness, checkpoint LangGraph, dan KB masih belum dibuat. Tracing LangSmith masih dinonaktifkan di Compose. PDF membagi pekerjaan menjadi step inti dan tahap lanjut. Lihat [roadmap dan status tiap step](archive/roadmap-14-step.md).

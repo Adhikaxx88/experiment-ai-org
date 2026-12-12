@@ -15,7 +15,7 @@ Saat user memilih **Run task** di mode **Preview**, browser menampilkan progres,
 
 ## Alur run yang direncanakan
 
-Saat task masuk lewat frontend web, backend di container `agent` menentukan project target dari input user. Jika target belum jelas, orchestrator bertanya kepada user. Setelah target jelas, orchestrator bisa mengambil context dari knowledge base (KB) project itu. API task, project, dan KB masih dalam rencana. Lihat [keputusan kontrak API](roadmap.md#perlu-keputusan).
+Saat task masuk lewat frontend web, backend di container `agent` menentukan project target dari input user. Jika target belum jelas, orchestrator bertanya kepada user. Setelah target jelas, orchestrator bisa mengambil context dari knowledge base (KB) project itu. API task, project, dan KB masih dalam rencana. Lihat [keputusan kontrak API](archive/roadmap-14-step.md#perlu-keputusan).
 
 Diagram ini menunjukkan alur target saat step inti dan tahap lanjut sudah terhubung.
 
@@ -43,7 +43,7 @@ flowchart TD
 
 1. **Tentukan jalur.** Orchestrator memilih single-agent atau multi-agent dalam call planning yang sama dengan Step 9. Di jalur multi-agent, orchestrator menulis brief dan dependency untuk setiap bagian. Setiap brief membawa potongan KB yang relevan untuk subtask tersebut.
 2. **Jadwalkan dan kerjakan.** Scheduler menjalankan subtask setelah dependency-nya lolos. Jumlah subtask per run (`M`) dan batas subagent paralel (`N`) masih **TBD**. Router mempertimbangkan brief dan sisa budget. Subagent menulis hasil ke branch miliknya.
-3. **Periksa hasil.** Pemeriksaan otomatis memvalidasi output. Setiap subagent punya satu evaluator dengan kode yang sama. PDF menyebut evaluator dipanggil sekali per subtask. Subtask paralel dinilai terpisah. Kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Jadwal evaluasi setelah retry masih [perlu keputusan](roadmap.md#perlu-keputusan).
+3. **Periksa hasil.** Pemeriksaan otomatis memvalidasi output. Setiap subagent punya satu evaluator dengan kode yang sama. PDF menyebut evaluator dipanggil sekali per subtask. Subtask paralel dinilai terpisah. Kegagalan hanya memicu retry atau eskalasi pada subtask yang gagal. Jadwal evaluasi setelah retry masih [perlu keputusan](archive/roadmap-14-step.md#perlu-keputusan).
 4. **Batasi retry.** Step 5 memakai 1 retry per tier (2 call per tier). Jika attempt awal gagal, retry sekali di tier yang sama dengan membawa context sebelumnya. Jika retry gagal, naik satu tier dan ulangi dari attempt awal. Jika retry di tier `large` gagal, hentikan subtask, laporkan ke orchestrator sebagai task baru, dan simpan catatan error untuk KB.
 5. **Ringkas hasil.** Setelah run selesai, orchestrator membaca format output di brief untuk menentukan tujuan hasil. Satu run bisa punya beberapa tujuan.
 
@@ -74,4 +74,4 @@ Step 1 mempertahankan **Stop run** sebagai fitur frontend. Penghentian run live 
 - **Step 6.** LiteLLM akan menegakkan budget gateway. Spare margin masih **TBD**. Agent akan menegakkan batas biaya per run. LangSmith akan mencatat model, token, dan biaya tiap panggilan.
 - **Step 12.** Limit panggilan model, panggilan tool, dan retry membatasi jumlah kerja. Watchdog mendeteksi agent yang macet, mengirim nudge, lalu me-restart agent jika masih macet.
 
-Urutan implementasi ada di [roadmap](roadmap.md). Pembagian service dan penyimpanannya ada di [arsitektur](arsitektur.md).
+Urutan implementasi terbaru ada di [roadmap](roadmap.md). Pembagian service dan penyimpanannya ada di [arsitektur](arsitektur.md).

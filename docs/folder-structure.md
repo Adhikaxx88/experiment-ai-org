@@ -49,9 +49,9 @@ PostgreSQL memakai `pg_isready`, LiteLLM memakai `/health/readiness` dan memerik
 | `.gitignore`; `.dockerignore` | Foundation (`AGENTS.md`) | Aturan ignore repository dan build context root. Cakupan efektifnya tidak diuji terpisah di sini. | implemented |
 | `AGENTS.md`; `CLAUDE.md` | Foundation untuk root (`AGENTS.md`) | Catatan ownership; `CLAUDE.md` merujuk `AGENTS.md`. Bukan entrypoint service. | implemented |
 | `README.md` | Foundation (`AGENTS.md`) | Panduan setup dan health stack. Cocokkan service dan volume dengan `compose.yaml`. | implemented untuk setup/health; stubbed untuk run Preview |
-| `SPIKES.md` | Foundation (`AGENTS.md`) | Catatan eksperimen. Bandingkan dengan `docker/fixtures/subagent_models.py`, `docker/fixtures/budget_probe.py`, dan `docker/fixtures/budget-strict.yaml`. Bukan konfigurasi stack normal. | fixture |
-| `docs/` | PM untuk struktur/ownership; owner dokumen lain: unverified (`AGENTS.md`) | `docs/arsitektur.md`, `docs/database.md` dan `docs/flow.md` mencatat stack, skema, dan alur. `docs/konsep.md` serta `docs/roadmap.md` memisahkan target dan Preview; cek `compose.yaml`, `backend/agent.py`, dan `frontend/src/preview.ts` sebelum menganggap target sudah tersedia. | implemented untuk wiring yang dirujuk; stubbed untuk Preview; missing untuk target tanpa kode normal |
-| `bench/` dan `pm/` | Benchmark dan PM (`AGENTS.md`) | Tidak ada pada snapshot. Benchmark yang dirujuk `docs/roadmap.md` belum memiliki harness pada tree ini. `pm/` disebut sebagai area ownership, bukan folder yang terlihat di snapshot. | missing |
+| `docs/archive/SPIKES.md` | Foundation (`AGENTS.md`) | Catatan eksperimen. Bandingkan dengan `docker/fixtures/subagent_models.py`, `docker/fixtures/budget_probe.py`, dan `docker/fixtures/budget-strict.yaml`. Bukan konfigurasi stack normal. | fixture |
+| `docs/` | PM untuk struktur/ownership; owner dokumen lain: unverified (`AGENTS.md`) | `docs/arsitektur.md`, `docs/database.md` dan `docs/flow.md` mencatat stack, skema, dan alur. `docs/konsep.md` serta `docs/archive/roadmap-14-step.md` memisahkan target dan Preview; cek `compose.yaml`, `backend/agent.py`, dan `frontend/src/preview.ts` sebelum menganggap target sudah tersedia. | implemented untuk wiring yang dirujuk; stubbed untuk Preview; missing untuk target tanpa kode normal |
+| `bench/` dan `pm/` | Benchmark dan PM (`AGENTS.md`) | Tidak ada pada snapshot. Benchmark yang dirujuk `docs/archive/roadmap-14-step.md` belum memiliki harness pada tree ini. `pm/` disebut sebagai area ownership, bukan folder yang terlihat di snapshot. | missing |
 
 ## Pisahkan bukti dari artefak
 
@@ -64,5 +64,5 @@ PostgreSQL memakai `pg_isready`, LiteLLM memakai `/health/readiness` dan memerik
 ## Selisih dokumentasi lama
 
 - [README](../README.md) dan [arsitektur](arsitektur.md) menjelaskan bahwa `compose.yaml` memasang `postgres_pgvector_data` pada project `nusa`.
-- Step 1 di [roadmap](roadmap.md) mencatat dua job startup, `migrate` dan `project-repos-init`. Compose menunggu keduanya sukses sebelum agent mulai.
-- `docs/roadmap.md` menyebut scheduler, quality loop, merge, run control, dan KB belum tersedia di runtime normal. Tidak ada wiring root untuk fitur itu, tetapi kode dan tes fixture sudah ada pada area yang dicatat di atas. Jangan samakan `missing` di root dengan tidak adanya implementasi `fixture`.
+- Step 1 di [roadmap](archive/roadmap-14-step.md) mencatat dua job startup, `migrate` dan `project-repos-init`. Compose menunggu keduanya sukses sebelum agent mulai.
+- `docs/archive/roadmap-14-step.md` menyebut scheduler, quality loop, merge, run control, dan KB belum tersedia di runtime normal. Tidak ada wiring root untuk fitur itu, tetapi kode dan tes fixture sudah ada pada area yang dicatat di atas. Jangan samakan `missing` di root dengan tidak adanya implementasi `fixture`.

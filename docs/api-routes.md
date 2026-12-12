@@ -80,6 +80,6 @@ Tidak ada path resmi untuk baris di bawah; jangan menafsirkan label fitur sebaga
 | Fitur HTTP di agent root | Yang menyiratkan kebutuhan | Status |
 | --- | --- | --- |
 | Submit task/run; baca progres, riwayat atau hasil run | `frontend/src/main.tsx::startRun`, `frontend/src/preview.ts` dan `docs/flow.md`. Root tidak punya registrasi handler run (`backend/agent.py`). `POST /runs` hanya milik T06, bukan API normal. | missing |
-| Stop run live | `frontend/src/main.tsx::stopRun` mengubah Preview lokal; `docs/roadmap.md` membedakan Stop live. Root tidak punya handler (`backend/agent.py`). | missing |
+| Stop run live | `frontend/src/main.tsx::stopRun` mengubah Preview lokal; `docs/archive/roadmap-14-step.md` membedakan Stop live. Root tidak punya handler (`backend/agent.py`). | missing |
 | Pilih/daftar project dari backend | `frontend/src/project-picker.tsx` dan rencana di `docs/flow.md`. `backend/project_repos.py::resolve_project_repo` adalah fungsi DB/Git, bukan endpoint; tidak didaftarkan di `backend/agent.py`. | missing |
-| Cari/tambah/edit dokumen KB dan baca output per project dari stack normal | `frontend/src/knowledge-base.tsx`, `frontend/src/preview.ts` dan `docs/roadmap.md`. HTTP tersedia di adapter T18/T19 saja; tidak didaftarkan di `backend/agent.py`. | missing |
+| Cari/tambah/edit dokumen KB dan baca output per project dari stack normal | `frontend/src/knowledge-base.tsx`, `frontend/src/preview.ts` dan `docs/archive/roadmap-14-step.md`. HTTP tersedia di adapter T18/T19 saja; tidak didaftarkan di `backend/agent.py`. | missing |
