@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+ "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/governance"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -98,7 +99,9 @@ func riskRank(r c.Risk) int {
 }
 type binding struct { version c.Key; digest []byte; until time.Time }
 func (s Service) approved(ctx context.Context,tx *sql.Tx,in Input, snap registry.Snapshot)(binding,error){
-	if s.Policy==nil||in.RemainingBusinessCents==nil{return binding{},errPolicy}
+	active,activeErr:=governance.Active(ctx,tx,snap.Scope.Project,true)
+ if activeErr==nil{s.Policy=active.Engine}else if !errors.Is(activeErr,sql.ErrNoRows){return binding{},errPolicy}
+ if s.Policy==nil||in.RemainingBusinessCents==nil{return binding{},errPolicy}
 	var raw []byte
 	var digest string
 	var expiry sql.NullTime

@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/broker"
+	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/governance"
 	"log"
 	"net/http"
 	"os"
@@ -15,6 +17,23 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "governance-init" {
+		raw, err := os.ReadFile(os.Getenv("NUSA_BROKER_POLICY_FILE"))
+		if err != nil {
+			log.Fatal("cannot read trusted baseline")
+		}
+		db, err := sql.Open("postgres", "sslmode=disable connect_timeout=2")
+		if err != nil {
+			log.Fatal("cannot open database")
+		}
+		defer db.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err = governance.Bootstrap(ctx, db, c.UUID(os.Args[2]), raw); err != nil {
+			log.Fatal("governance bootstrap failed")
+		}
+		return
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "kb-stage" || os.Args[1] == "kb-expire") {
 		if err := knowledgeAdmin(os.Args[1:]); err != nil {
 			log.Fatal("KB operation failed: ", err)

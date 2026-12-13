@@ -87,6 +87,10 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 		if err != nil {
 			return o, err
 		}
+		if v.operation == "learning.propose" {
+			o.output, err = governance.Propose(ctx, s.DB, snap, content)
+			return o, err
+		}
 		switch v.operation {
 		case "kb.put", "kb.get", "kb.search", "kb.delete", "kb.rag":
 			value, err := s.KB.Execute(ctx, snap, v.operation, content)
