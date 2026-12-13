@@ -30,10 +30,10 @@ func (w Watchdog) Step(ctx context.Context) error {
  SELECT action_id,reason FROM (
  SELECT d.action_id,CASE WHEN rev.action_id IS NOT NULL THEN 'REVOKED'
  WHEN r.status IN ('stopping','cancelled','failed') THEN 'CANCELLED'
- WHEN LEAST(q.deadline,ag.deadline)<=clock_timestamp() THEN 'DEADLINE'
+ WHEN LEAST(q.deadline,ag.deadline,d.created_at+interval '75 seconds')<=clock_timestamp() THEN 'DEADLINE'
  WHEN COALESCE(h.seen_at,d.created_at)<clock_timestamp()-$1*interval '1 second' THEN 'STALLED' END reason
  FROM public.broker_dispatch d JOIN public.runs r ON r.id=d.run_id AND r.project_id=d.project_id
- JOIN gateway_t09.call_quota_runs q USING(run_id) JOIN public.action_requests a ON a.id=d.action_id
+ JOIN gateway_t09.call_quota_runs q ON q.run_id=d.run_id AND q.project_id=d.project_id JOIN public.action_requests a ON a.id=d.action_id
  JOIN gateway_t09.call_quota_agents ag ON ag.run_id=d.run_id AND ag.project_id=d.project_id AND ag.agent_id=a.actor
  LEFT JOIN public.worker_heartbeats h ON h.action_id=d.action_id LEFT JOIN public.broker_revocations rev ON rev.action_id=d.action_id
  WHERE d.state IN ('STARTED','NEEDS_REVIEW')) stalled WHERE reason IS NOT NULL
