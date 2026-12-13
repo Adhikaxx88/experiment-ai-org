@@ -67,6 +67,9 @@ func (s Service) quality(ctx context.Context, snap registry.Snapshot, op, conten
  SELECT $1,v.action_id,d.project_id,d.run_id,$2,v.sha256,a.content FROM public.quality_verdicts v JOIN public.quality_artifacts a ON a.action_id=v.candidate
  JOIN public.broker_dispatch d ON d.action_id=v.action_id JOIN public.receipts r ON r.action_id=v.action_id JOIN public.action_requests q ON q.id=v.action_id
  WHERE v.action_id=$3 AND d.project_id=$4 AND d.run_id=$5 AND q.task_id=$6 AND d.state='COMPLETED' AND v.outcome='VERIFIED' AND a.sha256=v.sha256 AND v.sha256=$7
+ AND NOT EXISTS(SELECT FROM public.subtask_dependencies dep WHERE dep.run_id=d.run_id AND dep.subtask_id=q.task_id
+  AND NOT EXISTS(SELECT FROM public.quality_releases prior JOIN public.action_requests prior_action ON prior_action.id=prior.action_id
+                 WHERE prior.run_id=d.run_id AND prior.project_id=d.project_id AND prior_action.task_id=dep.depends_on_subtask_id))
  AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id IN(v.action_id,v.candidate))
  RETURNING sha256`, snap.ActionID, in.Destination, in.Verification, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, in.Digest).Scan(&obs.output)
 		if err != nil {
