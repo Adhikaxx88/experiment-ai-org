@@ -11,9 +11,9 @@ ORDER = {"get_order_status", "process_return", "check_return_eligibility"}
 
 
 def native(request):
-    from harness.tools.domains.commerce import CommerceEnvironment
+    from harness.tools.domains.canonical import RetailEnvironment
 
-    env = CommerceEnvironment(request.get("initial_state"))
+    env = RetailEnvironment(request.get("initial_state"))
     if request["mode"] == "reset":
         return env.get_state()
     if request["mode"] != "execute":
