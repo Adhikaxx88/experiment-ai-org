@@ -1,0 +1,31 @@
+name: T20 native Handbook sample
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'benchmarks/handbook/**'
+      - '.github/workflows/t20-handbook.yml'
+permissions:
+  contents: read
+jobs:
+  native-handbook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch pinned public Surge task
+        run: |
+          git init --bare "$RUNNER_TEMP/handbook"
+          git -C "$RUNNER_TEMP/handbook" fetch --depth=1 --no-recurse-submodules https://github.com/surge-ai/handbook.git 374bc876ba008169e0dc30c1a751859d525cedc4
+      - name: Run public sample with isolated upstream rubric code
+        run: |
+          docker build -t handbook-native-grader -f benchmarks/handbook/verifier.Dockerfile benchmarks/handbook
+          export HANDBOOK_VERIFIER_IMAGE=$(docker image inspect --format '{{.Id}}' handbook-native-grader)
+          export HANDBOOK_CHECKOUT="$RUNNER_TEMP/handbook"
+          python -m pip install 'pydantic[email]>=2,<3'
+          python -m unittest benchmarks.handbook.test_native
