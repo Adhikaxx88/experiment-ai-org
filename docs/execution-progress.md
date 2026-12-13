@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T12 Orchestrator, Planner & Scheduler. Deep Agents and LangGraph planning, scoped Broker model adapter, task DAG registration, worker CLI, durable leases and parallel scheduler implemented. Hosted CI and recovery review pending. |
-| Dependency | T11 [PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24) merged to develop at a04ce141e5740075e5bf76102bacb13cec0c2780. |
-| Branch | feature/T12-orchestrator, [draft PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25), implementation head a1effcec125e1b82470587b0578b44a114d6cbc5. |
-| Automated evidence | T11 [CI 49079936412](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49079936412) passed all four jobs on aab6836b96027b81a7e2b697fb340a3f37633bea. The merge contains zero file differences against that head. |
-| Manual / blockers | [Owner-local checks](manual-verification.md) remain pending. No live model authorization. |
-| Resume / next | Six offline tests passed, including CLI restart. Native PostgreSQL acceptance verified the case goal, model quota and task dependency persistence. Review lost planning response recovery and exact-head CI before merge. T13 follows verified T12 merge. |
+| Task / status | T13 Agent Communication. Message and ACK operations implemented and tested against disposable PostgreSQL. |
+| Dependency | T12 [PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25) merged to develop at 3bb821dcb951ce09a338389909bf550afab9b807. |
+| Automated evidence | [CI 49082328318](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49082328318) passed all four jobs on d6ef133b53c390ac8ccb6b9e086836656a202ac1. Merge tree matches tested head. |
+| Branch | feature/T13-agent-communication, [PR #26](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/26), implementation tested at ea95a63f80e9933fb904734f47032673bdd9431d. No T13 merge. |
+| Manual | See [manual checklist](manual-verification.md). |
+| Resume / next | Verify replay readback and hosted current-head checks before merge. T14 follows verified T13 merge. |
+
+## T13 design and reuse
+
+Keep communication membership, topology and message persistence separate from scheduling dependencies. Use existing authenticated Broker actions and immutable inputs to bind sender, receiver, task, expiry and evidence. Use project/run keys, immutable envelopes and a unique handoff record for a task. An ACK records receipt of context without starting a second execution. Use T12 task IDs and existing evidence receipts to correlate handoffs. Operate offline.
 
 ## T12 design and reuse
 

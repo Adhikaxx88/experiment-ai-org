@@ -74,11 +74,14 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)
-	case "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
+	case "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
 		if err != nil {
 			return o, err
+		}
+		if v.operation == "message.send" || v.operation == "message.ack" {
+			return s.communicate(ctx, snap, v.operation, content)
 		}
 		if v.operation == "sandbox.format-go" || v.operation == "sandbox.quote" {
 			for _, pack := range sandbox.Manifests() {
