@@ -154,3 +154,18 @@ python scripts/verify_docs.py
 check_t07.py membuat PostgreSQL sementara di network internal, menjalankan upgrade 0007 ke 0008, memeriksa marker lama, race last-slot (8 settle + 1 held + 2 request), replay dan mismatch, batas model/judge/tool/run/agent, deadline, cancel, lease, unknown usage, rekonsiliasi, restart proses/DB dan backup/restore ledger. check_t06.py memakai harness tersebut untuk menguji gateway dan Broker asli dengan fake CLI, usage scoped dan auth, cancel setelah dispatch, provider 429, malformed result, timeout, exhaustion, replay restart, dan outage Broker tanpa panggilan tambahan. Tidak ada jaringan provider live. Workflow T06 offline acceptance juga menjalankan regression/build. Test integrasi PG dalam go test biasa dapat di-skip karena butuh fixture; hasil go test biasa saja tidak cukup untuk acceptance.
 
 Status saat kandidat ditulis: belum ada hasil CI T07 pada head final. Toolchain lokal tidak mendukung Go 1.26/PostgreSQL/Docker; automated gate tetap terbuka, bukan pengecualian manual. Catat bukti hasil aktual per SHA di PR. [Verifikasi laptop](manual-verification.md#t07--quota-control).
+
+## Penerimaan T08
+
+Dari checkout penuh tanpa kredensial provider atau data bisnis nyata:
+
+```sh
+go -C services test -race -count=1 -v ./internal/policy
+go -C services test -race -count=1 ./...
+go -C services vet ./...
+go -C services mod verify
+go -C services build ./...
+python scripts/verify_docs.py
+```
+
+Workflow offline acceptance yang sudah ada menjalankan Go seluruh package, race, vet/build, contract generation check, Python/frontend regression, fake CLI + PostgreSQL dan default/dev Docker. Test policy memakai [fixture](../policies/procurement-sim-v1.yaml) dan schema publik dari checkout. Acceptance mencakup USD 400/500/501/800/900/901, 50001/90001 cents, registry, scope, state, quote, remaining budget, rule collision, deny precedence, actor binding, missing/invalid context, malformed wire/policy, obligation, risk restriction, version/digest dan concurrent deterministic evaluation. Schema shape check bukan klaim independent full JSON Schema validator. Setiap Decision valid diuji terhadap validator Foundation v1. Semua test tersebut wajib non-skipped. Hasil kandidat: belum ada bukti CI T08 pada head final; jangan merge sampai workflow dan self-review lulus. T08 tidak menambah langkah manual Docker/login karena evaluator murni tanpa service, DB atau provider; checklist sebelumnya tidak berubah.
