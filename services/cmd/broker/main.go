@@ -15,6 +15,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "watchdog" {
+		if err := supervise(); err != nil {
+			log.Fatal("watchdog startup failed")
+		}
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "reconcile" {
 		if err := reconcile(os.Args[2:]); err != nil {
 			log.Fatal("broker reconciliation incomplete")
