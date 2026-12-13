@@ -28,3 +28,18 @@ class TaskPlanTests(unittest.TestCase):
         self.assertEqual(3, len({item.task_id for item in result}))
         with self.assertRaises(ValueError):
             assign(run, plan, ())
+
+    def test_graph_validates_case_specific_model_output(self):
+        from worker.orchestrator.planner import compile_planner
+        run = uuid4()
+        plan = Plan(tasks=(self.task("acoustic"), self.task("analysis", "acoustic")))
+        calls = []
+        def propose(run_id):
+            calls.append(run_id)
+            return plan.model_dump_json()
+        graph = compile_planner(propose)
+        result = graph.invoke({"run_id": str(run), "agents": [
+            {"actor": "specialist", "model_alias": "small", "capabilities": ["metrology"]}
+        ]})
+        self.assertEqual(calls, [run])
+        self.assertEqual([row["task"]["key"] for row in result["assignments"]], ["acoustic", "analysis"])
