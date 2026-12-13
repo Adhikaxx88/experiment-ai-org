@@ -2,23 +2,29 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
-import yaml
 from benchmarks.adapter import fingerprint, submit
 
 REVISION = "eae9f15e5b9f1e808f8ff61800b129d5538c1b47"
-CASES = {
-    "coding-1": ("coding", "marble/configs/coding_configs/config_1.yaml"),
-    "bargaining-1": ("business", "marble/configs/test_config_world/test_config_world.yaml"),
-}
+CASES = ("coding-1", "bargaining-1")
 
 
 def prepare(checkout, case_id, project, owner, seed, configuration, trial):
-    domain, path = CASES[case_id]
+    match = re.fullmatch(r"(coding|bargaining)-([1-9][0-9]*)", case_id)
+    if not match:
+        raise ValueError("invalid official case identifier")
+    scenario, task_id = match.groups()
+    domain = "coding" if scenario == "coding" else "business"
+    path = f"multiagentbench/{scenario}/{scenario}_main.jsonl"
     raw = subprocess.check_output(["git", "-C", str(checkout), "show", REVISION + ":" + path])
-    official = yaml.safe_load(raw)
+    records = [row for line in raw.splitlines() if line.strip()
+               for row in [json.loads(line)] if str(row["task_id"]) == task_id and row["scenario"] == scenario]
+    if len(records) != 1:
+        raise ValueError("official case missing or duplicated")
+    official = records[0]
     goal = official["task"]["content"].strip()
     if not 0 < len(goal) <= 4096:
         raise ValueError("official instructions exceed the case contract")
@@ -36,7 +42,7 @@ def prepare(checkout, case_id, project, owner, seed, configuration, trial):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("checkout", type=Path)
-    parser.add_argument("case", choices=CASES)
+    parser.add_argument("case", help="official case ID, e.g. bargaining-1")
     parser.add_argument("--project", required=True)
     parser.add_argument("--owner", required=True)
     parser.add_argument("--configuration", required=True, type=Path)
