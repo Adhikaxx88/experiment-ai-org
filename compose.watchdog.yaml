@@ -22,3 +22,9 @@ services:
       PGUSER: nusa
       PGPASSWORD: ${NUSA_POSTGRES_PASSWORD:?Run setup}
       GATEWAY_URL: http://subscription-gateway:${NUSA_GATEWAY_PORT:?Set gateway port}
+      NUSA_GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+    secrets:
+      - gateway_token
+secrets:
+  gateway_token:
+    file: ${NUSA_GATEWAY_TOKEN_PATH:?Set operator-provisioned service token outside checkout}

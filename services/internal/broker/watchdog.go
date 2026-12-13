@@ -29,7 +29,7 @@ func (w Watchdog) Step(ctx context.Context) error {
 	_, err := w.DB.ExecContext(ctx, `INSERT INTO public.watchdog_incidents(action_id,reason)
  SELECT action_id,reason FROM (
  SELECT d.action_id,CASE WHEN rev.action_id IS NOT NULL THEN 'REVOKED'
- WHEN r.status IN ('stopping','cancelled','failed') THEN 'CANCELLED'
+ WHEN r.status IN ('stopping','cancelled','failed') OR EXISTS(SELECT FROM public.watchdog_incidents prior JOIN public.broker_dispatch stopped ON stopped.action_id=prior.action_id WHERE stopped.run_id=d.run_id AND stopped.action_id<>d.action_id AND prior.state<>'RECONCILED') THEN 'CANCELLED'
  WHEN LEAST(q.deadline,ag.deadline,d.created_at+interval '75 seconds')<=clock_timestamp() THEN 'DEADLINE'
  WHEN COALESCE(h.seen_at,d.created_at)<clock_timestamp()-$1*interval '1 second' THEN 'STALLED' END reason
  FROM public.broker_dispatch d JOIN public.runs r ON r.id=d.run_id AND r.project_id=d.project_id
