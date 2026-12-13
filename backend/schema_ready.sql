@@ -1,4 +1,4 @@
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0015']::varchar[]
+SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0016']::varchar[]
   AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
        WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
   AND NOT EXISTS (
