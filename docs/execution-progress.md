@@ -5,14 +5,14 @@
 | Field | State |
 | --- | --- |
 | Current task | T11 Sandbox & Domain Pack |
-| Status | Typed coding formatter and simulated quote implemented. Runner and isolation acceptance pending. |
+| Status | Broker routes two typed capabilities into a single-threaded WASI guest in a private detached Git worktree. Independent output validation precedes receipt. Local PostgreSQL race and isolation tests passed. Hosted CI pending. |
 | Dependency | T10 merged into develop at 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. |
 | Branch | feature/T11-sandbox-domain-pack |
-| Head / PR / merge | [Draft PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24), implementation head 891027fbf971486b15b3e1e1f5f7855aa14ed2ff. Starting revision 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. No T11 merge. |
-| Automated tests | Local Go race test for internal/sandbox passed on implementation head. Full T11 acceptance remains pending. |
+| Head / PR / merge | [Draft PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24), implementation head cebc020464bfb2181a4c76b6bc987f0944421d66. Starting revision 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. No T11 merge. |
+| Automated tests | PostgreSQL race tests passed for broker (10.646s), sandboxrunner (10.172s) and domain tools (1.023s). Bad grants produced zero receipts. Replays retained one receipt. Guest could not read or overwrite host sentinel or connect to host listener. Memory exhaustion and deadline tests passed. Current-head hosted CI required. |
 | Manual verification | See [manual verification](manual-verification.md). |
 | Blockers | None identified at design checkpoint. Live execution disabled. |
-| Next / resume | Inspect current T11 branch and PR. Implement runner, typed packs, Broker dispatch and isolation tests before proceeding to T12. |
+| Next / resume | Inspect current T11 branch and PR. Verify hosted Compose and regression checks on the current head, then merge and compare trees before starting T12. |
 
 ## T10 verified result
 

@@ -97,3 +97,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 - Biarkan **Actual result** kosong sampai diuji. Setelah pengujian, catat SHA, waktu, versi lingkungan, hasil yang teramati dan exit code atau bukti yang sudah disamarkan. Jangan menyimpan token, isi `.env` atau data pribadi. Gunakan `PASS` atau `FAIL` sesuai hasil. Jika skrip berhenti lebih awal, jangan meluluskan langkah yang belum tercapai.
 - Gunakan `PENDING MANUAL VERIFICATION` hanya untuk pemeriksaan yang menunggu daemon Docker lokal atau interaksi pengujian owner. Kegagalan, masalah keamanan, kontrak yang tidak kompatibel atau implementasi yang kurang menghentikan kelanjutan task. Laporkan penyebab dan perbarui hasil setelah perbaikan diuji.
 - Sampai T05, pekerjaan lanjutan boleh dimulai setelah PR dependency masuk ke `develop`, tes otomatis lulus dan kontrak tersedia serta kompatibel. Seluruh persetujuan dan review tetap wajib. Verifikasi yang ditunda tetap terbuka sampai ada bukti. Rilis ke `main` menunggu seluruh verifikasi wajib lulus.
+
+## T11 · Sandbox offline
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T11 | T11-M01 | Sandbox pada Docker Desktop pemilik | Pada checkout bersih catat SHA, jalankan `py -3.13 scripts/check_t10.py`. | Kedua domain selesai melalui Broker, penolakan grant dan batas guest lulus, workspace uji dibersihkan. | Belum dijalankan pada perangkat pemilik. | PENDING MANUAL VERIFICATION | — |
