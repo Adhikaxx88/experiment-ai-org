@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -98,9 +99,23 @@ func watchdogTermination(t *testing.T, wantReason string) {
 	case "DEADLINE":
 		exec(t, f.db, "UPDATE public.broker_dispatch SET created_at=clock_timestamp()-interval '76 seconds' WHERE run_id=$1", f.action.RunID)
 	default:
-		exec(t, f.db, "UPDATE public.worker_heartbeats SET seen_at=clock_timestamp()-interval '8 seconds' WHERE action_id IN(SELECT action_id FROM public.broker_dispatch WHERE run_id=$1)", f.action.RunID)
+		exec(t, f.db, "UPDATE public.worker_heartbeats SET seen_at=clock_timestamp()-interval '40 seconds' WHERE action_id IN(SELECT action_id FROM public.broker_dispatch WHERE run_id=$1)", f.action.RunID)
 	}
-	must(t, watchdog.Step(context.Background()))
+	if wantReason == "STALLED" {
+		binary := filepath.Join(t.TempDir(), "broker")
+		build := osexec.Command("go", "build", "-buildvcs=false", "-o", binary, "../../cmd/broker")
+		if b, e := build.CombinedOutput(); e != nil {
+			t.Fatal(e, string(b))
+		}
+		secret := filepath.Join(t.TempDir(), "token")
+		must(t, os.WriteFile(secret, []byte(token), 0600))
+		process := osexec.Command(binary, "watchdog")
+		process.Env = append(os.Environ(), "GATEWAY_URL="+server.URL, "NUSA_GATEWAY_TOKEN_FILE="+secret)
+		must(t, process.Start())
+		defer func() { _ = process.Process.Signal(syscall.SIGTERM); _ = process.Wait() }()
+	} else {
+		must(t, watchdog.Step(context.Background()))
+	}
 	select {
 	case status := <-done:
 		if status < 400 {
