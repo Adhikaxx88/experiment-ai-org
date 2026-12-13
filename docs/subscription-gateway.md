@@ -4,7 +4,7 @@ Slide 07–08 · [Batas layanan](architecture.md) · [Kuota dan keamanan tindaka
 
 ## Codex HTTP Bridge
 
-**T01.** Service Go `subscription-gateway` hanya menyediakan health dan readiness internal. Ia tidak menjalankan CLI atau memasang kredensial.
+**T06.** Kandidat service Go `subscription-gateway` memasang handler job pada port internal 1589. Default Compose tetap offline dan tidak memasang kredensial; mode live hanya opt-in setelah otorisasi.
 
 **Adapter yang dipertahankan dari T00.** [Bridge Python](../gateway/codex_bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON hanya dengan kolom `input` berupa teks yang tidak kosong. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Batas body 65.536 byte. Error autentikasi service 401, field tambahan 400, sibuk 429 (`gateway_busy`), login tidak siap 503 dan timeout 504.
 
@@ -38,10 +38,29 @@ Pemilik menyelesaikan login interaktif sendiri. Gunakan volume `codex_home` khus
 4. Kembalikan job_id, status, output, model/session yang aman, durasi, usage jika tersedia dan error. Validasi JSON. Login bermasalah memerlukan otorisasi ulang. Hormati 429. Error bridge 5xx dan keluaran rusak tidak menghasilkan skor sah.
 5. Settle berdasarkan receipt. Timeout setelah dispatch tetap mengonsumsi slot sampai rekonsiliasi. Catat token yang tidak dilaporkan sebagai null dan biaya langganan per call sebagai N/A. Replay tidak boleh membuat dispatch baru.
 
-CLI terautentikasi berada di gateway atau host berizin. Worker tidak memegang kredensial. Akses jaringan gateway dibatasi ke provider, tool dinonaktifkan atau harus lolos uji sandbox. Claude Code dan Antigravity bersifat opsional setelah validasi izin penggunaan, autentikasi, parser dan isolasi.
+CLI terautentikasi berada di gateway atau host berizin. Worker tidak memegang kredensial. Akses jaringan gateway dibatasi ke provider, tool dinonaktifkan atau harus lolos uji sandbox. T06 dibatasi pada Codex CLI saja; tidak ada adapter Claude Code, Antigravity, atau fallback LiteLLM/API key.
 
 ## Kandidat T06 — BLOCKED untuk integrasi
 
-Basis `develop@25b04b7ba7d607a623fdb8ee5404011e7268d494` (T05 PR #14 merged). Desain dan reuse disetujui owner sebelum coding. Implementasi kandidat di `services/internal/providers/` memakai satu job manager, satu adapter Codex, fixed argv dan JSONL parser; memakai kembali pola keamanan bridge Python T00 (login ChatGPT, isolated cwd, ephemeral, read-only, no tools, no config, no provider key). Bridge lama dipertahankan untuk regresi; tidak ada fallback ke bridge lama. Registry alias/model dikonfigurasi operator, belum membuktikan entitlement live. Job state dan idempotensi terbatas pada proses (maksimum 1024 job); tidak ada klaim durability setelah restart. Satu active job, slot baru dilepas sesudah eksekusi berakhir. Schema output hanya subset ketat, bukan JSON Schema umum. Output evaluator invalid menghasilkan failed tanpa result; integrasi benchmark belum diuji.
+Core awal PR #15 berbasis `develop@25b04b7` (T05 PR #14 merged); follow-up menambahkan entrypoint Go, image dan konfigurasi, reservation journal, client internal serta validasi evaluator. [Kontrak API](api-contracts.md#draft-kontrak-internal-t06) menjelaskan status job. Belum ada hasil acceptance kandidat follow-up: jangan menyamakan perubahan source dengan hasil pengujian.
 
-Bukti: enam file kode dan tes identik dengan modul lokal terisolasi (commit kode `f6e0d2694347a3c264e34d7c23c03bdfe98f1df3`). Linux, Go 1.23.2: `GOTOOLCHAIN=local go test -count=1 -race -v ./...` dan `go vet ./...` PASS; delapan tes utama, sebelas subtes. Fake CLI menguji HTTP auth, malformed input/output, replay, busy 429, login expired, provider 429, timeout, cancel, child berhenti, isolated cwd, output bound, schema validation. Ini bukan uji official CLI atau full repository. Belum tersambung ke entrypoint Go, Docker port 1589, config, broker dan benchmark. Full checkout tidak tersedia (DNS GitHub gagal), Go 1.26 dan Docker tidak tersedia. Jangan merge sebelum integrasi, regression, static validation, build dan gate repo lulus; live smoke hanya dengan izin terpisah. Compatibility `/v1/chat/completions` dan `/v1/responses` belum didukung Go; endpoint Python lama bukan bukti kompatibilitas kandidat.
+- [Image](../docker/subscription-gateway.Dockerfile) mematok official `@openai/codex@0.172.0`, UID 65532, default read-only root; default network provider internal. `/ready` menunjukkan `execution: disabled` atau `configured`; keduanya hanya readiness infrastruktur, bukan bukti login/inference.
+- Live menggunakan [overlay terpisah](../compose.codex.yaml), hanya setelah izin penggunaan langganan, data dan egress. Gateway sendiri mendapat profil auth khusus dan journal privat. Service bearer token berbeda dari credential ChatGPT, hanya gateway dan Broker tepercaya. Broker produk belum melakukan dispatch; client Go siap untuk integrasi T07/T10 tanpa route worker baru.
+- Durable reservation journal menyimpan SHA-256 request dan metadata job sebelum eksekusi; maksimum 1024 reservation. Hanya satu proses dengan volume tersebut. Setelah restart, replay mengembalikan job ID semula dengan `job_result_unavailable_after_restart` tanpa panggilan baru. Result lama sengaja tidak dipersist di gateway; jangan jadikan skor atau retry otomatis. T07 menyelesaikan rekonsiliasi. Jangan hapus journal secara otomatis.
+- JSON Schema hanya subset ketat. `EvaluatorJSON` menolak job tidak completed, hasil rusak atau binding output tidak cocok. Native grader belum ada (T18–T23); error wajib INVALID, bukan fallback score. `/v1/chat/completions` dan `/v1/responses` tidak diimplementasikan pada service Go; benchmark memakai kontrak jobs dulu. Bridge Python T00 tetap hanya fixture/opsional, bukan fallback.
+
+### Setup live T06 (izin terpisah)
+
+Gunakan satu host Linux/WSL yang sudah dikonfigurasi secara independen untuk egress hanya ke endpoint resmi Codex yang diizinkan. Docker network eksternal sendiri tidak membuat allowlist; jangan aktifkan overlay pada network tanpa firewall/proxy yang telah diverifikasi. Jangan menyalin profil personal, menjalankan dua gateway pada satu akun, atau memakai overlay dev bersamaan.
+
+Siapkan `NUSA_CODEX_EGRESS_NETWORK` (nama network yang sudah dibatasi), `NUSA_CODEX_MODELS` (JSON alias ke model yang diizinkan), dan `NUSA_GATEWAY_TOKEN_PATH` (file token acak 32–256 karakter ASCII di luar repo, readable UID 65532, direktori induk privat). Inisialisasi root seperti [konfigurasi](configuration.md). Setelah izin live diberikan, jalankan:
+
+```sh
+docker compose -f compose.yaml -f compose.codex.yaml config --quiet
+docker compose -f compose.yaml -f compose.codex.yaml build subscription-gateway
+docker compose -f compose.yaml -f compose.codex.yaml stop subscription-gateway
+docker compose -f compose.yaml -f compose.codex.yaml run --rm --no-deps --entrypoint codex subscription-gateway login -c 'forced_login_method="chatgpt"' -c 'cli_auth_credentials_store="file"' --device-auth
+docker compose -f compose.yaml -f compose.codex.yaml up -d --wait subscription-gateway
+```
+
+Login dilakukan owner sendiri. Jangan kirim auth.json atau output login ke chat, worker, repo, atau log. Jangan menjalankan inference tanpa izin terpisah. [Checklist T06](manual-verification.md#t06--subscription-gateway) dan [tes otomatis](testing.md#penerimaan-t06) memisahkan smoke fake CLI dan live. Full regression, Docker build, network/egress dan official CLI smoke belum terverifikasi di sesi ini. Tidak ada perubahan T07 atau main.

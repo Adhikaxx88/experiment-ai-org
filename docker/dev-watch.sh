@@ -17,7 +17,11 @@ fingerprint() {
     if [ "$1" = worker ]; then
         sha256sum worker/service.py
     else
-        find "cmd/$1" internal/health -type f -name '*.go' -exec sha256sum {} \; | sort
+        if [ "$1" = subscription-gateway ]; then
+            find "cmd/$1" internal/health internal/providers -type f -name '*.go' -exec sha256sum {} \; | sort
+        else
+            find "cmd/$1" internal/health -type f -name '*.go' -exec sha256sum {} \; | sort
+        fi
     fi
 }
 
