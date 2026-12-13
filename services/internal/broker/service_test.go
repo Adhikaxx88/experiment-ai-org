@@ -73,6 +73,10 @@ type fixture struct {
 
 func setup(t *testing.T, amount int64) fixture { return setupOperation(t, amount, "order.create") }
 func setupOperation(t *testing.T, amount int64, operation string) fixture {
+	messaging := operation == "communication"
+	if messaging {
+		operation = "kb.read"
+	}
 	tool := c.Key("create_order")
 	if operation != "order.create" {
 		tool = c.Key(operation)
@@ -122,7 +126,22 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	must(t, os.Chmod(dir, 0700))
 	t.Setenv("NUSA_ARTIFACT_DIR", dir)
 	path := filepath.Join(dir, "policy.json")
-	must(t, os.WriteFile(path, []byte(strings.ReplaceAll(fixturePolicy, "create_order", string(tool))), 0600))
+	policyJSON := strings.ReplaceAll(fixturePolicy, "create_order", string(tool))
+	if messaging {
+		var cfg map[string]any
+		must(t, json.Unmarshal([]byte(policyJSON), &cfg))
+		rules := cfg["rules"].([]any)
+		for _, op := range []string{"message.send", "message.ack"} {
+			var rule map[string]any
+			must(t, json.Unmarshal(wire(t, rules[0]), &rule))
+			rule["id"] = strings.ReplaceAll(op, ".", "_")
+			rule["action"] = op
+			rules = append(rules, rule)
+		}
+		cfg["rules"] = rules
+		policyJSON = string(wire(t, cfg))
+	}
+	must(t, os.WriteFile(path, []byte(policyJSON), 0600))
 	t.Setenv("NUSA_BROKER_POLICY_FILE", path)
 	t.Setenv("NUSA_CODEX_MODELS", `{"small":"fake-codex"}`)
 	s, e := Open(db, "", "")
@@ -148,6 +167,10 @@ VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+int
 VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
+	if messaging {
+		limits.Total = 8
+		limits.Tool = 8
+	}
 	scope := quota.Scope{ProjectID: string(project), RunID: string(run)}
 	ledger := quota.Ledger{DB: db}
 	must(t, ledger.ConfigureRun(ctx, scope, limits))
