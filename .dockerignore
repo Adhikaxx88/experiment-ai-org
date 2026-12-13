@@ -7,6 +7,10 @@
 !uv.lock
 !migration/
 !services/
+!benchmarks/
+benchmarks/**
+!benchmarks/crm_source.py
+!benchmarks/crm_native.py
 !worker/
 !contracts/v1/contracts.schema.json
 **/__pycache__/
