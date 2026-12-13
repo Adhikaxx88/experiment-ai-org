@@ -78,7 +78,7 @@ func (r Runner) Run(ctx context.Context, domain, tool, input string) (result str
 	if err != nil {
 		return "", err
 	}
-	if err = verify(domain, tool, input, string(actual)); err != nil {
+	if err = Verify(domain, tool, input, string(actual)); err != nil {
 		return "", err
 	}
 	return string(actual), nil

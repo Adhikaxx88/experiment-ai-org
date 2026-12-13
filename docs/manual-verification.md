@@ -115,3 +115,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T13 | T13-M01 | Handoff dan ACK dari identitas berbeda | Jalankan `py -3.13 scripts/check_t10.py` pada checkout bersih dan catat SHA. | TestCommunication lulus dengan tepat satu pesan, satu ACK dan jumlah task tetap satu. | | PENDING MANUAL VERIFICATION | |
+
+## T14 · Quality dan controlled release
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T14 | T14-M01 | Rilis artefak simulasi pada Docker Desktop | Jalankan `py -3.13 scripts/check_t10.py` pada checkout bersih dan catat SHA. | Reviewer independen menolak checksum yang salah. Rilis dari verdict sah memiliki satu receipt dan konten sama dengan artefak asli. | | PENDING MANUAL VERIFICATION | |

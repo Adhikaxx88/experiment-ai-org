@@ -86,7 +86,7 @@ jobs:
           python -m pip install uv==0.9.22
           uv sync --locked --no-dev
           uv run --frozen python -B tests/baseline.py
-          uv run --frozen python -B -m unittest tests.test_project_repos orchestrator.test_scheduler orchestrator.test_runtime_dispatch orchestrator.test_coordinator orchestrator.test_runtime tests.test_foundation tests.test_t12_plan tests.test_t12_checkpoint tests.test_t12_entry
+          uv run --frozen python -B -m unittest tests.test_project_repos orchestrator.test_scheduler orchestrator.test_runtime_dispatch orchestrator.test_coordinator orchestrator.test_runtime tests.test_foundation tests.test_t12_plan tests.test_t12_checkpoint tests.test_t12_entry tests.test_t14_quality merge.test_t15 merge.test_t19
           uv run --frozen python -m compileall -q backend worker
           uv build --wheel
       - name: Frontend and contract regression

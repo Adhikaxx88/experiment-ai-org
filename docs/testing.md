@@ -202,3 +202,11 @@ Di container worker jalankan `python -m worker.orchestrator.control run --bindin
 ## T13 · Komunikasi agent
 
 Jalankan `python scripts/check_t10.py` untuk acceptance Broker dengan PostgreSQL disposable. `TestCommunication` menggunakan dua identitas yang menandatangani request, satu hub dan dua anggota. Aksi `message.send` dan `message.ack` memakai [skema komunikasi](../contracts/message.schema.json) di input immutable Broker. Operator mengatur anggota per project dan run. Handoff merujuk task yang sudah ada dan aksi yang memiliki receipt. Penerima mengambil konteks melalui ACK. Jika ACK belum tiba, pesan tetap tercatat sampai expiry. Pengiriman dan ACK tidak membuat task baru.
+
+## T14 · Quality dan release
+
+`python scripts/check_t10.py` mencakup `TestQualityRelease`. Dua identitas bertanda tangan menjalankan quote simulasi dan verifikasi independen melalui endpoint Broker. Publikasi menyimpan konten hasil baca ulang pada tujuan simulasi yang unik per run. Dependency task, digest, verdict, scope, revocation dan izin diperiksa sebelum rilis. Hasil evaluasi dapat berupa VERIFIED, REJECTED atau EVALUATOR_ERROR.
+
+Worker menjalankan `python -m worker.release.quality_cli --bindings /binding/quality --tier small` pada image orchestrator. File binding untuk tiap tahap memakai nama seperti `small-1-candidate.json`, `small-1-verify.json` dan `small-1-release.json`. Format tiap file mengikuti binding aksi Broker T12. Input immutable dari operator mengikat verifikasi ke candidate dan digest, serta release ke verification dan tujuan. Tahap dengan binding yang belum tersedia menghasilkan WAITING_BINDING. Setelah binding tersedia, jalankan kembali dengan idempotency key yang sama. Revisi kualitas dibatasi satu per tier. Penolakan policy, kuota dan outcome yang belum pasti menghentikan loop.
+
+Uji antrean Git dan konflik memakai repository disposable melalui `python -m unittest merge.test_t15 merge.test_t19` di checkout dengan riwayat lengkap. Hanya target simulasi yang digunakan.

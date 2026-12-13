@@ -45,20 +45,7 @@ func TestCommunication(t *testing.T) {
 	if replay := send.submit(t); replay.Code != 200 {
 		t.Fatal(replay.Code)
 	}
-	helper := f
-	helper.action.Actor = "helper"
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
-	must(t, err)
-	exec(t, f.db, "INSERT INTO public.iam_keys(project_id,actor,version,public_key,active) VALUES($1,'helper',1,$2,true)", f.project, []byte(pub))
-	var tenant c.UUID
-	must(t, f.db.QueryRow("SELECT tenant_id FROM public.iam_projects WHERE project_id=$1", f.project).Scan(&tenant))
-	now := time.Now()
-	claims, err := identity.NewClaims(tenant, f.project, "helper", 1, now, 3*time.Minute)
-	must(t, err)
-	sig, err := identity.Sign(priv, claims, now)
-	must(t, err)
-	helper.assertion = sig.TransportValue()
-	must(t, (quota.Ledger{DB: f.db}).ConfigureAgent(context.Background(), quota.Scope{ProjectID: string(f.project), RunID: string(run), AgentID: "helper"}, quota.Limits{Total: 4, Tool: 4, Model: 1, Concurrent: 1, Deadline: time.Now().Add(time.Minute)}))
+	helper := helperFixture(t, f)
 	denied := func(req fixture) {
 		t.Helper()
 		resp := req.submit(t)
@@ -82,11 +69,31 @@ func TestCommunication(t *testing.T) {
 	msg.Kind = "context"
 	msg.Receiver = "reader"
 	denied(makeAction(helper, "message.send", "peer", msg))
-	msg.Expires = now.Add(-time.Minute)
+	msg.Expires = time.Now().Add(-time.Minute)
 	denied(makeAction(f, "message.send", "expired", msg))
 	var messages, acks, tasks int
 	must(t, f.db.QueryRow("SELECT (SELECT count(*) FROM public.agent_messages WHERE run_id=$1),(SELECT count(*) FROM public.message_acknowledgements a JOIN public.agent_messages m USING(message_id) WHERE m.run_id=$1),(SELECT count(*) FROM public.subtasks WHERE run_id=$1)", run).Scan(&messages, &acks, &tasks))
 	if messages != 1 || acks != 1 || tasks != 1 {
 		t.Fatalf("messages %d ACKs %d tasks %d", messages, acks, tasks)
 	}
+}
+
+func helperFixture(t *testing.T, f fixture) fixture {
+	t.Helper()
+	run := f.action.RunID
+	helper := f
+	helper.action.Actor = "helper"
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	must(t, err)
+	exec(t, f.db, "INSERT INTO public.iam_keys(project_id,actor,version,public_key,active) VALUES($1,'helper',1,$2,true)", f.project, []byte(pub))
+	var tenant c.UUID
+	must(t, f.db.QueryRow("SELECT tenant_id FROM public.iam_projects WHERE project_id=$1", f.project).Scan(&tenant))
+	now := time.Now()
+	claims, err := identity.NewClaims(tenant, f.project, "helper", 1, now, 3*time.Minute)
+	must(t, err)
+	sig, err := identity.Sign(priv, claims, now)
+	must(t, err)
+	helper.assertion = sig.TransportValue()
+	must(t, (quota.Ledger{DB: f.db}).ConfigureAgent(context.Background(), quota.Scope{ProjectID: string(f.project), RunID: string(run), AgentID: "helper"}, quota.Limits{Total: 4, Tool: 4, Model: 1, Concurrent: 1, Deadline: time.Now().Add(time.Minute)}))
+	return helper
 }

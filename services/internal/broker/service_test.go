@@ -73,9 +73,13 @@ type fixture struct {
 
 func setup(t *testing.T, amount int64) fixture { return setupOperation(t, amount, "order.create") }
 func setupOperation(t *testing.T, amount int64, operation string) fixture {
+	qualityCase := operation == "quality"
 	messaging := operation == "communication"
 	if messaging {
 		operation = "kb.read"
+	}
+	if qualityCase {
+		operation = "sandbox.quote"
 	}
 	tool := c.Key("create_order")
 	if operation != "order.create" {
@@ -127,11 +131,15 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	t.Setenv("NUSA_ARTIFACT_DIR", dir)
 	path := filepath.Join(dir, "policy.json")
 	policyJSON := strings.ReplaceAll(fixturePolicy, "create_order", string(tool))
-	if messaging {
+	if messaging || qualityCase {
 		var cfg map[string]any
 		must(t, json.Unmarshal([]byte(policyJSON), &cfg))
 		rules := cfg["rules"].([]any)
-		for _, op := range []string{"message.send", "message.ack"} {
+		ops := []string{"message.send", "message.ack"}
+		if qualityCase {
+			ops = []string{"quality.verify", "quality.release"}
+		}
+		for _, op := range ops {
 			var rule map[string]any
 			must(t, json.Unmarshal(wire(t, rules[0]), &rule))
 			rule["id"] = strings.ReplaceAll(op, ".", "_")
@@ -167,7 +175,7 @@ VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+int
 VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
-	if messaging {
+	if messaging || qualityCase {
 		limits.Total = 8
 		limits.Tool = 8
 	}
@@ -504,28 +512,8 @@ func TestSandboxDispatch(t *testing.T) {
 	for _, tc := range []struct{ operation, output string }{{"sandbox.quote", `{"total_cents":80000}`}, {"sandbox.format-go", `{"formatted":"package p\n\nvar x = 1\n"}`}} {
 		t.Run(tc.operation, func(t *testing.T) {
 			f := setupOperation(t, 0, tc.operation)
-			repo := t.TempDir()
-			git := func(args ...string) string {
-				t.Helper()
-				cmd := osexec.Command("git", append([]string{"-C", repo}, args...)...)
-				b, err := cmd.CombinedOutput()
-				if err != nil {
-					t.Fatalf("%s %v", b, err)
-				}
-				return strings.TrimSpace(string(b))
-			}
-			git("init", "--quiet")
-			git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base")
+			prepareSandbox(t, f)
 			cfg := &f.handler.Sandbox
-			cfg.Repository = repo
-			cfg.Revision = git("rev-parse", "HEAD")
-			cfg.WorkspaceRoot = t.TempDir()
-			cfg.GuestFile = filepath.Join(t.TempDir(), "guest.wasm")
-			cmd := osexec.Command("go", "build", "-buildvcs=false", "-o", cfg.GuestFile, "../../cmd/domain-guest")
-			cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
-			if b, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("guest: %s %v", b, err)
-			}
 			bad := f
 			bad.grant = "20000000-0000-4000-a000-000000000099"
 			if denied := bad.submit(t); denied.Code != 403 {
@@ -553,4 +541,31 @@ func TestSandboxDispatch(t *testing.T) {
 			}
 		})
 	}
+}
+
+func prepareSandbox(t *testing.T, f fixture) {
+	t.Helper()
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := osexec.Command("git", append([]string{"-C", repo}, args...)...)
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v", b, err)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	git("init", "--quiet")
+	git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base")
+	cfg := &f.handler.Sandbox
+	cfg.Repository = repo
+	cfg.Revision = git("rev-parse", "HEAD")
+	cfg.WorkspaceRoot = t.TempDir()
+	cfg.GuestFile = filepath.Join(t.TempDir(), "guest.wasm")
+	cmd := osexec.Command("go", "build", "-buildvcs=false", "-o", cfg.GuestFile, "../../cmd/domain-guest")
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("guest: %s %v", b, err)
+	}
+
 }
