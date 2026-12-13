@@ -1,7 +1,12 @@
 """Compile a case-specific plan returned by a protected Broker model action."""
 import http.client
 import json
-from typing import TypedDict
+from typing import Callable, TypedDict
+
+from deepagents import create_deep_agent
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
@@ -42,10 +47,29 @@ def submit_model_action(address: str, headers: dict[str, str], action: dict) -> 
         connection.close()
 
 
+class CasePlanningModel(BaseChatModel):
+    """A planning invocation is bound to one approved input at the Broker."""
+    execute: Callable[[], str]
+
+    @property
+    def _llm_type(self):
+        return "nusa-codex-broker"
+
+    def bind_tools(self, tools, **kwargs):
+        # Model output is strictly a text plan. No framework tool calls are issued.
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.execute()))])
+
+
 def compile_planner(model_action):
     """model_action is a bound Broker action for this run's approved goal input."""
     def propose(state: PlanningState):
-        return {"model_output": model_action(UUID(state["run_id"]))}
+        model = CasePlanningModel(execute=lambda: model_action(UUID(state["run_id"])))
+        agent = create_deep_agent(model=model, name="case_planner")
+        reply = agent.invoke({"messages": [{"role": "user", "content": "Plan the bound case."}]})
+        return {"model_output": reply["messages"][-1].content}
 
     def validate(state: PlanningState):
         plan = Plan.model_validate_json(state["model_output"])
