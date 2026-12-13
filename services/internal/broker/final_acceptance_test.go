@@ -17,6 +17,7 @@ import (
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/api"
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/evidence"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/store"
 )
 
 func TestFinalProcurement(t *testing.T) {
@@ -66,6 +67,28 @@ func TestFinalProcurement(t *testing.T) {
 		must(t, json.Unmarshal(r.Body.Bytes(), &submitted))
 		return submitted.Run
 	})
+	planner := os.Getenv("NUSA_T24_PLANNER_PYTHON")
+	checkpoint := filepath.Join(t.TempDir(), "scheduler.db")
+	protected := httptest.NewServer(f.handler)
+	defer protected.Close()
+	verifiedCase, err := (store.Store{DB: f.db}).Case(ctx, f.project, f.action.RunID)
+	must(t, err)
+	if string(verifiedCase.Goal) != "Purchase 20 black chairs for USD 800 total" {
+		t.Fatal("incorrect submitted goal")
+	}
+	wave := func(phase string) {
+		if planner == "" {
+			return
+		}
+		f.action.IdempotencyKey = c.Key(f.action.TaskID)
+		input := map[string]any{"phase": phase, "checkpoint": checkpoint, "address": strings.TrimPrefix(protected.URL, "http://"), "goal": verifiedCase.Goal, "criteria": verifiedCase.SuccessCriteria, "action": f.action, "headers": map[string]string{"Authorization": "Bearer " + f.assertion, "Nusa-Grant": string(f.grant), "Nusa-Agent-Version": "1", "Nusa-Tool-Version": "1", "Nusa-Resource-Version": "1", "Nusa-Model-Version": "1"}}
+		cmd := osexec.Command(planner, "-B", "-m", "tests.e2e.procurement_wave")
+		cmd.Dir = "../../.."
+		cmd.Stdin = strings.NewReader(string(wire(t, input)))
+		cmd.Stderr = os.Stderr
+		must(t, cmd.Run())
+	}
+	wave("plan")
 	held := f.submit(t)
 	if held.Code != 202 {
 		t.Fatal(held.Code, held.Body.String())
@@ -77,6 +100,7 @@ func TestFinalProcurement(t *testing.T) {
 	}
 	f.expectCounts(t, 0, 0)
 	f.approve(t, pending.Action)
+	wave("resume")
 	result := f.submit(t)
 	if result.Code != 200 || f.submit(t).Code != 200 {
 		t.Fatal("approved dispatch or replay failed", result.Body.String())

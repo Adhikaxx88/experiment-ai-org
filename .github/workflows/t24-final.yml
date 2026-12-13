@@ -34,7 +34,8 @@ jobs:
         run: |
           npm --prefix frontend ci
           npm --prefix frontend run build
-          python -m pip install playwright
+          python -m pip install uv==0.9.22 playwright
+          uv sync --locked --no-dev
           python -m playwright install --with-deps chromium
       - uses: actions/setup-go@v5
         with:
@@ -57,6 +58,7 @@ jobs:
           python -m migration.upgrade
           export NUSA_T10_TEST_NONCE=$(python -c 'import secrets; print(secrets.token_hex(24))')
           psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t07_test_cluster AS SELECT '$NUSA_T10_TEST_NONCE'::text AS nonce"
+          export NUSA_T24_PLANNER_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python"
           export NUSA_T24_UI_DIST="$GITHUB_WORKSPACE/frontend/dist"
           export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
           go -C services test -race -count=1 -v -run '^TestFinalProcurement ./internal/broker

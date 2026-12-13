@@ -206,6 +206,7 @@ func setupCase(t *testing.T, amount int64, operation string, intake func(*sql.DB
 		must(t, e)
 	} else {
 		run = intake(db, s, cs)
+		task = planID(run, "purchase")
 	}
 	current, e := st.Run(ctx, project, run)
 	must(t, e)
