@@ -22,6 +22,7 @@ func NewQuotaServer(token string, models map[string]string, adapter Adapter, dir
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 		err := gate.Finish(ctx, *en.recoveredReceipt)
 		cancel()
+		if err == nil { err = s.journal.saveReceipt(en, nil) }
 		if err != nil {
 			s.Close()
 			_ = s.Release()
@@ -84,9 +85,10 @@ func (s *Server) finishQuota(c *quota.Claim,j Job,result Result)*Problem {
 	defer cancel()
 	receipt := quota.Receipt{Claim:*c,Outcome:j.Status,Known:j.Status=="completed",EvidenceRef:j.ID,Usage:usage}
 	if s.journal != nil {
-		if err := s.journal.saveReceipt(s.jobs[j.ID], receipt); err != nil { return &Problem{503,"quota_reconciliation_required"} }
+		if err := s.journal.saveReceipt(s.jobs[j.ID], &receipt); err != nil { return &Problem{503,"quota_reconciliation_required"} }
 	}
 	err := s.quota.Finish(ctx,receipt)
+	if err == nil && s.journal != nil { err = s.journal.saveReceipt(s.jobs[j.ID], nil) }
 	if err != nil { return &Problem{503,"quota_reconciliation_required"} }
 	return nil
 }

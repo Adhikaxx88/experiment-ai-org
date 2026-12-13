@@ -164,8 +164,8 @@ func (s *Server) Release() error {
 	return nil
 }
 
-func (j *journal) saveReceipt(en *entry, receipt quota.Receipt) error {
-	v := reservation{JobID: en.job.ID, RequestID: en.job.RequestID, RunID: en.job.RunID, Model: en.job.Model, Hash: hex.EncodeToString(en.hash[:]), Claim: en.quotaClaim, Receipt: &receipt}
+func (j *journal) saveReceipt(en *entry, receipt *quota.Receipt) error {
+	v := reservation{JobID: en.job.ID, RequestID: en.job.RequestID, RunID: en.job.RunID, Model: en.job.Model, Hash: hex.EncodeToString(en.hash[:]), Claim: en.quotaClaim, Receipt: receipt}
 	body, err := json.Marshal(v)
 	if err != nil { return err }
 	// The exclusive journal lock and single active job serialize receipt writes.

@@ -12,4 +12,4 @@ func NewPersistentServer(string, map[string]string, Adapter, string) (*Server, e
 func (*journal) reserve(*entry) error { return errors.New("linux gateway runtime required") }
 func (s *Server) Release() error { return nil }
 
-func (*journal) saveReceipt(*entry, quota.Receipt) error { return errors.New("linux gateway runtime required") }
+func (*journal) saveReceipt(*entry, *quota.Receipt) error { return errors.New("linux gateway runtime required") }
