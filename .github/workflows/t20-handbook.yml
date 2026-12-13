@@ -4,6 +4,7 @@ on:
     branches: [develop]
     paths:
       - 'benchmarks/handbook/**'
+      - 'services/internal/broker/handbook_test.go'
       - '.github/workflows/t20-handbook.yml'
 permissions:
   contents: read
@@ -11,6 +12,14 @@ jobs:
   native-handbook:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      database:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: disposable-handbook-ci
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +38,31 @@ jobs:
           export HANDBOOK_CHECKOUT="$RUNNER_TEMP/handbook"
           python -m pip install 'pydantic[email]>=2,<3'
           HANDBOOK_CALENDAR_TEST=1 python -m unittest benchmarks.handbook.test_native
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/go.mod
+          cache-dependency-path: services/go.sum
+      - name: Verify official SOP retrieval through Runtime Broker
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.database.ports[5432] }}
+          PGDATABASE: nusa
+          PGUSER: nusa
+          PGPASSWORD: disposable-handbook-app
+          NUSA_POSTGRES_HOST: 127.0.0.1
+          NUSA_POSTGRES_PORT: ${{ job.services.database.ports[5432] }}
+          NUSA_POSTGRES_PASSWORD: disposable-handbook-app
+          POSTGRES_ADMIN_USER: postgres
+          POSTGRES_ADMIN_PASSWORD: disposable-handbook-ci
+          NUSA_KB_MODEL_SHA256: 5c55f98957aa9fed8d2ac5fb1dcff57af3b23c5a3ee7af3f7945f8d49198eb24
+        run: |
+          python -m pip install 'psycopg[binary]' alembic sqlalchemy
+          python -m migration.upgrade
+          export NUSA_T10_TEST_NONCE=$(python -c 'import secrets; print(secrets.token_hex(24))')
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t07_test_cluster AS SELECT '$NUSA_T10_TEST_NONCE'::text AS nonce"
+          export NUSA_HANDBOOK_BROKER="$RUNNER_TEMP/broker" HANDBOOK_CHECKOUT="$RUNNER_TEMP/handbook"
+          export NUSA_HANDBOOK_PYTHON="$(command -v python)" NUSA_KB_MODEL="$RUNNER_TEMP/handbook-glove.gz"
+          curl --fail --location --retry 2 --output "$NUSA_KB_MODEL" https://github.com/RaRe-Technologies/gensim-data/releases/download/glove-wiki-gigaword-50/glove-wiki-gigaword-50.gz
+          echo "$NUSA_KB_MODEL_SHA256  $NUSA_KB_MODEL" | sha256sum --check
+          go -C services build -o "$NUSA_HANDBOOK_BROKER" ./cmd/broker
+          go -C services test -race -count=1 -run '^TestHandbookSOP$' ./internal/broker
