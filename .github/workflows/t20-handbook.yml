@@ -28,4 +28,4 @@ jobs:
           export HANDBOOK_VERIFIER_IMAGE=$(docker image inspect --format '{{.Id}}' handbook-native-grader)
           export HANDBOOK_CHECKOUT="$RUNNER_TEMP/handbook"
           python -m pip install 'pydantic[email]>=2,<3'
-          python -m unittest benchmarks.handbook.test_native
+          HANDBOOK_CALENDAR_TEST=1 python -m unittest benchmarks.handbook.test_native
