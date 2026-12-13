@@ -19,7 +19,7 @@ jobs:
           POSTGRES_PASSWORD: disposable-t24-ci
         ports:
           - 5432/tcp
-        options: --health-cmd 'pg_isready -U postgres' --health-interval 2s --health-timeout 2s --health-retries 25
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 25
     steps:
       - uses: actions/checkout@v4
         with:
