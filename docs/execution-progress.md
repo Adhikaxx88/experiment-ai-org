@@ -5,11 +5,11 @@
 | Field | State |
 | --- | --- |
 | Current task | T11 Sandbox & Domain Pack |
-| Status | Design and reuse recorded. Implementation and isolation acceptance pending. |
+| Status | Typed coding formatter and simulated quote implemented. Runner and isolation acceptance pending. |
 | Dependency | T10 merged into develop at 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. |
 | Branch | feature/T11-sandbox-domain-pack |
-| Head / PR / merge | Resolve current feature ref. Starting revision 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. No T11 merge. |
-| Automated tests | No T11 gate has passed yet. |
+| Head / PR / merge | [Draft PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24), implementation head 891027fbf971486b15b3e1e1f5f7855aa14ed2ff. Starting revision 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. No T11 merge. |
+| Automated tests | Local Go race test for internal/sandbox passed on implementation head. Full T11 acceptance remains pending. |
 | Manual verification | See [manual verification](manual-verification.md). |
 | Blockers | None identified at design checkpoint. Live execution disabled. |
 | Next / resume | Inspect current T11 branch and PR. Implement runner, typed packs, Broker dispatch and isolation tests before proceeding to T12. |
