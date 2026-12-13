@@ -1,0 +1,63 @@
+"""Operator entry point for one approved case on a worker's private volume."""
+import argparse
+import json
+import os
+from pathlib import Path
+from uuid import UUID
+
+from worker.orchestrator.checkpoint import Checkpoint
+from worker.orchestrator.dispatch import BoundAction, run_wave
+from worker.orchestrator.planner import compile_planner, submit_model_action
+from worker.orchestrator.task_plan import Agent, Plan
+
+
+def run_case(binding: dict, checkpoint: Checkpoint, address: str):
+    run = UUID(binding["run_id"])
+    agents = tuple(Agent.model_validate(a) for a in binding["agents"])
+    capacity = binding["concurrency"]
+
+    def headers(entry):
+        # Issued assertions are injected only at dispatch and never enter checkpoints.
+        return {**entry["versions"], "Nusa-Grant": entry["grant"],
+                "Authorization": "Bearer " + os.environ[entry["assertion_env"]]}
+
+    def propose(run_id):
+        entry = binding["planning"]
+        action = entry["action"]
+        if action["run_id"] != str(run_id):
+            raise ValueError("planner action belongs to another run")
+        return submit_model_action(address, headers(entry), action)
+
+    if not checkpoint.installed(run):
+        state = compile_planner(propose).invoke({
+            "run_id": str(run), "agents": [a.model_dump(mode="json") for a in agents]})
+        plan = Plan.model_validate({"tasks": [a["task"] for a in state["assignments"]]})
+        checkpoint.install(run, plan, agents, capacity)
+
+    def resolve(lease):
+        entry = binding["actions"][lease.assignment["task"]["key"]]
+        return BoundAction(address, headers(entry), entry["action"])
+
+    while run_wave(checkpoint, run, resolve, capacity):
+        pass
+    return checkpoint.events(run)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("run", "cancel", "events"))
+    parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--binding", required=True, type=Path)
+    args = parser.parse_args()
+    binding = json.loads(args.binding.read_text())
+    checkpoint = Checkpoint(args.checkpoint)
+    run = UUID(binding["run_id"])
+    if args.command == "cancel":
+        checkpoint.cancel(run)
+    if args.command == "run":
+        run_case(binding, checkpoint, os.environ["BROKER_ADDRESS"])
+    print(json.dumps(checkpoint.events(run)))
+
+
+if __name__ == "__main__":
+    main()

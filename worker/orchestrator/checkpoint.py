@@ -73,6 +73,10 @@ class Checkpoint:
                            [(str(run), a.task.key, parent) for a in assignments for parent in a.task.depends_on])
             db.execute("INSERT INTO progress(run,state) VALUES(?,'PLANNED')", (str(run),))
 
+    def installed(self, run: UUID) -> bool:
+        with self.transaction() as db:
+            return db.execute("SELECT 1 FROM plans WHERE run=?", (str(run),)).fetchone() is not None
+
     def claim(self, run: UUID, seconds: int = 90) -> Lease | None:
         if not 1 <= seconds <= 600:
             raise ValueError("invalid lease duration")
