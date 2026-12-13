@@ -39,7 +39,7 @@ type Request struct {
 type Snapshot struct {
 	Scope Scope
 	ActionID, GrantID c.UUID
-	Raw []byte
+	Raw []byte `json:"-"`
 	Action c.ActionRequest
 	Case c.Case
 	Task c.Task
@@ -69,7 +69,7 @@ JOIN public.iam_grants g ON g.project_id=q.project_id AND g.run_id=q.run_id AND 
 JOIN public.iam_tools tool ON tool.project_id=g.project_id AND tool.tool_id=g.tool_id AND tool.version=g.tool_version
 JOIN public.iam_resources resource ON resource.project_id=g.project_id AND resource.resource_id=g.resource_id AND resource.version=g.resource_version
 WHERE p.tenant_id=$1 AND q.project_id=$2 AND q.actor=$3 AND q.id=$4 AND g.grant_id=$5
-AND i.human_owner=a.owner_id AND a.approved AND m.approved AND m.provider='codex'
+AND i.human_owner=a.owner_id AND cs.owner_id=a.owner_id AND a.approved AND m.approved AND m.provider='codex'
 AND tool.approved AND resource.approved AND g.data_class=resource.data_class
 AND q.payload->>'tool'=tool.tool_id AND q.payload->>'resource'=resource.resource_id
 AND a.role=ANY(tool.roles) AND tool.capability=ANY(a.capabilities) AND tool.capability=ANY(m.capabilities)
