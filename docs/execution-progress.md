@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T17 Governed Learning & Policy Lifecycle. Implementation under review. |
-| Dependency | T16 [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29) merged at 45a7eca96e851ba49c773aa1237a8b50adee3dd6. |
-| Automated tests | [CI 49089150354](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49089150354) passed five jobs on 4751844801e3e716aead0d216906d1dad3a2f5c0 including real local model and PostgreSQL restore. Merge matches tested tree. |
-| Branch | feature/T17-governed-learning, [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30). |
+| Task / status | T18 MARBLE / MultiAgentBench. Official harness pinned at eae9f15e5b9f1e808f8ff61800b129d5538c1b47. |
+| Dependency | T17 [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30) merged at fb49fa139075628a36344bf8ceccbe246e979d14. |
+| Automated tests | [CI 49091156138](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49091156138) passed all five jobs on 2732862318762e881f6f243837adf58199aa19d7. The merge has the same tree. |
+| Branch | feature/T18-marble. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Authenticated lifecycle test and full Broker race suite passed locally on the implementation published at e492d771f5888886c2c617e0cac93025d7f6f6d9. Verify all five current-head CI jobs and merge SHA. T18 follows verified merge. |
+| Resume / next | Wire official coding and bargaining cases to authenticated case submission and independent native evaluation. T19 follows verified merge. |
+
+## T18 design and reuse
+
+Reuse the T04 case submission API, its idempotency key and T12 case execution. Select pinned official coding and bargaining YAML from a trusted checkout. Separate public case instructions from evaluator data. Use a fresh workspace for each trial. Preserve native evaluator metrics and reference evidence for each trial. Route judge requests through the authorized Codex Gateway. An unavailable judge or malformed evaluation invalidates the result.
 
 ## T17 design and reuse
 
