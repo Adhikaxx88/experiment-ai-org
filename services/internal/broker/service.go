@@ -169,6 +169,15 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 	if err != nil {
 		return empty, err
 	}
+	allowed, err := messageAuthorized(ctx, s.DB, snap, v)
+	if err != nil {
+		return empty, err
+	}
+	if !allowed {
+		decision.Verdict = c.VerdictDeny
+		decision.Reason = "communication_scope_denied"
+		decision.Obligations = []c.Key{"record_evidence"}
+	}
 	wire, err := json.Marshal(decision)
 	if err != nil {
 		return empty, err
@@ -254,6 +263,13 @@ WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' FOR UPDATE OF r,c`, sna
 	}
 	if _, err = s.IAM.CheckDispatch(ctx, tx, assertion, in); err != nil {
 		return "", err
+	}
+	allowed, err := messageAuthorized(ctx, tx, snap, v)
+	if err != nil {
+		return "", err
+	}
+	if !allowed {
+		return "", identity.ErrDenied
 	}
 	if claim != nil {
 		if _, err = quota.DispatchTx(ctx, tx, *claim, 120); err != nil {
