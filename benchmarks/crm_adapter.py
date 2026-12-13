@@ -104,6 +104,9 @@ def report(db, checkout, modules, project, run, resource, evaluator=None):
         if receipt:
             evidence.append(receipt)
     task = load_case(checkout, name)
+    if not actions:
+        return {"validity":"INVALID", "native_success":None, "error":"no execution evidence",
+                "case":name, "revision":REVISION, "run_id":run, "evidence":[]}
     semantic = None
     if task.get("expected_response_semantic") and evaluator and not uncertain:
         import asyncio

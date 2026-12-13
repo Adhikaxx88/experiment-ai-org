@@ -203,6 +203,7 @@ jobs:
           export NUSA_CRM_CHECKOUT="$RUNNER_TEMP/crm-source" NUSA_CRM_MODULES="$RUNNER_TEMP/crm-modules"
           export NUSA_CRM_PYTHON="$(command -v python)" NUSA_CRM_RUNNER="$GITHUB_WORKSPACE/benchmarks/crm_native.py"
           python -m benchmarks.crm_source "$NUSA_CRM_CHECKOUT" "$NUSA_CRM_MODULES"
+          python -m benchmarks.test_crm_api "$RUNNER_TEMP"
           go -C services test -race -count=1 -run '^TestOfficialCRM' ./internal/broker
       - name: Build isolated benchmark Broker image
         run: docker build -f docker/go.Dockerfile --build-arg SERVICE=broker --target crm-broker .
