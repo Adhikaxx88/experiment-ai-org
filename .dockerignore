@@ -1,6 +1,7 @@
 *
 !Dockerfile
 !docker/dev-watch.sh
+!docker/broker-sandbox.sh
 !backend/
 !pyproject.toml
 !uv.lock
