@@ -18,3 +18,10 @@ benchmarks/**
 **/*.pyc
 **/node_modules/
 **/.venv/
+
+!benchmarks/handbook/
+benchmarks/handbook/**
+!benchmarks/handbook/materialize.py
+!benchmarks/handbook/calendar_native.py
+!benchmarks/handbook/broker_runner.py
+!benchmarks/handbook/office_pack.py

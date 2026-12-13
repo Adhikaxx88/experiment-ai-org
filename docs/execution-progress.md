@@ -4,13 +4,13 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T20 HANDBOOK.md, public native integration in progress. Required exit-interview task bundle outstanding. |
+| Task / status | T20 HANDBOOK.md, public native integration in progress. Public sample accepted by owner for T20. |
 | Dependency | T19 [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32) merged at b83cb10fe5deed78acd93b3a4567042cee418216. |
 | Automated tests | [CI 49096547754](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49096547754) passed all six jobs on 97a4ecdbf312c2a8d1c0886afe64dcd45260232d. Merge has the same tree. The retail cart and USD 180 payment scenarios ran with the official native grader. |
 | Branch | feature/T20-handbook, [draft PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33). |
 | Manual | See [manual checklist](manual-verification.md). |
-| Blocker | The master plan specifies three exit interviews from an initial 283 events. Public GitHub and Hugging Face Crestwood samples contain six. Publisher distributes a subset. Owner has been asked for the authorized exact bundle with its original verifier. |
-| Resume / next | Public original verifier passed its isolated hosted test. Native calendar, scoped mail/Jira read operations, protected-state comparisons and actual Broker-to-pgvector SOP ingestion/readback are implemented. Direct scoped KB integration passed on a disposable native PostgreSQL cluster using the real checksum-pinned embedding model. The protected office dispatch integration is pending. Automatic approval review rejected a combined write that advanced the shared T09 and T26 schema-version probes for an additive T20 migration. No part of that combined write executed. Obtain authorization for those two expected-version updates or a compatible approved design, then verify the 283-to-286 case using its original fixture. T21 follows verified T20 merge. |
+| Case decision | Owner approved hr_crestwood_university_79786c46 (six initial events) and the two expected schema revision updates. The original hr_crestwood_university_d93daa01 (283 → 286) remains unverified. |
+| Resume / next | Verify native office dispatch, scoped denial, atomic calendar creation and replay on draft PR #33. Merge only after exact-head CI and verified public-case acceptance. T21 follows. |
 
 ## T20 design and reuse
 

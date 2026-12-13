@@ -120,6 +120,19 @@ def main():
         identity,case = prepare(args.checkout,spec["task"],spec["project"],spec["owner"],spec["seed"],
                                 spec["trial"],spec["max_requests"],revision)
         run = submit(spec["api"],os.environ["NUSA_BENCHMARK_SESSION"],case)
+        import psycopg
+        state = initial(args.checkout,files)
+        reads = spec.get("allowed_reads",{})
+        if not isinstance(reads,dict) or not all(k in {"office.mail.get","office.jira.get","office.calendar.get"} and isinstance(v,list) and all(isinstance(i,str) for i in v) for k,v in reads.items()):
+            raise ValueError("invalid trial read scope")
+        with psycopg.connect() as db:
+            scope = (UUID(spec["project"]),UUID(run),case["case_id"])
+            db.execute("""INSERT INTO public.office_trials(project_id,run_id,resource,task_name,revision,initial_state,state,allowed_reads)
+                VALUES(%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb) ON CONFLICT DO NOTHING""",
+                (*scope,spec["task"],revision,json.dumps(state),json.dumps(state),json.dumps(reads)))
+            row = db.execute("SELECT task_name,revision,initial_state,allowed_reads FROM public.office_trials WHERE project_id=%s AND run_id=%s AND resource=%s",scope).fetchone()
+            if row != (spec["task"],revision,state,reads):
+                raise ValueError("existing trial differs from the requested native inputs")
         output = {"identity":identity,"run_id":run,"resource":case["case_id"]}
     print(json.dumps(output,allow_nan=False))
 
