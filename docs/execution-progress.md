@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Current task | T14 Quality Control & Release. Design and reuse recorded. |
+| Current task | T14 Quality Control & Release. Broker verifier, queue/release gate, immutable artifacts and worker quality loop implemented. |
 | Dependency | T13 [PR #26](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/26) merged at 5b084411f26d5023113ab282b63a4cd9610a23d1. |
 | Automated evidence | [CI 49083812605](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49083812605) passed four jobs on 8446fad31ef6b97ac294f02d396dcbfcb363ccf9. Merge tree matches tested head. |
-| Branch / status | feature/T14-quality-release, implementation pending. |
+| Branch / status | feature/T14-quality-release, [PR #27](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/27), implementation head 509d4562f2f42bbb22982e027f94202507fb884a. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Implement independently verified release queue, restricted retries and native acceptance. T15 follows verified T14 merge. |
+| Resume / next | Native protected quote, independent verifier, release and replay passed against PostgreSQL. Python quality retry and denial tests passed. Verify current-head CI including Git conflict parity before merge. T15 follows verified T14 merge. |
 
 ## T14 design and reuse
 
