@@ -59,7 +59,7 @@ def main():
                "-e", "NUSA_T10_TEST_NONCE=" + fixture.nonce,
                "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "-e", "CGO_ENABLED=1",
                "--entrypoint", "go", fixture.go, "test", "-race", "-count=1",
-               "-timeout=120s", "-v", "./internal/broker")
+               "-timeout=180s", "-v", "./internal/broker", "./internal/sandboxrunner", "./internal/sandbox")
 
     check_runtime_network()
 
