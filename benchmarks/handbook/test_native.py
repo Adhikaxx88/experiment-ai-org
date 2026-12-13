@@ -10,6 +10,7 @@ from benchmarks.handbook.bundle import PUBLIC_HR, initial, snapshot, sop, verifi
 from benchmarks.handbook.verifier import score, verify
 from benchmarks.handbook.materialize import materialize
 from benchmarks.handbook.adapter import prepare
+from benchmarks.handbook.office_pack import transition
 
 
 class HandbookSmoke(unittest.TestCase):
@@ -29,6 +30,15 @@ class HandbookSmoke(unittest.TestCase):
         identity, case = prepare(checkout, PUBLIC_HR, "10000000-0000-4000-a000-000000000001", "owner-a", 11, 1, 12)
         self.assertEqual(identity["task"], PUBLIC_HR)
         self.assertNotIn("rubric", json.dumps(case))
+        reads = {"office.mail.get":["1"],"office.jira.get":["ONBOARD-1"]}
+        _, mail = transition(state,"office.mail.get",{"id":"1"},reads)
+        self.assertEqual(mail["email_id"],"1")
+        _, ticket = transition(state,"office.jira.get",{"id":"ONBOARD-1"},reads)
+        self.assertTrue(ticket)
+        with self.assertRaises(PermissionError):
+            transition(state,"office.mail.get",{"id":"2"},reads)
+        with self.assertRaises(ValueError):
+            transition(state,"office.jira.update",{"id":"ONBOARD-1"},reads)
         if os.environ.get("HANDBOOK_CALENDAR_TEST"):
             with tempfile.TemporaryDirectory() as tmp:
                 materialize(checkout,Path(tmp))
@@ -40,6 +50,15 @@ class HandbookSmoke(unittest.TestCase):
                 self.assertEqual(event["summary"],"Fixture calendar test")
                 self.assertNotIn(event["id"], state["google_calendar"]["events"])
                 self.assertEqual(len(state["google_calendar"]["events"]),6)
+                sys.path.insert(0,tmp)
+                try:
+                    next_state, receipt = transition(state,"office.calendar.create",payload["arguments"],reads)
+                finally:
+                    sys.path.remove(tmp)
+                self.assertIn(receipt["event_id"],next_state["google_calendar"]["events"])
+                self.assertEqual(next_state["google_mail"],state["google_mail"])
+                self.assertEqual(next_state["jira"],state["jira"])
+                self.assertEqual(len(next_state["google_calendar"]["events"]),7)
         if os.environ.get("HANDBOOK_VERIFIER_IMAGE"):
             report = verify(checkout,files,state,os.environ["HANDBOOK_VERIFIER_IMAGE"])
             self.assertEqual(report["validity"],"VALID",report["evaluator_errors"])
