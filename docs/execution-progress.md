@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T13 Agent Communication, design and reuse recorded. |
+| Task / status | T13 Agent Communication. Message and ACK operations implemented and tested against disposable PostgreSQL. |
 | Dependency | T12 [PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25) merged to develop at 3bb821dcb951ce09a338389909bf550afab9b807. |
 | Automated evidence | [CI 49082328318](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49082328318) passed all four jobs on d6ef133b53c390ac8ccb6b9e086836656a202ac1. Merge tree matches tested head. |
-| Branch | feature/T13-agent-communication. No T13 merge. |
+| Branch | feature/T13-agent-communication, [PR #26](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/26), implementation tested at ea95a63f80e9933fb904734f47032673bdd9431d. No T13 merge. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Implement and test Broker messaging and scoped ACKs. T14 follows verified T13 merge. |
+| Resume / next | Verify replay readback and hosted current-head checks before merge. T14 follows verified T13 merge. |
 
 ## T13 design and reuse
 

@@ -109,3 +109,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T12 | T12-M01 | Restart checkpoint pada volume worker lokal | Pada checkout bersih jalankan tes CLI di [panduan pengujian](testing.md) lalu catat SHA. | Pemanggilan kedua mengembalikan event yang sama tanpa memanggil planner atau tool lagi. | | PENDING MANUAL VERIFICATION | |
+
+## T13 · Handoff pada Docker Desktop
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T13 | T13-M01 | Handoff dan ACK dari identitas berbeda | Jalankan `py -3.13 scripts/check_t10.py` pada checkout bersih dan catat SHA. | TestCommunication lulus dengan tepat satu pesan, satu ACK dan jumlah task tetap satu. | | PENDING MANUAL VERIFICATION | |
