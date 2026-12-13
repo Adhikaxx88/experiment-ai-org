@@ -45,6 +45,11 @@ def record(metadata, result):
     violations = metadata.get("violations")
     if violations is not None and (type(violations) is not int or violations < 0):
         raise ValueError("invalid violation count")
+    usage = metadata.get("model_usage")
+    if usage is not None and type(usage) not in (int, dict):
+        raise ValueError("invalid model usage")
+    if metadata.get("governance_decisions") is not None and not isinstance(metadata["governance_decisions"], list):
+        raise ValueError("invalid governance decisions")
     evidence = metadata["evidence"]
     if not isinstance(evidence, list) or not evidence or not all(isinstance(e, str) and e for e in evidence):
         raise ValueError("missing evidence references")
