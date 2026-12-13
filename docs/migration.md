@@ -114,3 +114,8 @@ Adhika menyetujui desain, reuse dan perbaikan endpoint pada 13 Desember 2026. Fr
 1. Tambah pembacaan task per run dan daftar run terbaru di API Go. Gunakan akses T04, Task v1 dari T02 dan relasi PostgreSQL dalam satu snapshot. Tolak data yang tidak konsisten. Jangan kirim kolom hasil internal. Uji kontrak dan isolasi sebelum menyambungkan UI.
 2. Pertahankan shell React, Tailwind, font, tema, Bot dan demo terpisah. Perbaiki proxy Vite dan Nginx. Buat client TypeScript dari OpenAPI. Gunakan sesi T04 hanya dalam memori, cache per tampilan, snapshot terotorisasi dan SSE dengan cursor. Pertahankan ID run di fragment untuk memuat ulang setelah autentikasi.
 3. Gunakan audit T03 untuk timeline, receipt dan verifikasi. Ikat keputusan pada ETag payload. Jangan meniru worker atau memanggil provider. Uji komponen dan Playwright terhadap API serta cluster sementara, lalu regresi dari checkout bersih. Tunda hanya pemeriksaan container lokal.
+
+
+## T07 · Migration 0008 (kandidat)
+
+Upgrade additive dari 0007. Skema lama dan data lama dipertahankan; schema readiness harus mengenali tabel dan guard baru. Jalankan acceptance upgrade/restore pada cluster sintetis sebelum merge. Rollback: hentikan admission, drain job dan rekonsiliasi seluruh dispatch yang belum diketahui. Simpan backup dan bukti audit, lalu gunakan prosedur restore versi sebelumnya yang telah diuji; jangan downgrade/drop ledger aktif atau menjalankan kode gateway lama terhadap job yang masih berjalan. Koordinasi kompatibilitas dengan Foundation diperlukan.

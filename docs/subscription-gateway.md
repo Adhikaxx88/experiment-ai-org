@@ -64,3 +64,12 @@ docker compose -f compose.yaml -f compose.codex.yaml up -d --wait subscription-g
 ```
 
 Login dilakukan owner sendiri. Jangan kirim auth.json atau output login ke chat, worker, repo, atau log. Jangan menjalankan inference tanpa izin terpisah. [Checklist T06](manual-verification.md#t06--subscription-gateway) dan [tes otomatis](testing.md#penerimaan-t06) memisahkan smoke fake CLI dan live. Full regression, Docker build, network/egress dan official CLI smoke belum terverifikasi di sesi ini. Tidak ada perubahan T07 atau main.
+
+
+## T07 · Quota Control (kandidat)
+
+Gateway aktif memerlukan `NUSA_QUOTA_URL` ke Broker tepercaya. Broker mengakses PostgreSQL menggunakan role aplikasi; gateway dan worker tidak memiliki akses DB langsung. Setiap request job aktif memerlukan `project_id`, `run_id`, `agent_id`; `purpose` opsional `model` atau `judge`. Caller harus menggunakan request ID unik. Konfigurasi limit run dan agent adalah operasi control-plane tepercaya melalui Go ledger, bukan field yang dapat dinaikkan oleh request worker. Run harus running, identitas aktif, limit tersedia; bila tidak, dispatch ditolak.
+
+Flow: reserve atomik → journal T06 → claim dispatch → CLI → settle atau indeterminate. Slot held yang belum didispatch dapat dilepas; setelah dispatch timeout tetap dihitung. Lease dispatch kedaluwarsa tidak membuktikan child berhenti. Evidence tepercaya diperlukan untuk rekonsiliasi. Ketidakpastian settle menutup gateway bagi job baru. Judge mengurangi limit model dan total; tool mengurangi limit tool dan total pada kontrak ledger internal (eksekusi tool adalah scope T10). GET /v1/usage memerlukan bearer service dan scope project/run, dengan agent opsional. Usage tak dilaporkan tetap null. Harga langganan per call N/A; bukan estimasi sisa kuota resmi Codex.
+
+Migration 0008 menambah tabel call-unit di namespace gateway_t09 tanpa menulis nilai USD buatan ke ledger legacy. Default stack tetap offline; overlay Codex memerlukan izin live terpisah dan tidak boleh digunakan sebagai acceptance. Bukti otomatis kandidat belum tersedia pada saat penulisan; lihat [tes T07](testing.md#penerimaan-t07). Tidak ada fallback provider.

@@ -92,7 +92,23 @@ class QuotaFixture:
         docker("restart", self.db, capture=True)
         self.wait_db()
         self.test("restart-read", "TestQuotaPersistentRead")
-        print("PASS T07 PostgreSQL concurrency, reconciliation, restart and upgrade")
+        self.verify_restore()
+        print("PASS T07 PostgreSQL concurrency, reconciliation, restart, upgrade and restore")
+
+    def verify_restore(self):
+        tables = ("call_quota_runs", "call_quota_agents", "call_quota_reservations", "call_quota_events")
+        query = " UNION ALL ".join(
+            "SELECT '" + t + "', count(*), md5(string_agg(row_to_json(x)::text, ',' ORDER BY row_to_json(x)::text)) "
+            "FROM gateway_t09." + t + " x" for t in tables)
+        before = self.sql(query).strip().splitlines()
+        args = ("exec", "-e", "PGPASSWORD=" + self.admin, self.db)
+        docker(*args, "pg_dump", "-h", "127.0.0.1", "-U", "postgres", "-d", "nusa", "-Fc", "-f", "/tmp/t07.dump")
+        docker(*args, "createdb", "-h", "127.0.0.1", "-U", "postgres", "-O", "nusa", "nusa_restore")
+        docker(*args, "pg_restore", "--exit-on-error", "-h", "127.0.0.1", "-U", "postgres", "-d", "nusa_restore", "/tmp/t07.dump")
+        after = docker("exec", "-e", "PGPASSWORD=" + self.app, self.db, "psql",
+                       "-h", "127.0.0.1", "-U", "nusa", "-d", "nusa_restore",
+                       "-v", "ON_ERROR_STOP=1", "-At", "-c", query, capture=True).strip().splitlines()
+        assert before and sorted(before) == sorted(after), "quota ledger changed across backup/restore"
 
     def seed_gateway(self):
         self.test("gateway-seed", "TestQuotaGatewaySeed")

@@ -28,7 +28,7 @@ esac
 case " $* " in *" --ephemeral "*) ;; *) exit 8;; esac
 case " $* " in *" --sandbox read-only "*) ;; *) exit 8;; esac
 case " $* " in *" --json "*) ;; *) exit 8;; esac
-printf 'call\\n' >> "$CODEX_HOME/fake_calls"
+printf 'call\n' >> "$CODEX_HOME/fake_calls"
 prompt=$(cat)
 case "$prompt" in
 hold) sleep 30 & wait ;;

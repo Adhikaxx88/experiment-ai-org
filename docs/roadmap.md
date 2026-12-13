@@ -92,9 +92,9 @@ flowchart TD
 | 28–29 Des 2026 | **T04.2** · Uji SSE, approval dan cancel<br>PENDING MANUAL VERIFICATION | Create, read, SSE dan cancel lulus. Koneksi melanjutkan dari event terakhir setelah restart. Approver yang salah ditolak. API live tidak mengirim event Preview. |
 | 28–29 Des 2026 | **T06.2** · Uji kegagalan gateway dan Codex<br>PARSIAL | Fake CLI lulus uji JSON rusak, replay, timeout, penghentian proses, 429 dan login kedaluwarsa. Error judge ditandai INVALID. Smoke Codex wajib lulus. Tandai BLOCKED jika izin atau login belum tersedia. |
 | 30 Des 2026 | **T05.1** · Hubungkan workspace ke API<br>PENDING MANUAL VERIFICATION | Client TypeScript dapat mengirim case, menampilkan DAG dan memperlihatkan payload persetujuan yang persis akan dijalankan. Mode demo diberi label terpisah. |
-| 30 Des 2026 | **T07.1** · Reservasi kuota sebelum panggilan<br>RENCANA | Ledger mengunci slot secara atomik untuk setiap panggilan termasuk judge. Saat 8 dari 10 slot terpakai dan 1 direservasi, hanya satu dari dua request paralel yang mendapat slot terakhir. |
+| 30 Des 2026 | **T07.1** · Reservasi kuota sebelum panggilan<br>PARSIAL | Ledger mengunci slot secara atomik untuk setiap panggilan termasuk judge. Saat 8 dari 10 slot terpakai dan 1 direservasi, hanya satu dari dua request paralel yang mendapat slot terakhir. |
 | 31 Des 2026 | **T05.2** · Uji alur pengguna<br>PENDING MANUAL VERIFICATION | Tes UI mencakup approve, deny, cancel, refresh, reconnect dan unduh artefak. Status selalu sesuai backend dan tidak ada secret di browser. |
-| 31 Des 2026 | **T07.2** · Rekonsiliasi kuota<br>RENCANA | Settle, retry idempoten, lease, cancel dan kuota habis teruji. Timeout setelah dispatch tetap dihitung hingga rekonsiliasi. Usage yang tidak dilaporkan tetap null. Biaya langganan per panggilan ditulis N/A. |
+| 31 Des 2026 | **T07.2** · Rekonsiliasi kuota<br>PARSIAL | Settle, retry idempoten, lease, cancel dan kuota habis teruji. Timeout setelah dispatch tetap dihitung hingga rekonsiliasi. Usage yang tidak dilaporkan tetap null. Biaya langganan per panggilan ditulis N/A. |
 
 ## P3 Runtime dan kontrol
 
@@ -167,7 +167,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 | **T04** · REST API dan SSE<br>PENDING MANUAL VERIFICATION | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |
 | **T05** · Workspace live<br>PENDING MANUAL VERIFICATION | 06 | Frontend Agent | T02, kontrak T04 | `frontend/src/`, `frontend/tests/`, client TypeScript dari OpenAPI |
 | **T06** · Adapter CLI dan smoke Codex<br>BLOCKED | 07 | Gateway Agent | T01, T02, T03 | `services/cmd/subscription-gateway/`, `services/internal/providers/` |
-| **T07** · Ledger kuota atomik<br>RENCANA | 08 | Gateway + Broker Agent | T02, T03, T06 | `services/internal/quota/`, `services/internal/providers/`, ledger kuota di PostgreSQL |
+| **T07** · Ledger kuota atomik<br>PARSIAL | 08 | Gateway + Broker Agent | T02, T03, T06 | `services/internal/quota/`, `services/internal/providers/`, ledger kuota di PostgreSQL |
 | **T08** · Aturan risiko berversi<br>RENCANA | 09 | Governance Agent | T02, T03 | `services/internal/policy/`, `policies/`, `contracts/policy.schema.json` |
 | **T09** · Registry, IAM dan kredensial<br>RENCANA | 10 | Governance + Backend Agent | T02, T03 | `services/internal/identity/`, `services/internal/registry/` |
 | **T10** · Broker dan approval<br>RENCANA | 11 | Governance Agent | T07, T08, T09, T03 | `services/cmd/broker/`, `services/internal/broker/`, `approvals/` |
@@ -191,3 +191,6 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 [Workflow dan bukti PR](development-guide.md) · [Gate rilis](deployment.md). Batas rilis tidak mencakup blockchain, formal verification, benchmark buatan sendiri atau scorecard gabungan. Akses CLI, sandbox yang didukung, alias dan kuota aktual, data produksi, retensi serta ukuran uji awal memerlukan keputusan pemilik.
 
 **Catatan T06 (13 Des 2026, follow-up):** entrypoint Go, image port 1589, konfigurasi offline/live, restart replay journal, client internal, gate evaluator dan fake Docker smoke ditambahkan. Full regression, build dan Docker acceptance belum diverifikasi pada kandidat baru. Status tetap BLOCKED sampai gate lulus. [Bukti dan batas](subscription-gateway.md#kandidat-t06--blocked-untuk-integrasi). Tidak memulai T07.
+
+
+**Catatan T07 (13 Des 2026):** kandidat ledger call-unit atomik, migration 0008, integrasi Broker/gateway, GET /v1/usage dan acceptance sintetis tersedia pada branch feature/T07-quota-control. Dependency T06 PR #17 sudah merged (tree identik dengan CI sukses 49059559217). Status T07 PARSIAL/BLOCKED untuk merge sampai automated gate, kompatibilitas Foundation dan self-review lengkap terbukti. Tidak ada live provider call atau fallback API key. [Desain dan reuse](../services/internal/quota/DESIGN.md) · [Penerimaan T07](testing.md#penerimaan-t07).

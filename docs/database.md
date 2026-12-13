@@ -130,3 +130,8 @@ Setiap event v1 berisi project_id, run_id, seq per run, event_id, recorded_at, t
 Gunakan principal dari sesi atau proses tepercaya. Pemilik case dan auditor yang tercantum di evidence_readers untuk project itu dapat membaca Snapshot dan Artifact. Penulis hanya bertindak atas aksi atas namanya. Snapshot memakai satu transaksi repeatable read, memvalidasi urutan, identitas, binding, receipt, masa simpan dan checksum. Untuk run dengan aksi, transisi COMPLETED memeriksa ulang seluruh rantai. Status verifikasi observasi berasal dari adapter atau evaluator tepercaya. T03 tidak mengeksekusi operasi atau menilai kebenaran bisnis secara mandiri.
 
 Trigger menolak perubahan, penghapusan dan TRUNCATE pada event, receipt dan referensi. Batas kepercayaan mencakup proses API dan administrator DB. Jangan memberikan role DB tersebut atau akses filesystem kepada client. Antarmuka baca internal tidak menerbitkan route HTTP.
+
+
+## T07 · Ledger kuota call-unit
+
+Migration 0008 menambah gateway_t09.call_quota_runs, call_quota_agents, call_quota_reservations dan call_quota_events. FK scope ke case/identity, immutable limits, unique request_id, state transition guard dan audit event. Row-lock run/case dalam transaksi READ COMMITTED menserialisasi admission antaragent. Ledger USD lama tetap utuh; harga subscription tidak dipalsukan. Token nullable; dispatch indeterminate tetap dibebankan. Hanya Broker tepercaya mengakses ledger. Review Foundation dan bukti upgrade/restore wajib sebelum merge.
