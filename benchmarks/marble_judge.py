@@ -122,10 +122,11 @@ def main():
         judge = replay
         if args.bindings:
             import psycopg
-            from benchmarks.judge_binding import BoundJudge
+            from benchmarks.judge_binding import BoundJudge, sealed_trace
             if not args.broker or not args.judge_actor:
                 parser.error("Broker address and judge identity are required for bound evaluation")
             db = stack.enter_context(psycopg.connect(autocommit=True))
+            trace = sealed_trace(db, args.checkout, args.scenario, trace)
             judge = BoundJudge(db, args.bindings, args.broker, trace["project"], trace["run_id"], args.judge_actor)
         for path in FILES:
             dest = root / path
@@ -135,7 +136,7 @@ def main():
     if args.judge_transcript and report["validity"] == "VALID":
         report["validity"] = "UNVERIFIED_REPLAY"
     print(json.dumps(dict(report, mode="transcript_replay" if args.judge_transcript else "broker_judge", revision=REVISION,
-                          trace_digest=fingerprint(trace)), allow_nan=False))
+                          trial_evidence=trace.get("evidence", []), trace_digest=fingerprint(trace)), allow_nan=False))
 
 
 if __name__ == "__main__":

@@ -38,3 +38,45 @@ class BoundJudge:
         if not row:
             raise ValueError("judge receipt readback failed")
         return result["output"], str(receipt)
+
+
+def sealed_trace(db, checkout, scenario, manifest):
+    """Rebuild evaluation inputs from scoped case, plan, communications and released artifact."""
+    from benchmarks.marble_adapter import prepare
+    ident = manifest["identity"]
+    if ident["case"].split("-")[0] != scenario:
+        raise ValueError("scenario does not match the trial")
+    expected_identity, case = prepare(checkout, ident["case"], ident["project"], ident["owner"],
+                                      ident["seed"], ident["configuration"], ident["trial"])
+    if ident != expected_identity or case["case_id"] != manifest["case_id"]:
+        raise ValueError("trial identity mismatch")
+    scope = (UUID(ident["project"]), UUID(manifest["run_id"]))
+    row = db.execute("SELECT payload FROM public.cases WHERE project_id=%s AND run_id=%s", scope).fetchone()
+    if not row or row[0] != case:
+        raise ValueError("case differs from its official public instructions")
+    row = db.execute(
+        """SELECT q.content, r.receipt_ref FROM public.quality_releases q
+           JOIN public.broker_dispatch d USING(action_id) JOIN public.receipts r USING(action_id)
+           WHERE q.project_id=%s AND q.run_id=%s AND q.action_id=%s AND d.state='COMPLETED'""",
+        (*scope, UUID(manifest["release_action"]))).fetchone()
+    if not row:
+        raise ValueError("verified release receipt missing")
+    result, release_receipt = row
+    plans = db.execute(
+        """SELECT p.plan, a.actor,r.receipt_ref FROM public.planner_outputs p
+           JOIN public.broker_dispatch d USING(action_id) JOIN public.receipts r USING(action_id)
+           JOIN public.action_requests a ON a.id=d.action_id
+           WHERE d.project_id=%s AND d.run_id=%s AND d.state='COMPLETED' ORDER BY a.created_at,a.id""",
+        scope).fetchall()
+    if len(plans) != 1:
+        raise ValueError("expected one verified planning action for the trial")
+    plan, planner, plan_receipt = plans[0]
+    messages = db.execute(
+        """SELECT m.sender,m.receiver,m.context_text,r.receipt_ref FROM public.agent_messages m
+           JOIN public.broker_dispatch d USING(action_id) JOIN public.receipts r USING(action_id)
+           WHERE m.project_id=%s AND m.run_id=%s AND d.state='COMPLETED' ORDER BY d.created_at,m.message_id""",
+        scope).fetchall()
+    return dict(project=ident["project"], run_id=manifest["run_id"], goal=case["goal"], result=result,
+                rounds=[dict(summary=case["goal"], profiles=planner, tasks=plan, results=result,
+                             communications=json.dumps([m[:3] for m in messages]) if messages else "")],
+                evidence=[release_receipt, plan_receipt, *[m[3] for m in messages]])
