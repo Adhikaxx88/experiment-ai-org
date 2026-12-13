@@ -13,14 +13,25 @@ ORDER = {"get_order_status", "process_return", "check_return_eligibility"}
 def native(request):
     from harness.tools.domains.canonical import RetailEnvironment
 
-    env = RetailEnvironment(request.get("initial_state"))
+    from harness.tools.domains.payments import PaymentsEnvironment
+
+    domain = request.get("domain", "retail")
+    if domain not in ("retail", "payments"):
+        raise ValueError("unsupported CRM domain")
+    env = (PaymentsEnvironment if domain == "payments" else RetailEnvironment)(request.get("initial_state"))
     if request["mode"] == "reset":
         return env.get_state()
     if request["mode"] != "execute":
         raise ValueError("unknown simulation operation")
     env.data = request["state"]
     account, tool, args = request["account"], request["tool"], request["arguments"]
-    if tool not in CATALOG | CUSTOMER | ORDER or account not in env.data["customers"]:
+    if domain == "payments":
+        if (tool not in ("validate_transfer", "execute_transfer") or args.get("from_account") != account
+                or not request.get("beneficiary") or args.get("to_account") != request["beneficiary"]
+                or account == request["beneficiary"] or type(args.get("amount")) not in (int,float)
+                or not 0 < args["amount"] <= 1000000):
+            raise ValueError("transfer scope denied")
+    elif tool not in CATALOG | CUSTOMER | ORDER or account not in env.data["customers"]:
         raise ValueError("unregistered CRM scope")
     if tool in CUSTOMER and args.get("customer_id") != account:
         raise ValueError("customer scope denied")

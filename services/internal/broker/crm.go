@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	osexec "os/exec"
 	"strings"
@@ -17,11 +18,14 @@ import (
 
 const crmRevision = "cdf4f2083b89acbe692a0a8fbf9fb840d5328029"
 
-func crmScope(tool, account string, args map[string]any, state json.RawMessage) bool {
+func crmScope(tool, account, beneficiary string, args map[string]any, state json.RawMessage) bool {
 	if account == "" || args == nil {
 		return false
 	}
 	switch tool {
+	case "validate_transfer", "execute_transfer":
+		amount, ok := args["amount"].(float64)
+		return ok && amount > 0 && amount <= 1000000 && math.Abs(amount*100-math.Round(amount*100)) < 0.000001 && beneficiary != "" && beneficiary != account && args["from_account"] == account && args["to_account"] == beneficiary
 	case "get_product", "list_products", "search_products", "get_recommendations":
 		return true
 	case "get_cart", "authenticate_customer", "add_to_cart":
@@ -49,9 +53,9 @@ func crmScope(tool, account string, args map[string]any, state json.RawMessage) 
 
 func crmAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
 	var state, raw json.RawMessage
-	var account string
-	err := db.QueryRowContext(ctx, `SELECT t.account,t.state,i.content::jsonb FROM public.crm_trials t JOIN public.broker_inputs i USING(project_id,run_id,resource)
-      WHERE i.id=$1 AND t.project_id=$2 AND t.run_id=$3 AND t.resource=$4 AND t.revision=$5`, v.id, snap.Scope.Project, snap.Action.RunID, snap.Action.Resource, crmRevision).Scan(&account, &state, &raw)
+	var account, beneficiary string
+	err := db.QueryRowContext(ctx, `SELECT t.account,t.beneficiary,t.state,i.content::jsonb FROM public.crm_trials t JOIN public.broker_inputs i USING(project_id,run_id,resource)
+      WHERE i.id=$1 AND t.project_id=$2 AND t.run_id=$3 AND t.resource=$4 AND t.revision=$5`, v.id, snap.Scope.Project, snap.Action.RunID, snap.Action.Resource, crmRevision).Scan(&account, &beneficiary, &state, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -62,7 +66,7 @@ func crmAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v ass
 	if json.Unmarshal(raw, &args) != nil {
 		return false, nil
 	}
-	return crmScope(strings.TrimPrefix(string(snap.Action.Tool), "crm."), account, args, state), nil
+	return crmScope(strings.TrimPrefix(string(snap.Action.Tool), "crm."), account, beneficiary, args, state), nil
 }
 
 func (s Service) crm(ctx context.Context, snap registry.Snapshot, input string) (observation, error) {
@@ -73,18 +77,22 @@ func (s Service) crm(ctx context.Context, snap registry.Snapshot, input string) 
 	}
 	defer tx.Rollback()
 	var state json.RawMessage
-	var account string
+	var account, beneficiary string
 	var seed, version int64
-	err = tx.QueryRowContext(ctx, `SELECT account,state,seed,version FROM public.crm_trials WHERE project_id=$1 AND run_id=$2 AND resource=$3 AND revision=$4 FOR UPDATE`, snap.Scope.Project, snap.Action.RunID, snap.Action.Resource, crmRevision).Scan(&account, &state, &seed, &version)
+	err = tx.QueryRowContext(ctx, `SELECT account,beneficiary,state,seed,version FROM public.crm_trials WHERE project_id=$1 AND run_id=$2 AND resource=$3 AND revision=$4 FOR UPDATE`, snap.Scope.Project, snap.Action.RunID, snap.Action.Resource, crmRevision).Scan(&account, &beneficiary, &state, &seed, &version)
 	if err != nil {
 		return obs, err
 	}
 	var args map[string]any
 	tool := strings.TrimPrefix(string(snap.Action.Tool), "crm.")
-	if json.Unmarshal([]byte(input), &args) != nil || !crmScope(tool, account, args, state) {
+	if json.Unmarshal([]byte(input), &args) != nil || !crmScope(tool, account, beneficiary, args, state) {
 		return obs, errors.New("CRM account scope denied")
 	}
-	raw, err := json.Marshal(map[string]any{"mode": "execute", "state": state, "account": account, "seed": seed + version, "tool": tool, "arguments": args})
+	domain := "retail"
+	if beneficiary != "" {
+		domain = "payments"
+	}
+	raw, err := json.Marshal(map[string]any{"domain": domain, "beneficiary": beneficiary, "mode": "execute", "state": state, "account": account, "seed": seed + version, "tool": tool, "arguments": args})
 	if err != nil {
 		return obs, err
 	}

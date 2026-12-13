@@ -73,6 +73,10 @@ type fixture struct {
 
 func setup(t *testing.T, amount int64) fixture { return setupOperation(t, amount, "order.create") }
 func setupOperation(t *testing.T, amount int64, operation string) fixture {
+	payments := operation == "crm-payments"
+	if payments {
+		operation = "crm.native"
+	}
 	monitoredModel := operation == "monitored_model"
 	if monitoredModel {
 		operation = "model.generate"
@@ -98,6 +102,9 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 		tool = c.Key(operation)
 		if operation == "crm.native" {
 			tool = "crm.add_to_cart"
+			if payments {
+				tool = "crm.validate_transfer"
+			}
 		}
 	}
 	t.Helper()
@@ -149,11 +156,14 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	if monitoredModel {
 		policyJSON = strings.ReplaceAll(policyJSON, `"decision":"ALLOW"`, `"decision":"REQUIRE_APPROVAL"`)
 	}
-	if messaging || qualityCase || kbCase || learningCase {
+	if messaging || qualityCase || kbCase || learningCase || payments {
 		var cfg map[string]any
 		must(t, json.Unmarshal([]byte(policyJSON), &cfg))
 		rules := cfg["rules"].([]any)
 		ops := []string{"message.send", "message.ack"}
+		if payments {
+			ops = []string{"crm.execute_transfer"}
+		}
 		if qualityCase {
 			ops = []string{"quality.verify", "quality.release"}
 		}
@@ -199,7 +209,7 @@ VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+int
 VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
-	if messaging || qualityCase || kbCase || learningCase {
+	if messaging || qualityCase || kbCase || learningCase || payments {
 		limits.Total = 10
 		limits.Tool = 10
 	}

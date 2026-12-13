@@ -13,36 +13,40 @@ from benchmarks.crm_source import REVISION
 
 
 def load_case(checkout, name):
-    content = subprocess.check_output(["git", "-C", str(checkout), "show", REVISION + ":src/tasks/retail.yaml"])
+    domain = "payments" if name.startswith("payments_") else "retail"
+    content = subprocess.check_output(["git", "-C", str(checkout), "show", REVISION + ":src/tasks/" + domain + ".yaml"])
     tasks = [task for task in yaml.safe_load(content)["tasks"] if task["id"] == name]
     if len(tasks) != 1:
         raise ValueError("unknown retail case")
     return tasks[0]
 
 
-def provision(db, checkout, native_modules, api, token, project, owner, name, account, seed, trial, limit):
+def provision(db, checkout, native_modules, api, token, project, owner, name, account, seed, trial, limit, beneficiary="", business_cents=0):
     task = load_case(checkout, name)
-    identity = dict(case=name, account=account, seed=seed, trial=trial, max_requests=limit,
+    identity = dict(case=name, account=account, beneficiary=beneficiary, business_cents=business_cents, seed=seed, trial=trial, max_requests=limit,
                     revision=REVISION, project=project, owner=owner)
     key = "crm-" + fingerprint(identity)
-    case = dict(schema_version="1.0", case_id=key, owner=owner, domain="crm-retail", goal=task["instruction"].strip(),
+    case = dict(schema_version="1.0", case_id=key, owner=owner, domain="crm-" + task["domain"], goal=task["instruction"].strip(),
                 risk="consequential", scope={"project": project, "resources": [key]}, input_refs=[],
-                limits={"business_cents": 0, "max_requests": limit},
+                limits={"business_cents": business_cents, "max_requests": limit},
                 success_criteria=["Complete the customer request under the retail business rules."],
                 evidence=["receipt", "read_back"])
     from benchmarks.crm_native import native
     sys.path.insert(0, str(native_modules))
-    state = native({"mode": "reset", "initial_state": task.get("initial_state") or {}})
-    if account not in state["customers"]:
+    state = native({"mode": "reset", "domain": task["domain"], "initial_state": task.get("initial_state") or {}})
+    if task["domain"] == "payments":
+        if account not in state["accounts"] or beneficiary not in state["accounts"] or account == beneficiary:
+            raise ValueError("unknown payment accounts")
+    elif account not in state["customers"]:
         raise ValueError("unknown synthetic customer")
     run = submit(api, token, case)
     with db.transaction():
-        db.execute("""INSERT INTO public.crm_trials(project_id,run_id,resource,account,case_id,seed,revision,initial_state,state)
-                      VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb) ON CONFLICT DO NOTHING""",
-                   (UUID(project), UUID(run), key, account, name, seed, REVISION, json.dumps(state), json.dumps(state)))
-        row = db.execute("""SELECT initial_state,account,case_id,revision FROM public.crm_trials
+        db.execute("""INSERT INTO public.crm_trials(project_id,run_id,resource,account,case_id,seed,revision,initial_state,state,beneficiary)
+                      VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s) ON CONFLICT DO NOTHING""",
+                   (UUID(project), UUID(run), key, account, name, seed, REVISION, json.dumps(state), json.dumps(state), beneficiary))
+        row = db.execute("""SELECT initial_state,account,case_id,revision,beneficiary FROM public.crm_trials
                             WHERE project_id=%s AND run_id=%s AND resource=%s""",(UUID(project), UUID(run), key)).fetchone()
-        if row != (state, account, name, REVISION):
+        if row != (state, account, name, REVISION, beneficiary):
             raise ValueError("existing trial binding differs")
     return dict(identity=identity, run_id=run, resource=key)
 
@@ -148,7 +152,7 @@ def main():
         if args.mode == "submit":
             output = provision(db, args.checkout, args.modules, data["api"], os.environ["NUSA_BENCHMARK_SESSION"],
                                args.project, data["owner"], data["case"], data["account"], data["seed"],
-                               data["trial"], data["max_requests"])
+                               data["trial"], data["max_requests"], data.get("beneficiary", ""), data.get("business_cents", 0))
         else:
             output = report(db, args.checkout, args.modules, args.project, data["run_id"], data["resource"], data.get("evaluator"))
     print(json.dumps(output, allow_nan=False))

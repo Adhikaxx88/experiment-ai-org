@@ -8,7 +8,7 @@ FILES = ("src/harness/models.py", "src/harness/grading.py", "src/harness/semanti
          "src/harness/tools/environment.py", "src/harness/tools/state_validation.py",
          "LICENSE.txt", "NOTICE.txt") + tuple(
              f"src/harness/tools/domains/{name}.py" for name in
-             ("canonical", "commerce", "csm", "customer_service", "integration", "sdr", "support"))
+             ("canonical", "commerce", "csm", "customer_service", "integration", "payments", "sdr", "support"))
 
 
 def materialize(checkout, output):

@@ -55,7 +55,7 @@ func input(ctx context.Context, db lookup, project c.UUID, a c.ActionRequest, ve
 		refs[i] = string(r)
 	}
 	var v asset
-	err := db.QueryRowContext(ctx, `SELECT id,operation,quantity::bigint*unit_cents FROM public.broker_inputs i
+	err := db.QueryRowContext(ctx, `SELECT id,operation,CASE WHEN operation='crm.native' AND tool='crm.execute_transfer' THEN ((content::jsonb->>'amount')::numeric*100)::bigint ELSE quantity::bigint*unit_cents END FROM public.broker_inputs i
 WHERE project_id=$1 AND run_id=$2 AND tool=$3 AND resource=$4 AND refs=$5 AND expires_at>clock_timestamp()
 AND EXISTS(SELECT FROM public.broker_adapters a WHERE a.project_id=i.project_id AND a.tool=i.tool AND a.version=$6 AND a.operation=i.operation)`,
 		project, a.RunID, a.Tool, a.Resource, pq.Array(refs), version).Scan(&v.id, &v.operation, &v.amount)
