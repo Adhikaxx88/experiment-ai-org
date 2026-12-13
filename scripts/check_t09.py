@@ -14,7 +14,7 @@ class IAMFixture(QuotaFixture):
             assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0009"
         super().upgrade(revision)
         if revision == "head":
-            assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0011"
+            assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0012a"
             assert self.sql("SELECT name FROM public.projects WHERE id='19000000-0000-4000-a000-000000000099'").strip() == "pre-iam-sentinel"
             assert self.sql("SELECT count(*) FROM public.iam_projects").strip() == "0"
 

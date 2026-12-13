@@ -4,15 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Current task | T11 Sandbox & Domain Pack |
-| Status | Broker routes two typed capabilities into a single-threaded WASI guest in a private detached Git worktree. Independent output validation precedes receipt. Local PostgreSQL race and isolation tests passed. Hosted CI pending. |
-| Dependency | T10 merged into develop at 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. |
-| Branch | feature/T11-sandbox-domain-pack |
-| Head / PR / merge | [Draft PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24), implementation head cebc020464bfb2181a4c76b6bc987f0944421d66. Starting revision 08bfb6a501610d1b1df3271e2ba9eb84c7d2eb2e. No T11 merge. |
-| Automated tests | PostgreSQL race tests passed for broker (10.646s), sandboxrunner (10.172s) and domain tools (1.023s). Bad grants produced zero receipts. Replays retained one receipt. Guest could not read or overwrite host sentinel or connect to host listener. Memory exhaustion and deadline tests passed. Current-head hosted CI required. |
-| Manual verification | See [manual verification](manual-verification.md). |
-| Blockers | None identified at design checkpoint. Live execution disabled. |
-| Next / resume | Inspect current T11 branch and PR. Verify hosted Compose and regression checks on the current head, then merge and compare trees before starting T12. |
+| Task / status | T12 Orchestrator, Planner & Scheduler. Deep Agents and LangGraph planning, scoped Broker model adapter, task DAG registration, worker CLI, durable leases and parallel scheduler implemented. Hosted CI and recovery review pending. |
+| Dependency | T11 [PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24) merged to develop at a04ce141e5740075e5bf76102bacb13cec0c2780. |
+| Branch | feature/T12-orchestrator, [draft PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25), implementation head a1effcec125e1b82470587b0578b44a114d6cbc5. |
+| Automated evidence | T11 [CI 49079936412](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49079936412) passed all four jobs on aab6836b96027b81a7e2b697fb340a3f37633bea. The merge contains zero file differences against that head. |
+| Manual / blockers | [Owner-local checks](manual-verification.md) remain pending. No live model authorization. |
+| Resume / next | Six offline tests passed, including CLI restart. Native PostgreSQL acceptance verified the case goal, model quota and task dependency persistence. Review lost planning response recovery and exact-head CI before merge. T13 follows verified T12 merge. |
+
+## T12 design and reuse
+
+Use a validated graph of case-specific tasks. Resolve assignments against the authorized agent catalogue and reject cyclic, duplicate, unknown or unassignable tasks before scheduling. Keep checkpoint and task leases durable. Use a deterministic task/action identifier for retries and recover uncertain dispatch via receipt inspection. Model traffic follows T10 Broker and the Codex Gateway. Reuse LangGraph, the legacy scheduler's topological sort semantics and quota boundaries. Keep fixture-only legacy coordinator and OpenAI-compatible test server out of production routing. Verified the locked Deep Agents revision and imports for LangGraph StateGraph and PostgresSaver in the offline build environment.
 
 ## T10 verified result
 

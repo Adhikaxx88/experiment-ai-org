@@ -40,13 +40,18 @@ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3`, project, run, id).Sca
 		if err != nil {
 			return Result{}, err
 		}
-	case "model.generate":
+	case "model.generate", "model.plan":
 		if s.Gateway == nil || !external.Valid {
 			return Result{}, ErrUncertain
 		}
 		j, err := s.Gateway.Get(ctx, external.String)
 		if err != nil || j.Status != "completed" || j.RequestID != string(id) || j.RunID != string(run) || j.Model != model || j.Output == nil {
 			return Result{}, ErrUncertain
+		}
+		if operation == "model.plan" {
+			if err := s.registerPlan(ctx, project, run, id, j.Output.OutputText); err != nil {
+				return Result{}, ErrUncertain
+			}
 		}
 		obs.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back", RecordID: id}
 	default:

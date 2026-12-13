@@ -132,6 +132,9 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 		return empty, err
 	}
 	if existing, ok, err := s.existing(ctx, claims.Project, id); ok || err != nil {
+		if err == nil && existing.State == "COMPLETED" {
+			existing.Output, err = s.readCompletedPlan(ctx, claims.Project, assertion, grant, versions, action, id)
+		}
 		return existing, err
 	}
 	// A pending hold survives a restart. Only its actor can see this minimal state.
@@ -189,12 +192,13 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 			return empty, identity.ErrDenied
 		}
 	}
-	if v.operation == "model.generate" && s.Gateway == nil {
+	modelAction := v.operation == "model.generate" || v.operation == "model.plan"
+	if modelAction && s.Gateway == nil {
 		return empty, quota.ErrUnavailable
 	}
 	var claim *quota.Claim
 	ledger := quota.Ledger{DB: s.DB}
-	if v.operation != "model.generate" {
+	if !modelAction {
 		canonical, _ := json.Marshal(action)
 		hash := sha256.Sum256(canonical)
 		scope := quota.Scope{ProjectID: string(claims.Project), RunID: string(action.RunID), AgentID: string(action.Actor)}
@@ -316,4 +320,36 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 		return false, err
 	}
 	return true, tx.Commit()
+}
+
+func (s Service) readCompletedPlan(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
+	var hasPlan bool
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1)", id).Scan(&hasPlan); err != nil || !hasPlan {
+		return "", err
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	v, err := input(ctx, tx, project, action, versions.Tool)
+	if err != nil || v.operation != "model.plan" {
+		return "", identity.ErrDenied
+	}
+	remaining, err := budget(ctx, tx, project, action.RunID)
+	if err != nil {
+		return "", err
+	}
+	in := identity.Input{Request: registry.Request{ActionID: id, GrantID: grant, Versions: versions, QuotedAmountCents: &v.amount}, RemainingBusinessCents: &remaining}
+	if _, err = s.IAM.CheckDispatch(ctx, tx, assertion, in); err != nil {
+		return "", err
+	}
+	var out string
+	err = tx.QueryRowContext(ctx, `SELECT o.plan FROM public.planner_outputs o JOIN public.broker_dispatch d USING(action_id)
+ WHERE o.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED'
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=o.action_id)`, id, project, action.RunID, v.id).Scan(&out)
+	if err != nil {
+		return "", identity.ErrDenied
+	}
+	return out, tx.Commit()
 }
