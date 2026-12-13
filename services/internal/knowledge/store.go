@@ -93,7 +93,7 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 			if err != nil {
 				return "", err
 			}
-			_, err = tx.ExecContext(ctx, "INSERT INTO public.kb_chunks VALUES($1,$2,$3,$4,$5,$6,$7,$8::public.vector)", scope.Tenant, scope.Project, res, in.Document, version, i, chunk, vec)
+			_, err = tx.ExecContext(ctx, "INSERT INTO public.kb_version_chunks VALUES($1,$2,$3,$4,$5,$6,$7,$8::public.vector)", scope.Tenant, scope.Project, res, in.Document, version, i, chunk, vec)
 			if err != nil {
 				return "", err
 			}
@@ -124,7 +124,7 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 		rows, err := tx.QueryContext(ctx, `WITH authorized AS MATERIALIZED (
  SELECT v.document_id,v.version,v.source,v.checksum,k.content,k.ordinal,k.embedding
  FROM public.kb_documents d JOIN public.kb_versions v ON (v.tenant_id,v.project_id,v.resource,v.document_id,v.version)=(d.tenant_id,d.project_id,d.resource,d.document_id,d.current_version)
- JOIN public.kb_chunks k ON (k.tenant_id,k.project_id,k.resource,k.document_id,k.version)=(v.tenant_id,v.project_id,v.resource,v.document_id,v.version)
+ JOIN public.kb_version_chunks k ON (k.tenant_id,k.project_id,k.resource,k.document_id,k.version)=(v.tenant_id,v.project_id,v.resource,v.document_id,v.version)
  WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND v.expires_at>clock_timestamp() AND v.model_checksum=$4)
  SELECT document_id,version,source,checksum,content,ordinal FROM authorized ORDER BY embedding OPERATOR(public.<=>) $5::public.vector,document_id,ordinal LIMIT $6`, scope.Tenant, scope.Project, res, s.Model.fingerprint, vec, in.Limit)
 		if err != nil {

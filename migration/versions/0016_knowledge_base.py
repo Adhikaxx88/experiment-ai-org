@@ -35,7 +35,7 @@ def upgrade():
         )
     """)
     op.execute("""
-        CREATE TABLE public.kb_chunks (
+        CREATE TABLE public.kb_version_chunks (
             tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL, document_id uuid NOT NULL,
             version integer NOT NULL, ordinal integer NOT NULL, content text NOT NULL, embedding public.vector(50) NOT NULL,
             PRIMARY KEY(tenant_id,project_id,resource,document_id,version,ordinal),
