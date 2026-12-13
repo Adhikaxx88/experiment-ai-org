@@ -77,6 +77,10 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	if monitoredModel {
 		operation = "model.generate"
 	}
+	kbCase := operation == "knowledge"
+	if kbCase {
+		operation = "kb.put"
+	}
 	qualityCase := operation == "quality"
 	messaging := operation == "communication"
 	if messaging {
@@ -138,13 +142,16 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	if monitoredModel {
 		policyJSON = strings.ReplaceAll(policyJSON, `"decision":"ALLOW"`, `"decision":"REQUIRE_APPROVAL"`)
 	}
-	if messaging || qualityCase {
+	if messaging || qualityCase || kbCase {
 		var cfg map[string]any
 		must(t, json.Unmarshal([]byte(policyJSON), &cfg))
 		rules := cfg["rules"].([]any)
 		ops := []string{"message.send", "message.ack"}
 		if qualityCase {
 			ops = []string{"quality.verify", "quality.release"}
+		}
+		if kbCase {
+			ops = []string{"kb.get", "kb.search", "kb.delete", "kb.rag"}
 		}
 		for _, op := range ops {
 			var rule map[string]any
@@ -182,9 +189,9 @@ VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+int
 VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
-	if messaging || qualityCase {
-		limits.Total = 8
-		limits.Tool = 8
+	if messaging || qualityCase || kbCase {
+		limits.Total = 10
+		limits.Tool = 10
 	}
 	scope := quota.Scope{ProjectID: string(project), RunID: string(run)}
 	ledger := quota.Ledger{DB: db}

@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T15 Watchdog & Recovery. Independent supervisor, authenticated signals, incident persistence, cancellation and reconciliation implemented. |
-| Dependency | T14 [PR #27](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/27) merged to develop at 0fee703bf972997efdcb6c7ca6b18a31c4afd81d. |
-| Automated tests | [CI 49085420640](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49085420640) passed all four jobs on 8f2e7abfbbebd065371692f133fe3d3490c388f8, including full-history merge queue compatibility. Merge matches tested tree. |
-| Branch / PR | feature/T15-watchdog-recovery, [PR #28](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/28). Implementation tested at 6ce94e780b961c37658842b744fb605474738de3. |
+| Task / status | T16 Knowledge Base & Data Governance. Native pgvector storage, local embeddings, scoped Broker operations and restore verification implemented. |
+| Dependency | T15 [PR #28](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/28) merged at 3554b6b796775fe7d41f0da8a68e86a7819d93a5. |
+| Automated tests | [CI 49087134833](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49087134833) passed all four jobs on 880e0e16b7a034af3eb276008919c211e610419f. Merge matches tested tree. |
+| Branch / PR | feature/T16-knowledge-base, [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29), implementation tested at 54698fd9374abd4c6e038a95c98125d0e50ada1d. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Native PostgreSQL race acceptance passed for stall, cancellation, deadline and active approval revocation, including fake CLI process termination, persisted incidents and no redispatch. Verify exact-head CI and merge before T16. |
+| Resume / next | Real GloVe 50 model passed fresh native PostgreSQL acceptance through Broker, including scoped fake Gateway RAG. pg_dump/pg_restore matched all four KB tables and nearest active document. Require five current-head CI jobs before T17. |
+
+## T16 design and reuse
+
+Use pgvector on new tables with explicit project, tenant, access scope and expiry. Preserve historical three-dimensional fixture tables. Use a local, checksum-pinned word vector model with normalized chunk embeddings. Reuse Broker authentication, immutable input binding, policy and quota before KB operations. Restrict candidate rows before cosine ranking or prompt construction. Use document IDs, versions, source and checksums as provenance. Treat all document text as untrusted data. Verify deletion and pg_dump restore with a disposable database.
 
 ## T15 design and reuse
 

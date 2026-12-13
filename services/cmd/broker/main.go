@@ -15,6 +15,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "kb-stage" || os.Args[1] == "kb-expire") {
+		if err := knowledgeAdmin(os.Args[1:]); err != nil {
+			log.Fatal("KB operation failed: ", err)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "watchdog" {
 		if err := supervise(); err != nil {
 			log.Fatal("watchdog startup failed")

@@ -127,3 +127,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T15 | T15-M01 | Supervisor pada Docker Desktop pemilik | Pada checkout bersih jalankan `py -3.13 scripts/check_t10.py`. | Watchdog menghentikan CLI palsu untuk stall, cancel, deadline dan revocation. Setelah restart tidak muncul receipt baru atau dispatch ulang. | | PENDING MANUAL VERIFICATION | |
+
+## T16 · KB dan restore lokal
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T16 | T16-M01 | Retrieval, deletion dan restore pada Docker Desktop | Jalankan `py -3.12 scripts/check_t16.py` pada checkout bersih dengan Docker Desktop dan catat SHA. | Model diperiksa checksum-nya, hasil versi aktif cocok sesudah restore, hasil terhapus dan scope lain tetap tidak muncul. | | PENDING MANUAL VERIFICATION | |
