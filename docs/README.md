@@ -24,3 +24,5 @@ Lihat [progres eksekusi](execution-progress.md) untuk branch, PR, bukti CI dan t
 - **Gap** menandai kemampuan yang belum terhubung, belum ada atau belum terverifikasi.
 
 [Arsip](../archive/README.md) menyimpan referensi historis. Nomor T pada probe dan nama file lama berasal dari program kerja sebelumnya.
+
+[Laporan eksperimen A–D dan cakupan aktual](evaluation.md)

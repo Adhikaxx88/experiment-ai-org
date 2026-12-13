@@ -2,6 +2,16 @@
 
 ## Current task
 
+T23 experimental analysis on feature/T23-experimental-analysis. T22 [PR #35](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/35) merged at 68d2b98709f03be6b4bf094c9c23609a4534dbb9. Seven jobs passed on a0d8f0950be271a4108247449aa1c482de9b9532 in runs 49105524074 and 49105524024. Merged tree matched. Manual gates remain in the shared checklist. Next T24 after T23 merge.
+
+[PR #36](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/36) adds a locked four-arm schedule, offline analysis, tests and the reproducibility report. Four local tests passed at 4787a566c8dda9b129df1a32a1641a9f0f47ca4e. 60 trials scheduled, zero actual trials, no measured treatment effect. Resume from current-head CI and release readiness gates. Live model selection and live experiment remain pending.
+
+## T23 design and reuse
+
+Freeze cases, holdouts, evaluator revisions, tool permissions, model, quota and seeds in a hashed schedule. Randomize matched blocks across the four architecture configurations from docs/benchmark.md. Consume T22 native records, compare matched observations separately for each metric, and disclose missing, invalid and failed trials. Offline validation only until separately authorized live inference is available.
+
+## T22 implementation
+
 T22 on feature/T22-evaluation-framework starts from T21 merge b3405fab9370568985a17d399cb159dd4717007e. [PR #34](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/34) passed native CI 49104153606 and regression CI 49104153605 on 26a97157f82e175ae3a01f929eeec36f782f8f1c; the merge tree is identical. Manual checks remain in the shared checklist. Next task is T23 after verified T22 merge.
 
 [Implementation PR #35](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/35) added the evaluation contract, CLI and hosted export test. Local CLI tests at 6d93c1fb11a8207ebdac2642ee357a0e7e262d5b passed four adapter shapes, JSON/CSV round trips, unknown fields, partial coverage and duplicate rejection. The actual native AgentDojo archive pair independently produced one valid record with both evidence references. Resume by verifying the final PR head and all CI jobs before merge. No new owner manual step.
