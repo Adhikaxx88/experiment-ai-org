@@ -25,7 +25,7 @@ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3`, project, run, id).Sca
 		return Result{}, err
 	}
 	if state == "COMPLETED" {
-		if _, err = s.DB.ExecContext(ctx, "UPDATE public.watchdog_incidents SET state=\x27RECONCILED\x27 WHERE action_id=$1 AND EXISTS(SELECT FROM public.receipts WHERE action_id=$1)", id); err != nil {
+		if _, err = s.DB.ExecContext(ctx, "UPDATE public.watchdog_incidents SET state='RECONCILED' WHERE action_id=$1 AND EXISTS(SELECT FROM public.receipts WHERE action_id=$1)", id); err != nil {
 			return Result{}, err
 		}
 		return Result{Action: id, Receipt: receipt, State: state}, nil

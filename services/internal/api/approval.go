@@ -93,7 +93,7 @@ func (s *server) approval(w http.ResponseWriter, r *request) error {
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO public.broker_revocations(action_id,actor)
 SELECT a.action_id,$2 FROM public.approvals a WHERE a.action_id=$1 AND a.expires_at>clock_timestamp()
-AND NOT EXISTS(SELECT FROM public.broker_dispatch d WHERE d.action_id=a.action_id)
+AND NOT EXISTS(SELECT FROM public.broker_dispatch d WHERE d.action_id=a.action_id AND d.state IN ('COMPLETED','QUOTA_EXHAUSTED'))
 ON CONFLICT DO NOTHING`, action, r.Actor)
 		if err != nil {
 			return err

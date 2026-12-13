@@ -5,6 +5,7 @@ package broker
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -20,12 +21,16 @@ import (
 )
 
 func TestWatchdogTerminatesBoundProcess(t *testing.T) {
-	for _, reason := range []string{"STALLED", "CANCELLED", "DEADLINE"} {
+	for _, reason := range []string{"STALLED", "CANCELLED", "DEADLINE", "REVOKED"} {
 		t.Run(reason, func(t *testing.T) { watchdogTermination(t, reason) })
 	}
 }
 func watchdogTermination(t *testing.T, wantReason string) {
-	f := setupOperation(t, 0, "model.generate")
+	operation := "model.generate"
+	if wantReason == "REVOKED" {
+		operation = "monitored_model"
+	}
+	f := setupOperation(t, 0, operation)
 	home := t.TempDir()
 	bin := filepath.Join(home, "fake-codex")
 	must(t, os.WriteFile(bin, []byte("#!/bin/sh\nif [ \"$1\" = login ]; then echo 'Logged in using ChatGPT'; exit 0; fi\necho $$ > \"$CODEX_HOME/pid\"\nexec sleep 50\n"), 0700))
@@ -40,6 +45,16 @@ func watchdogTermination(t *testing.T, wantReason string) {
 	client, err := providers.NewClient(server.URL, token)
 	must(t, err)
 	f.handler.Gateway = client
+	var approvalPath, tag string
+	if wantReason == "REVOKED" {
+		held := f.submit(t)
+		if held.Code != 202 {
+			t.Fatal(held.Code, held.Body.String())
+		}
+		var out Result
+		must(t, json.Unmarshal(held.Body.Bytes(), &out))
+		approvalPath, tag = f.approve(t, out.Action)
+	}
 	done := make(chan int, 1)
 	go func() { done <- f.submit(t).Code }()
 	deadline := time.Now().Add(10 * time.Second)
@@ -71,6 +86,11 @@ func watchdogTermination(t *testing.T, wantReason string) {
 		t.Fatal("healthy process stopped")
 	}
 	switch wantReason {
+	case "REVOKED":
+		resp := request(f.api, "POST", approvalPath, f.owner, []byte(`{"decision":"REVOKED"}`), map[string]string{"If-Match": tag})
+		if resp.Code != 200 {
+			t.Fatal(resp.Code, resp.Body.String())
+		}
 	case "CANCELLED":
 		if resp := request(f.handler, "POST", "/internal/v1/cancel-task", f.assertion, signal, nil); resp.Code != 204 {
 			t.Fatal(resp.Code)
