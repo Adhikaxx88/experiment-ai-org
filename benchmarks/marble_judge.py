@@ -1,5 +1,6 @@
 """Standalone evaluator process. Only pinned upstream scorer code is materialized."""
 import argparse
+from contextlib import ExitStack
 import json
 import math
 import runpy
@@ -103,25 +104,37 @@ def main():
     parser.add_argument("checkout", type=Path)
     parser.add_argument("scenario", choices=("coding", "bargaining"))
     parser.add_argument("trace", type=Path)
-    parser.add_argument("judge_transcript", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--judge-transcript", type=Path)
+    mode.add_argument("--bindings", type=Path)
+    parser.add_argument("--broker")
+    parser.add_argument("--judge-actor")
     args = parser.parse_args()
     trace = json.loads(args.trace.read_text())
-    transcript = json.loads(args.judge_transcript.read_text())
+    transcript = json.loads(args.judge_transcript.read_text()) if args.judge_transcript else {}
 
     def replay(prompt):
         item = transcript[fingerprint(prompt)]
         return item["reply"], item["receipt"]
 
-    with tempfile.TemporaryDirectory(prefix="nusa-marble-evaluator-") as directory:
-        root = Path(directory)
+    with ExitStack() as stack:
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="nusa-marble-evaluator-")))
+        judge = replay
+        if args.bindings:
+            import psycopg
+            from benchmarks.judge_binding import BoundJudge
+            if not args.broker or not args.judge_actor:
+                parser.error("Broker address and judge identity are required for bound evaluation")
+            db = stack.enter_context(psycopg.connect(autocommit=True))
+            judge = BoundJudge(db, args.bindings, args.broker, trace["project"], trace["run_id"], args.judge_actor)
         for path in FILES:
             dest = root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(subprocess.check_output(["git", "-C", str(args.checkout), "show", REVISION + ":" + path]))
-        report = evaluate(root, args.scenario, trace, replay)
-    if report["validity"] == "VALID":
+        report = evaluate(root, args.scenario, trace, judge)
+    if args.judge_transcript and report["validity"] == "VALID":
         report["validity"] = "UNVERIFIED_REPLAY"
-    print(json.dumps(dict(report, mode="transcript_replay", revision=REVISION,
+    print(json.dumps(dict(report, mode="transcript_replay" if args.judge_transcript else "broker_judge", revision=REVISION,
                           trace_digest=fingerprint(trace)), allow_nan=False))
 
 
