@@ -140,6 +140,11 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 		if job.Status != "completed" || job.RequestID != string(snap.ActionID) || job.RunID != string(snap.Action.RunID) || job.Model != string(snap.ModelAlias) || job.Output == nil {
 			return o, errors.New("gateway outcome requires review")
 		}
+		if v.operation == "model.plan" {
+			if err := s.registerPlan(ctx, snap.Scope.Project, snap.Action.RunID, job.Output.OutputText); err != nil {
+				return o, err
+			}
+		}
 		o.output = job.Output.OutputText
 		o.readback.RecordID = snap.ActionID
 		return o, nil
