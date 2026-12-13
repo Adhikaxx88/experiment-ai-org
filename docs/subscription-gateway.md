@@ -4,7 +4,7 @@ Slide 07–08 · [Batas layanan](architecture.md) · [Kuota dan keamanan tindaka
 
 ## Codex HTTP Bridge
 
-**T06.** Kandidat service Go `subscription-gateway` memasang handler job pada port internal 1589. Default Compose tetap offline dan tidak memasang kredensial; mode live hanya opt-in setelah otorisasi.
+**T06.** Service Go `subscription-gateway` memasang handler job pada port internal 1589. Default Compose tetap offline dan tidak memasang kredensial; mode live hanya opt-in setelah otorisasi.
 
 **Adapter yang dipertahankan dari T00.** [Bridge Python](../gateway/codex_bridge/server.py) berjalan opsional di loopback port 8788, terpisah dari Compose root. `GET /health` memeriksa proses saja. `POST /v1/responses` membutuhkan Bearer token internal, JSON hanya dengan kolom `input` berupa teks yang tidak kosong. Respons sukses berisi `id`, `status` dan `output_text`. Satu slot per proses, sesi sementara, sandbox read-only dan child timeout 180 detik secara default. Batas body 65.536 byte. Error autentikasi service 401, field tambahan 400, sibuk 429 (`gateway_busy`), login tidak siap 503 dan timeout 504.
 
@@ -40,9 +40,9 @@ Pemilik menyelesaikan login interaktif sendiri. Gunakan volume `codex_home` khus
 
 CLI terautentikasi berada di gateway atau host berizin. Worker tidak memegang kredensial. Akses jaringan gateway dibatasi ke provider, tool dinonaktifkan atau harus lolos uji sandbox. T06 dibatasi pada Codex CLI saja; tidak ada adapter Claude Code, Antigravity, atau fallback LiteLLM/API key.
 
-## Kandidat T06 — BLOCKED untuk integrasi
+## Integrasi T06 — PENDING MANUAL VERIFICATION
 
-Core awal PR #15 berbasis `develop@25b04b7` (T05 PR #14 merged); follow-up menambahkan entrypoint Go, image dan konfigurasi, reservation journal, client internal serta validasi evaluator. [Kontrak API](api-contracts.md#draft-kontrak-internal-t06) menjelaskan status job. Belum ada hasil acceptance kandidat follow-up: jangan menyamakan perubahan source dengan hasil pengujian.
+Core awal PR #15 berbasis `develop@25b04b7` (T05 PR #14 merged); follow-up menambahkan entrypoint Go, image dan konfigurasi, reservation journal, client internal serta validasi evaluator. [Kontrak API](api-contracts.md#draft-kontrak-internal-t06) menjelaskan status job. PR #17 merged ke `develop` pada 13 Desember 2026, 10:21 WIB (`b08e0f7ff16b03ba0a95752b7a24c46a86ccd3a5`). [CI 49059559217](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49059559217) SUCCESS pada head `3adaa70fd9414c428a9282a18858c96d62f1df63`, dengan checkout merge PR `64b27ea` terhadap base `f41e04c12d750717ad26de67d49ec8d564b94061`. GitHub compare head → merge commit: 0 file berbeda; merge commit merupakan ancestor develop. Fake CLI acceptance dan full regression telah lulus; live smoke belum dijalankan. Bukti ini berlaku untuk snapshot T06 yang diuji, bukan pengesahan otomatis perubahan task berikutnya.
 
 - [Image](../docker/subscription-gateway.Dockerfile) mematok official `@openai/codex@0.172.0`, UID 65532, default read-only root; default network provider internal. `/ready` menunjukkan `execution: disabled` atau `configured`; keduanya hanya readiness infrastruktur, bukan bukti login/inference.
 - Live menggunakan [overlay terpisah](../compose.codex.yaml), hanya setelah izin penggunaan langganan, data dan egress. Gateway sendiri mendapat profil auth khusus dan journal privat. Service bearer token berbeda dari credential ChatGPT, hanya gateway dan Broker tepercaya. Broker produk belum melakukan dispatch; client Go siap untuk integrasi T07/T10 tanpa route worker baru.
@@ -63,7 +63,7 @@ docker compose -f compose.yaml -f compose.codex.yaml run --rm --no-deps --entryp
 docker compose -f compose.yaml -f compose.codex.yaml up -d --wait subscription-gateway
 ```
 
-Login dilakukan owner sendiri. Jangan kirim auth.json atau output login ke chat, worker, repo, atau log. Jangan menjalankan inference tanpa izin terpisah. [Checklist T06](manual-verification.md#t06--subscription-gateway) dan [tes otomatis](testing.md#penerimaan-t06) memisahkan smoke fake CLI dan live. Full regression, Docker build, network/egress dan official CLI smoke belum terverifikasi di sesi ini. Tidak ada perubahan T07 atau main.
+Login dilakukan owner sendiri. Jangan kirim auth.json atau output login ke chat, worker, repo, atau log. Jangan menjalankan inference tanpa izin terpisah. [Checklist T06](manual-verification.md#t06--subscription-gateway) dan [tes otomatis](testing.md#penerimaan-t06) memisahkan smoke fake CLI dan live. Full regression, Docker build dan isolasi jaringan default lulus di CI T06. Egress live, login/inference dan verifikasi pada laptop owner tetap pending; tidak ada izin atau bukti panggilan live.
 
 
 ## T07 · Quota Control (kandidat)

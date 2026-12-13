@@ -57,7 +57,7 @@ Catat SHA dan versi Docker. Jalankan dari checkout bersih tanpa grant produksi p
 
 ## T06 · Subscription Gateway
 
-Catat SHA aktual checkout yang diuji. Jangan masukkan secret. Jalankan M01 dengan fake CLI sebelum live; M02 hanya dengan izin terpisah setelah semua gate otomatis lulus.
+Catat SHA aktual checkout yang diuji. Jangan masukkan secret. Jalankan M01 dengan fake CLI sebelum live; M02 hanya dengan izin terpisah setelah semua gate otomatis lulus. Bukti otomatis T06: PR #17 merged ke `develop` pada 13 Desember 2026, 10:21 WIB (`b08e0f7ff16b03ba0a95752b7a24c46a86ccd3a5`). [CI 49059559217](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49059559217) SUCCESS pada head `3adaa70fd9414c428a9282a18858c96d62f1df63`, dengan checkout merge PR `64b27ea` terhadap base `f41e04c12d750717ad26de67d49ec8d564b94061`. GitHub compare head → merge commit: 0 file berbeda; merge commit merupakan ancestor develop. M01 telah lulus di runner CI Linux, bukan di laptop owner; M02 belum dijalankan. Kedua entri di bawah tetap pending dengan actual result kosong.
 
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
 | --- | --- | --- | --- | --- | --- | --- |
