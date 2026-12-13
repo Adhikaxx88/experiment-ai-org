@@ -10,7 +10,7 @@
 | Base develop SHA | 961be0934c318e245c6f55a2fd56d1bb38d10f0c |
 | Head SHA | Resolve the branch ref to obtain the current candidate SHA. |
 | PR / merge SHA | [#22](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/22) / pending |
-| Automated results | Prior T09 run 49070714733 succeeded for regression, gateway and identity. First corrective CI reported the fixed 18-document inventory. The registry now includes this required tracking file. Verify all three jobs at current head. |
+| Automated results | Prior T09 run 49070714733 succeeded for regression, gateway and identity. First corrective CI reported the fixed 18-document inventory. The registry now includes this required tracking file. At ebfe558 CI passed fake CLI/PostgreSQL recovery and IAM. The default stack caught a CLI routing regression for /service probe. The candidate preserves that entry point. Verify all three jobs at the new head. |
 | Pending manual | See docs/manual-verification.md including T06-M02 and T09-M01. |
 | Blockers | Gateway journal records no quota claim scope or lease binding for restart. Run and agent budget provisioning must be reachable from a trusted control-plane entry point. |
 | Next task | T10 after current-head corrective CI, compatibility review and merge. |

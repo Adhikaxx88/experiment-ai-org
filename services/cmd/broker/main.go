@@ -13,7 +13,7 @@ import (
 )
 
 func main(){
-	if len(os.Args) > 1 {
+	if len(os.Args) > 1 && !(len(os.Args) == 2 && os.Args[1] == "probe") {
 		if len(os.Args) != 2 || (os.Args[1] != "configure-run" && os.Args[1] != "configure-agent") {
 			log.Fatal("expected configure-run or configure-agent")
 		}
