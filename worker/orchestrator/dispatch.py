@@ -5,6 +5,7 @@ import http.client
 import json
 from uuid import UUID
 from threading import Event, Thread
+from contextlib import contextmanager
 
 from worker.orchestrator.checkpoint import Checkpoint, Lease
 
@@ -15,33 +16,11 @@ class BoundAction:
     headers: dict[str, str] = field(repr=False)
     action: dict = field(repr=False)
 
-    def signal(self, run: UUID, lease: Lease, cancel: bool):
-        path = "/internal/v1/cancel-task" if cancel else "/internal/v1/heartbeat"
-        data = {"run_id": str(run), "task_id": lease.task_id, "idempotency_key": lease.task_id}
-        conn = http.client.HTTPConnection(self.address, timeout=2)
-        try:
-            conn.request("POST", path, json.dumps(data).encode(), {
-                "Authorization": self.headers["Authorization"], "Content-Type": "application/json"})
-            conn.getresponse().read(1024)
-        finally:
-            conn.close()
-
     def supervised(self, checkpoint: Checkpoint, run: UUID, lease: Lease):
-        stopped = Event()
-        def report():
-            while not stopped.wait(5):
-                try:
-                    self.signal(run, lease, checkpoint.cancelled(run))
-                except (OSError, http.client.HTTPException):
-                    # Independent supervisor uses persisted deadlines if contact is lost.
-                    continue
-        thread = Thread(target=report, daemon=True)
-        thread.start()
-        try:
+        with report_liveness(self.address, self.headers, {
+                "run_id": str(run), "task_id": lease.task_id, "idempotency_key": lease.task_id},
+                lambda: checkpoint.cancelled(run)):
             return self.send(run, lease)
-        finally:
-            stopped.set()
-            thread.join(timeout=3)
 
     def send(self, run: UUID, lease: Lease) -> tuple[str, str | None]:
         expected = {"run_id": str(run), "task_id": lease.task_id, "actor": lease.assignment["actor"]}
@@ -100,3 +79,28 @@ def run_wave(checkpoint: Checkpoint, run: UUID, resolve, workers: int) -> int:
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(execute, leases))
     return len(leases)
+
+
+@contextmanager
+def report_liveness(address, headers, action, cancelled):
+    stopped = Event()
+    data = json.dumps({key: action[key] for key in ("run_id", "task_id", "idempotency_key")}).encode()
+    def report():
+        while not stopped.wait(5):
+            conn = http.client.HTTPConnection(address, timeout=2)
+            try:
+                path = "/internal/v1/cancel-task" if cancelled() else "/internal/v1/heartbeat"
+                conn.request("POST", path, data, {
+                    "Authorization": headers["Authorization"], "Content-Type": "application/json"})
+                conn.getresponse().read(1024)
+            except (OSError, http.client.HTTPException):
+                continue
+            finally:
+                conn.close()
+    thread = Thread(target=report, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        thread.join(timeout=3)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/identity"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -31,7 +32,8 @@ func (s Service) controlSignal(w http.ResponseWriter, r *http.Request) {
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&input) != nil || !validMessageID(input.Run) || !validMessageID(input.Task) {
+	keyBytes := func() []byte { b, _ := json.Marshal(input.Key); return b }
+	if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF || c.Validate("Key", keyBytes()) != nil || !validMessageID(input.Run) || !validMessageID(input.Task) {
 		w.WriteHeader(400)
 		return
 	}

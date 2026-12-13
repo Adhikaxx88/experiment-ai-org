@@ -39,7 +39,7 @@ class WorkerEntryTest(unittest.TestCase):
         entry = {"versions": {}, "grant": str(uuid4()), "assertion_env": "NUSA_OFFLINE_TEST_ASSERTION"}
         binding = {"run_id": str(run), "agents": [{"actor": "inspector", "capabilities": ["survey"],
                    "model_alias": "small"}], "concurrency": 1,
-                   "planning": {**entry, "action": {"tool": "case_planner", "run_id": str(run)}},
+                   "planning": {**entry, "action": {"tool": "case_planner", "run_id": str(run), "task_id": str(uuid4()), "idempotency_key": "plan"}},
                    "actions": {"inspector": {"survey": {**entry, "action": {"tool": "survey_tool"}}}}}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "binding.json"
