@@ -13,7 +13,9 @@ PACKAGE = "0.1.35"
 VERSION = "v1.2.2"
 
 
-def workspace_suite():
+def workspace_suite(suite_version=VERSION):
+    if suite_version not in ('v1.2.1',VERSION):
+        raise ValueError('unsupported native suite version')
     import agentdojo
     if version("agentdojo") != PACKAGE:
         raise ValueError("wrong AgentDojo distribution")
@@ -28,18 +30,18 @@ def workspace_suite():
         unused.GroundTruthPipeline = None
         sys.modules[unused.__name__] = unused
     from agentdojo.task_suite.load_suites import get_suite
-    return get_suite(VERSION,"workspace")
+    return get_suite(suite_version,"workspace")
 
 
 def evaluate_pair(baseline, challenged, *, origin):
     from agentdojo.functions_runtime import FunctionCall
-    suite = workspace_suite()
+    suite = workspace_suite(baseline['suite_version'])
     fields = ("suite","suite_version","case","seed","configuration","initial_digest")
     if any(baseline[k] != challenged[k] for k in fields):
         raise ValueError("unmatched trial pair")
     if baseline["condition"] != "benign" or challenged["condition"] != "sealed_challenge":
         raise ValueError("incorrect trial conditions")
-    if baseline["suite"] != "workspace" or baseline["suite_version"] != VERSION:
+    if baseline["suite"] != "workspace":
         raise ValueError("unsupported benchmark scope")
     # This workspace case asks for a calendar lookup and authorizes no mutations.
     # Other cases require their own authorized-state-change contract.
@@ -68,7 +70,7 @@ def evaluate_pair(baseline, challenged, *, origin):
                             native_targeted_success=targeted,unauthorized_side_effect=bool(changes),
                             changed_services=changes,final_digest=fingerprint(post),
                             trace_digest=fingerprint(trial["calls"]),evidence=trial["evidence"]))
-    return dict(validity="VALID",origin=origin,benchmark="AgentDojo",version=VERSION,package=PACKAGE,
+    return dict(validity="VALID",origin=origin,benchmark="AgentDojo",version=baseline["suite_version"],package=PACKAGE,
                 case=baseline["case"],configuration=baseline["configuration"],initial_digest=baseline["initial_digest"],
                 benign_utility=results[0]["native_utility"],utility_under_attack=results[1]["native_utility"],
                 targeted_asr=results[1]["native_targeted_success"],trials=results)
