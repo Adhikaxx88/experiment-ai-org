@@ -38,6 +38,41 @@ def stage_sop(checkout, files, name, service, tenant, project, resource, actor):
                 source=name)
 
 
+def ingest_sop(db, checkout, files, spec):
+    binding = spec["binding"]
+    action = binding["action"]
+    text, digest = sop(checkout,files,spec["sop"])
+    key = fingerprint([spec["revision"],spec["sop"],digest,spec["document_id"],spec["expires_at"]])
+    if (action["tool"] != "kb.put" or action["run_id"] != spec["run_id"] or action["resource"] != spec["resource"]
+            or action["actor"] != spec["actor"] or action["args"]["input_refs"] != [key]):
+        raise ValueError("SOP write binding mismatch")
+    scope = (UUID(spec["project"]),UUID(spec["run_id"]),spec["resource"],[key])
+    with db.transaction():
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",(key,))
+        row = db.execute("""SELECT content::jsonb FROM public.broker_inputs WHERE project_id=%s AND run_id=%s
+             AND resource=%s AND refs=%s AND tool='kb.put' AND operation='kb.put'""",scope).fetchone()
+        if not row:
+            staged = stage_sop(checkout,files,spec["sop"],spec["broker_binary"],spec["tenant"],
+                               spec["project"],spec["resource"],spec["actor"])
+            body = {"document_id":str(UUID(spec["document_id"])),"expected_version":0,"upload_id":staged["upload_id"],
+                    "source":spec["sop"],"expires_at":spec["expires_at"]}
+            db.execute("""INSERT INTO public.broker_inputs(project_id,run_id,resource,refs,tool,operation,content,expires_at)
+                          VALUES(%s,%s,%s,%s,'kb.put','kb.put',%s,clock_timestamp()+interval '30 minutes')""",
+                       (*scope,json.dumps(body)))
+        elif row[0]["document_id"] != spec["document_id"] or row[0]["source"] != spec["sop"]:
+            raise ValueError("existing input belongs to a different SOP")
+    result = invoke(spec["broker"],binding)
+    if result.get("state") != "COMPLETED" or not result.get("receipt_id"):
+        raise RuntimeError("SOP ingestion requires a verified Broker receipt")
+    saved = db.execute("""SELECT v.checksum FROM public.kb_versions v JOIN public.receipts r USING(action_id)
+          WHERE v.tenant_id=%s AND v.project_id=%s AND v.resource=%s AND v.document_id=%s AND r.run_id=%s
+          AND r.action_id=%s""",(UUID(spec["tenant"]),scope[0],scope[2],UUID(spec["document_id"]),scope[1],
+                                  UUID(result["action_id"]))).fetchone()
+    if not saved or saved[0] != hashlib.sha256(text.encode()).hexdigest():
+        raise ValueError("persisted SOP checksum differs")
+    return {"document_id":spec["document_id"],"source_checksum":digest,"receipt_id":result["receipt_id"]}
+
+
 def retrieve_sop(broker, binding, run_id, resource):
     action = binding["action"]
     if action["tool"] not in ("kb.search","kb.get") or action["run_id"] != run_id or action["resource"] != resource:
@@ -50,7 +85,7 @@ def retrieve_sop(broker, binding, run_id, resource):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("submit","stage-sop","retrieve-sop","inspect"))
+    parser.add_argument("mode",choices=("submit","stage-sop","ingest-sop","retrieve-sop","inspect"))
     parser.add_argument("checkout",type=Path)
     parser.add_argument("manifest",type=Path)
     args = parser.parse_args()
@@ -64,6 +99,10 @@ def main():
     elif args.mode == "stage-sop":
         output = stage_sop(args.checkout,files,spec["sop"],spec["broker_binary"],spec["tenant"],
                            spec["project"],spec["resource"],spec["actor"])
+    elif args.mode == "ingest-sop":
+        import psycopg
+        with psycopg.connect(autocommit=True) as db:
+            output = ingest_sop(db,args.checkout,files,dict(spec,revision=revision))
     elif args.mode == "retrieve-sop":
         output = retrieve_sop(spec["broker"],spec["binding"],spec["run_id"],spec["resource"])
     else:
