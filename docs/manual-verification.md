@@ -76,6 +76,15 @@ Kandidat implementasi dan acceptance pada SHA 57143a7f9921d748c2d0a8dcdcb2e9285d
 
 Tidak ada uji manual khusus T08 yang wajib ditunda: evaluator murni Go, tanpa service, Docker atau login baru. Seluruh acceptance policy dan regression wajib otomatis; tidak ada actual result manual yang dapat dianggap PASS. Checklist task sebelumnya tetap berlaku. Lihat [penerimaan T08](testing.md#penerimaan-t08).
 
+
+## T09 · Identity dan Registry
+
+Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`. Catat SHA checkout final saat diuji, bukan menganggap source SHA ini bukti PASS. Automated acceptance IAM di runner Linux tetap wajib; pengulangan khusus lingkungan Docker Desktop owner tidak menggantikan CI.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T09 | T09-M01 | Upgrade dan isolasi IAM pada Docker lokal | Dari checkout develop bersih setelah gate, catat `git rev-parse HEAD` dan `docker version`, jalankan `python scripts/check_t09.py`. Jangan memakai data atau credential nyata. | Exit 0, PASS T09 0008 upgrade, isolated PostgreSQL IAM acceptance and restart; unknown/cross-scope dan credential lama ditolak, tidak ada secret atau efek bisnis, fixture dibersihkan. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

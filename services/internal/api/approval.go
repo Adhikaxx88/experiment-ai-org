@@ -45,6 +45,9 @@ func (s *server) approval(w http.ResponseWriter, r *request) error {
 	if err != nil {
 		return err
 	}
+	if err = s.checkIAMApprover(r, tx); err != nil {
+		return err
+	}
 	action := r.PathValue("action")
 	var hash, policy, status string
 	var raw []byte
@@ -115,6 +118,9 @@ func (s *server) pending(w http.ResponseWriter, r *request) error {
  JOIN public.runs r ON r.id=a.run_id
  WHERE a.project_id=$1 AND i.human_owner=$2 AND i.active AND a.status='HOLD'
  AND r.status='waiting_approval' AND a.expires_at>clock_timestamp()
+ AND (NOT EXISTS(SELECT FROM public.iam_projects ip WHERE ip.project_id=a.project_id)
+ OR EXISTS(SELECT FROM public.iam_humans h JOIN public.identities hi ON hi.project_id=h.project_id AND hi.actor=h.actor AND hi.active
+ WHERE h.project_id=a.project_id AND h.actor=$2 AND h.active AND h.role='approver'))
  ORDER BY a.expires_at,a.action_id LIMIT 100`, r.Project, r.Actor)
 	if err != nil {
 		return err

@@ -101,9 +101,9 @@ flowchart TD
 | Tanggal | Target dan status | Done When |
 | --- | --- | --- |
 | 2–3 Jan 2027 | **T08.1** · Susun policy berversi<br>PARSIAL | Aturan menghasilkan ALLOW, DENY atau REQUIRE_APPROVAL beserta alasan, kewajiban dan versi. Konflik, konteks hilang dan resource tanpa izin menghasilkan DENY. |
-| 2–3 Jan 2027 | **T09.1** · Daftarkan agent dan tool<br>RENCANA | Registry menyimpan owner, tenant, role, kemampuan dan versi. Agent atau tool tidak dikenal ditolak. Perubahan registry berlaku pada aksi berikutnya. |
+| 2–3 Jan 2027 | **T09.1** · Daftarkan agent dan tool<br>PARSIAL | Registry menyimpan owner, tenant, role, kemampuan dan versi. Agent atau tool tidak dikenal ditolak. Perubahan registry berlaku pada aksi berikutnya. |
 | 4 Jan 2027 | **T08.2** · Uji batas nominal simulasi<br>PARSIAL | Di toko yang diizinkan dengan syarat lain terpenuhi, USD 500 lolos, USD 501 dan 900 perlu persetujuan, USD 901 ditolak. Tes perubahan versi policy lulus. |
-| 4 Jan 2027 | **T09.2** · Uji izin dan kredensial<br>RENCANA | Role salah, delegasi berlebih, token kedaluwarsa atau dicabut dan akses lintas proyek ditolak. Rotasi berhasil. Prompt dan trace bebas secret. |
+| 4 Jan 2027 | **T09.2** · Uji izin dan kredensial<br>PARSIAL | Role salah, delegasi berlebih, token kedaluwarsa atau dicabut dan akses lintas proyek ditolak. Rotasi berhasil. Prompt dan trace bebas secret. |
 | 5–6 Jan 2027 | **T10.1** · Terapkan keputusan di Broker<br>RENCANA | Broker memeriksa skema, identitas, operasi, scope dan idempotensi. DENY dan HOLD tidak memanggil tool. HOLD bertahan setelah restart dan terikat pada payload serta versi policy. |
 | 7 Jan 2027 | **T10.2** · Uji persetujuan sekali pakai<br>RENCANA | Satu approval sah menghasilkan satu efek dan satu receipt. Replay, perubahan harga, expiry, cancel, revoke dan gangguan layanan menghentikan aksi. Worker tidak bisa melewati Broker. |
 | 8–9 Jan 2027 | **T11.1** · Isolasi workspace<br>RENCANA | Dua task paralel tidak bisa membaca atau menimpa file satu sama lain. Batas sumber daya, pemblokiran jaringan dan tool serta cleanup teruji. Gunakan ulang worktree hanya jika uji paritas lulus. |
@@ -169,7 +169,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 | **T06** · Adapter CLI dan smoke Codex<br>PENDING MANUAL VERIFICATION | 07 | Gateway Agent | T01, T02, T03 | `services/cmd/subscription-gateway/`, `services/internal/providers/` |
 | **T07** · Ledger kuota atomik<br>PARSIAL | 08 | Gateway + Broker Agent | T02, T03, T06 | `services/internal/quota/`, `services/internal/providers/`, ledger kuota di PostgreSQL |
 | **T08** · Aturan risiko berversi<br>PARSIAL | 09 | Governance Agent | T02, T03 | `services/internal/policy/`, `policies/`, `contracts/policy.schema.json` |
-| **T09** · Registry, IAM dan kredensial<br>RENCANA | 10 | Governance + Backend Agent | T02, T03 | `services/internal/identity/`, `services/internal/registry/` |
+| **T09** · Registry, IAM dan kredensial<br>BLOCKED | 10 | Governance + Backend Agent | T02, T03 | `services/internal/identity/`, `services/internal/registry/` |
 | **T10** · Broker dan approval<br>RENCANA | 11 | Governance Agent | T07, T08, T09, T03 | `services/cmd/broker/`, `services/internal/broker/`, `approvals/` |
 | **T11** · Sandbox dan domain pack<br>RENCANA | 12 | Executor Agent | T02, T10, T01 | `worker/executor/`, `worker/domains/`, `services/cmd/sandbox-runner/` |
 | **T12** · Planner dan scheduler umum<br>RENCANA | 13 | Orchestrator Agent | T02, T03, T06–T11 | `worker/orchestrator/`, `worker/routing/` setelah audit `coordinator.py` dan `scheduler.py` |
@@ -196,3 +196,5 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 **Catatan T07 (13 Des 2026):** kandidat ledger call-unit atomik, migration 0008, integrasi Broker/gateway, GET /v1/usage dan acceptance sintetis tersedia pada branch feature/T07-quota-control. Dependency T06 PR #17 sudah merged (tree identik dengan CI sukses 49059559217). Status T07 PARSIAL/BLOCKED untuk merge sampai automated gate, kompatibilitas Foundation dan self-review lengkap terbukti. Tidak ada live provider call atau fallback API key. [Desain dan reuse](../services/internal/quota/DESIGN.md) · [Penerimaan T07](testing.md#penerimaan-t07).
 
 **Catatan T08 (13 Des 2026):** kandidat Go policy evaluator dan konfigurasi berversi tersedia pada branch feature/T08-policy-engine. Review kompatibilitas dependency dan bukti CI T07 49062738208 tercatat di [desain T08](../services/internal/policy/DESIGN.md). T08 menunggu bukti automated acceptance, regression dan review final pada SHA kandidat; belum DONE atau izin dispatch. [Modul policy](ai-governance.md#implementasi-t08) · [Tes T08](testing.md#penerimaan-t08).
+
+**Catatan T09 (13 Des 2026):** kandidat IAM dan migration 0009 pada feature/T09-identity-access, basis develop d369ffd. T08 #20 merged, CI 49065408421 SUCCESS dan compare head ke merge nol file; PR #19 hanya dokumentasi setelah T08. Desain/reuse tercatat sebelum coding pada 09cefd8. Status T09 BLOCKED untuk merge sampai acceptance PostgreSQL T09, regression, security review dan compatibility gate terbukti pada kandidat final. [Desain](../services/internal/identity/DESIGN.md) · [Governance](ai-governance.md#implementasi-t09) · [Penerimaan](testing.md#penerimaan-t09). Tidak ada dispatch atau T10.

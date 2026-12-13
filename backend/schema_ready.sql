@@ -1,4 +1,4 @@
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0008']::varchar[]
+SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0009']::varchar[]
   AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
        WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
   AND NOT EXISTS (
@@ -13,7 +13,10 @@ SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0008
           'gateway_t09.budget_opening_receipts','gateway_t09.reservations',
           'gateway_t09.reservation_release_audit','gateway_t09.reservation_writeoff_audit',
           'gateway_t09.call_quota_runs','gateway_t09.call_quota_agents',
-          'gateway_t09.call_quota_reservations','gateway_t09.call_quota_events'
+          'gateway_t09.call_quota_reservations','gateway_t09.call_quota_events',
+          'public.iam_projects','public.iam_humans','public.iam_agents','public.iam_models',
+          'public.iam_tools','public.iam_resources','public.iam_keys','public.iam_revocations',
+          'public.iam_grants','public.iam_credentials','public.iam_events'
       ]) AS required(name) WHERE to_regclass(required.name) IS NULL
   )
   AND EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('public.kb_chunks')
@@ -39,3 +42,14 @@ SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0008
          (to_regclass('gateway_t09.call_quota_reservations'),'guard_call_quota'),
          (to_regclass('gateway_t09.call_quota_reservations'),'no_truncate_call_quota'),
          (to_regclass('gateway_t09.call_quota_reservations'),'audit_call_quota')) AND tgenabled='O') = 6
+
+  AND (SELECT count(*) FROM pg_trigger WHERE tgname='freeze_iam' AND tgenabled='O'
+       AND tgrelid IN (to_regclass('public.iam_projects'),to_regclass('public.iam_agents'),
+          to_regclass('public.iam_models'),to_regclass('public.iam_tools'),to_regclass('public.iam_resources'),
+          to_regclass('public.iam_keys'),to_regclass('public.iam_revocations'),to_regclass('public.iam_events'))) = 8
+  AND (SELECT count(*) FROM pg_trigger WHERE tgenabled='O'
+       AND (tgrelid,tgname) IN (
+           (to_regclass('public.iam_grants'),'guard_iam_grants'),
+           (to_regclass('public.iam_credentials'),'guard_iam_credentials'),
+           (to_regclass('public.iam_grants'),'freeze_iam_grants'),
+           (to_regclass('public.iam_credentials'),'freeze_iam_credentials'))) = 4

@@ -169,3 +169,20 @@ python scripts/verify_docs.py
 ```
 
 Workflow offline acceptance yang sudah ada menjalankan Go seluruh package, race, vet/build, contract generation check, Python/frontend regression, fake CLI + PostgreSQL dan default/dev Docker. Test policy memakai [fixture](../policies/procurement-sim-v1.yaml) dan schema publik dari checkout. Acceptance mencakup USD 400/500/501/800/900/901, 50001/90001 cents, registry, scope, state, quote, remaining budget, rule collision, deny precedence, actor binding, missing/invalid context, malformed wire/policy, obligation, risk restriction, version/digest dan concurrent deterministic evaluation. Schema shape check bukan klaim independent full JSON Schema validator. Setiap Decision valid diuji terhadap validator Foundation v1. Semua test tersebut wajib non-skipped. Hasil kandidat: belum ada bukti CI T08 pada head final; jangan merge sampai workflow dan self-review lulus. T08 tidak menambah langkah manual Docker/login karena evaluator murni tanpa service, DB atau provider; checklist sebelumnya tidak berubah.
+
+## Penerimaan T09
+
+Jalankan pada checkout penuh, Go 1.26, tanpa provider key atau data nyata.
+
+```sh
+go -C services test -race -count=1 -v ./internal/identity ./internal/registry
+go -C services test -race -count=1 ./...
+go -C services vet ./...
+go -C services build ./...
+python scripts/check_t09.py
+python scripts/verify_docs.py
+```
+
+[check_t09.py](../scripts/check_t09.py) memakai cluster Docker PostgreSQL sintetis T07, nonce marker, network internal, upgrade 0007 → 0008 → 0009, sentinel lama dan tidak ada implicit enrollment. Acceptance menjalankan TestIAMPostgreSQL dan TestIAMSession pada DB aktual, bukan skip, serta memeriksa state audit/revoke setelah restart. Uji signature, issuer/audience/subject, expiry, key rotation, unknown/retired agent/tool, alias Codex mismatch, role, scope/tenant/project, quote, over-delegation, ancestor revoke, version retirement, policy HOLD dan approval binding T02/T03, credential rotation concurrent, replay, revoke/expiry, append-only audit dan redaction. Unit redaction menguji serialization/formatting handle; tidak ada jalur UI/worker atau provider live T09 yang menerbitkan secret.
+
+Job identity ditambahkan ke workflow offline acceptance yang tetap menjalankan gateway dan regression existing. Semua job wajib SUCCESS dan log non-skipped pada kandidat exact SHA sebelum merge; gofmt dan review diff perlu dijalankan dari checkout penuh. Hasil pada saat kandidat dibuat: belum ada test T09 yang dijalankan di environment lokal (Go 1.23.2, tanpa Docker/clone); status bukan PASS atau PENDING manual. T10 wajib menambah enforcement end-to-end pada dispatch. [Checklist lokal](manual-verification.md#t09--identity-dan-registry).
