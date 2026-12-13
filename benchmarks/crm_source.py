@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 
 REVISION = "cdf4f2083b89acbe692a0a8fbf9fb840d5328029"
-FILES = ("src/harness/models.py", "src/harness/grading.py", "src/harness/tools/registry.py",
+FILES = ("src/harness/models.py", "src/harness/grading.py", "src/harness/semantic_grader.py", "src/harness/llm/base.py", "src/harness/tools/registry.py",
          "src/harness/tools/environment.py", "src/harness/tools/state_validation.py",
          "LICENSE.txt", "NOTICE.txt") + tuple(
              f"src/harness/tools/domains/{name}.py" for name in

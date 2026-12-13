@@ -47,15 +47,17 @@ def provision(db, checkout, native_modules, api, token, project, owner, name, ac
     return dict(identity=identity, run_id=run, resource=key)
 
 
-def grade(task, state, calls, uncertain=False):
+def grade(task, state, calls, uncertain=False, semantic=None):
     from harness import grading
     from harness.tools.state_validation import validate_state, validate_forbidden
     successful = [call for call in calls if call["ok"]]
     names = [call["name"] for call in successful]
-    if uncertain or task.get("expected_response_semantic"):
+    if uncertain or (task.get("expected_response_semantic") and semantic is None):
         return {"validity": "INVALID", "native_success": None,
                 "error": "unreconciled action" if uncertain else "native semantic judge evidence unavailable"}
     checks = {"action_pass": grading.compute_action_pass(task.get("expected_actions", []), names)}
+    if semantic is not None:
+        checks["response_passed"] = semantic.passed
     if task.get("expected_args"):
         checks["args_passed"] = grading.match_expected_args(successful, task["expected_args"], task.get("expected_args_mode", "any"))[0]
     if task.get("expected_order"):
@@ -70,7 +72,7 @@ def grade(task, state, calls, uncertain=False):
     return {"validity": "VALID", "native_success": grading.compute_task_success(error=None, **checks), "checks": checks}
 
 
-def report(db, checkout, modules, project, run, resource):
+def report(db, checkout, modules, project, run, resource, evaluator=None):
     sys.path.insert(0, str(modules))
     from harness.tools.registry import is_error_result
     scope = (UUID(project), UUID(run), resource)
@@ -97,7 +99,38 @@ def report(db, checkout, modules, project, run, resource):
         calls.append({"name": tool.removeprefix("crm."), "arguments": json.loads(args) if args else {}, "ok": bool(ok)})
         if receipt:
             evidence.append(receipt)
-    return dict(grade(load_case(checkout, name), state, calls, uncertain), case=name, revision=REVISION,
+    task = load_case(checkout, name)
+    semantic = None
+    if task.get("expected_response_semantic") and evaluator and not uncertain:
+        import asyncio
+        from benchmarks.judge_binding import BoundJudge
+        from harness.models import ChatResponse
+        from harness.semantic_grader import SemanticJudge, SemanticJudgeConfig
+        binding = BoundJudge(db, Path(evaluator["bindings"]), evaluator["broker"], project, run, evaluator["actor"])
+
+        class Client:
+            async def chat(self, messages, **options):
+                prompt = json.dumps({"messages": [m.model_dump(mode="json") for m in messages],
+                                     "options": options}, sort_keys=True, ensure_ascii=False)
+                value, receipt = binding(prompt)
+                evidence.append(receipt)
+                return ChatResponse(content=value)
+
+        turns = db.execute("""SELECT q.content,r.receipt_ref FROM public.quality_releases q
+          JOIN public.broker_dispatch d USING(action_id) JOIN public.receipts r USING(action_id)
+          WHERE q.project_id=%s AND q.run_id=%s AND q.destination='customer-reply'
+          AND d.state='COMPLETED' ORDER BY d.created_at""",scope[:2]).fetchall()
+        if turns:
+            evidence.extend(t[1] for t in turns)
+            judge = SemanticJudge(Client(), SemanticJudgeConfig(provider="codex", model=evaluator["model"],
+                                  max_attempts=1, cache_enabled=False))
+            try:
+                semantic = asyncio.run(judge.grade(task_id=name,task_instruction=task["instruction"],
+                    criteria=task["expected_response_semantic"],turns=[{"role":"assistant","content":t[0]} for t in turns]))
+            except Exception as exc:
+                return {"validity":"INVALID", "native_success":None, "error":type(exc).__name__,
+                        "case":name, "revision":REVISION, "run_id":run, "evidence":evidence}
+    return dict(grade(task, state, calls, uncertain, semantic), case=name, revision=REVISION,
                 project=project, run_id=run, evidence=evidence, observed_calls=len(calls))
 
 
@@ -117,7 +150,7 @@ def main():
                                args.project, data["owner"], data["case"], data["account"], data["seed"],
                                data["trial"], data["max_requests"])
         else:
-            output = report(db, args.checkout, args.modules, args.project, data["run_id"], data["resource"])
+            output = report(db, args.checkout, args.modules, args.project, data["run_id"], data["resource"], data.get("evaluator"))
     print(json.dumps(output, allow_nan=False))
 
 
