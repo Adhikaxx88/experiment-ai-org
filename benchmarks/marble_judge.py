@@ -119,6 +119,8 @@ def main():
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(subprocess.check_output(["git", "-C", str(args.checkout), "show", REVISION + ":" + path]))
         report = evaluate(root, args.scenario, trace, replay)
+    if report["validity"] == "VALID":
+        report["validity"] = "UNVERIFIED_REPLAY"
     print(json.dumps(dict(report, mode="transcript_replay", revision=REVISION,
                           trace_digest=fingerprint(trace)), allow_nan=False))
 
