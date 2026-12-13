@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
 	"net/http"
 
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
@@ -21,6 +22,7 @@ import (
 )
 
 type Service struct {
+	Sandbox  sandboxrunner.Runner
 	DB       *sql.DB
 	IAM      identity.Service
 	Evidence *evidence.Store

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
 	"time"
 
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
@@ -72,11 +73,20 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)
-	case "kb.read", "model.generate":
+	case "kb.read", "model.generate", "sandbox.format-go", "sandbox.quote":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
 		if err != nil {
 			return o, err
+		}
+		if v.operation == "sandbox.format-go" || v.operation == "sandbox.quote" {
+			for _, pack := range sandbox.Manifests() {
+				if v.operation == "sandbox."+pack.Tool {
+					o.output, err = s.Sandbox.Run(ctx, pack.DomainID, pack.Tool, content)
+					return o, err
+				}
+			}
+			return o, errors.New("sandbox capability absent from manifest")
 		}
 		if v.operation == "kb.read" {
 			o.output = content

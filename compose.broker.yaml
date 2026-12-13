@@ -1,6 +1,10 @@
 # Offline protected actions. Supply an operator-reviewed policy and model alias map.
 services:
   broker:
+    build:
+      target: sandbox-broker
+    tmpfs:
+      - /sandbox:rw,noexec,nosuid,nodev,uid=65532,gid=65532,mode=0700,size=64m
     networks: [dispatch, provider, sandbox, database]
     volumes:
       - evidence_private:/evidence

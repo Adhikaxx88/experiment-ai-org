@@ -19,6 +19,21 @@ ENTRYPOINT ["/bin/sh", "-c", "exec /bin/sh /dev-watch.sh \"$SERVICE\""]
 FROM modules AS build
 RUN go build -buildvcs=false -mod=readonly -trimpath -o /service "./cmd/${SERVICE}"
 
+FROM build AS sandbox-build
+COPY services/cmd/domain-guest ./cmd/domain-guest
+RUN GOOS=wasip1 GOARCH=wasm go build -buildvcs=false -mod=readonly -trimpath -o /domain-guest.wasm ./cmd/domain-guest
+
+FROM alpine:3.23 AS sandbox-broker
+RUN apk add --no-cache git
+WORKDIR /app
+COPY --from=sandbox-build /service /service
+COPY --from=sandbox-build /domain-guest.wasm /app/domain-guest.wasm
+COPY --from=build --chown=65532:65532 /evidence/ /evidence/
+COPY backend/schema_ready.sql ./backend/schema_ready.sql
+COPY docker/broker-sandbox.sh /app/broker-sandbox.sh
+USER 65532:65532
+ENTRYPOINT ["/bin/sh","/app/broker-sandbox.sh"]
+
 FROM scratch
 WORKDIR /app
 COPY --from=build /service /service
