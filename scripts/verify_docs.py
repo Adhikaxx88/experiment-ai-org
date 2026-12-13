@@ -33,6 +33,9 @@ def interval(label):
 
 def checklist_errors(text):
     header = "| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |"
+    with_revision = header + " Tested revision |"
+    if with_revision in text.splitlines():
+        header = with_revision
     if header not in text.splitlines():
         yield "Missing manual verification checklist header"
     ids, scenarios = set(), set()
@@ -40,10 +43,12 @@ def checklist_errors(text):
         if not line.startswith("|") or line == header or line.startswith("| ---"):
             continue
         fields = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
-        if len(fields) != 7 or not all(fields[:5]):
+        if len(fields) != (8 if header == with_revision else 7) or not all(fields[:5]):
             yield f"Incomplete manual check on line {number}"
             continue
-        task, key, feature, _, _, actual, status = fields
+        task, key, feature, _, _, actual, status = fields[:7]
+        if header == with_revision and status in {"PASS", "FAIL"} and not fields[7]:
+            yield f"Missing tested revision for {key}"
         scenario = (task, " ".join(feature.casefold().split()))
         if not re.fullmatch(r"T\d{2}", task) or not re.fullmatch(re.escape(task) + r"-M\d{2,}", key):
             yield f"Invalid manual check ID on line {number}"

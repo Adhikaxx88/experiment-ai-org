@@ -15,6 +15,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 5 && os.Args[1] == "reconcile" {
+		if err := reconcile(os.Args[2:]); err != nil {
+			log.Fatal("broker reconciliation incomplete")
+		}
+		return
+	}
 	if len(os.Args) > 1 && !(len(os.Args) == 2 && os.Args[1] == "probe") {
 		if len(os.Args) != 2 || (os.Args[1] != "configure-run" && os.Args[1] != "configure-agent") {
 			log.Fatal("expected configure-run or configure-agent")

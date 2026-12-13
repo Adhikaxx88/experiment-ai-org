@@ -25,11 +25,23 @@ func (s Service) perform(ctx context.Context, snap registry.Snapshot, v asset, c
 	// Accounting and evidence are independent of a disconnected worker.
 	final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
 	defer cancel()
+	if errors.Is(err, quota.ErrExhausted) {
+		_, updateErr := s.DB.ExecContext(final, "UPDATE public.broker_dispatch SET state='QUOTA_EXHAUSTED' WHERE action_id=$1", a.ID)
+		if updateErr != nil {
+			return Result{Action: a.ID, State: "NEEDS_REVIEW"}, updateErr
+		}
+		return Result{Action: a.ID, State: "QUOTA_EXHAUSTED"}, quota.ErrExhausted
+	}
 	if err != nil {
 		_, _ = s.DB.ExecContext(final, "UPDATE public.broker_dispatch SET state='NEEDS_REVIEW' WHERE action_id=$1", a.ID)
 		// Without proof of cleanup or effect, keep dispatched quota charged and active.
 		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, err
 	}
+	return s.finish(final, p, a, receipt, claim, obs)
+}
+
+func (s Service) finish(final context.Context, p evidence.Principal, a evidence.Action, receipt c.UUID, claim *quota.Claim, obs observation) (Result, error) {
+	var err error
 	if err = s.Evidence.Receipt(final, p, a, receipt, "ACK"); err != nil {
 		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, err
 	}
@@ -59,15 +71,7 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 		if err != nil {
 			return o, err
 		}
-		var matches bool
-		err = s.DB.QueryRowContext(ctx, `SELECT t.order_id,t.quantity,t.amount_cents,
-(t.quantity=i.quantity AND t.amount_cents=i.quantity::bigint*i.unit_cents AND t.item=i.item AND t.color=i.color)
-FROM public.broker_simulated_orders t JOIN public.broker_dispatch d USING(action_id) JOIN public.broker_inputs i ON i.id=d.input_id
-WHERE t.action_id=$1 AND i.id=$2`, snap.ActionID, v.id).Scan(&o.readback.RecordID, &o.readback.Quantity, &o.readback.AmountCents, &matches)
-		if err == nil && !matches {
-			err = errors.New("simulated order did not match approved quote")
-		}
-		return o, err
+		return s.readOrder(ctx, snap.ActionID, v.id)
 	case "kb.read", "model.generate":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
@@ -80,6 +84,10 @@ WHERE t.action_id=$1 AND i.id=$2`, snap.ActionID, v.id).Scan(&o.readback.RecordI
 		}
 		job, err := s.Gateway.Submit(ctx, providers.Request{RequestID: string(snap.ActionID), RunID: string(snap.Action.RunID), ProjectID: string(snap.Scope.Project), AgentID: string(snap.Scope.Actor), Provider: "codex", Purpose: "model", Model: string(snap.ModelAlias), Prompt: content, TimeoutSeconds: 60})
 		if err != nil {
+			var problem *providers.Problem
+			if errors.As(err, &problem) && problem.HTTP == 429 && problem.Code == "quota_exhausted" {
+				return o, quota.ErrExhausted
+			}
 			return o, err
 		}
 		_, err = s.DB.ExecContext(ctx, "UPDATE public.broker_dispatch SET external_ref=$2 WHERE action_id=$1", snap.ActionID, job.ID)
@@ -110,4 +118,19 @@ WHERE t.action_id=$1 AND i.id=$2`, snap.ActionID, v.id).Scan(&o.readback.RecordI
 	default:
 		return o, sql.ErrNoRows
 	}
+}
+
+func (s Service) readOrder(ctx context.Context, id, input c.UUID) (observation, error) {
+	var o observation
+	o.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back"}
+	var err error
+	var matches bool
+	err = s.DB.QueryRowContext(ctx, `SELECT t.order_id,t.quantity,t.amount_cents,
+(t.quantity=i.quantity AND t.amount_cents=i.quantity::bigint*i.unit_cents AND t.item=i.item AND t.color=i.color)
+FROM public.broker_simulated_orders t JOIN public.broker_dispatch d USING(action_id) JOIN public.broker_inputs i ON i.id=d.input_id
+WHERE t.action_id=$1 AND i.id=$2`, id, input).Scan(&o.readback.RecordID, &o.readback.Quantity, &o.readback.AmountCents, &matches)
+	if err == nil && !matches {
+		err = errors.New("simulated order did not match approved quote")
+	}
+	return o, err
 }

@@ -20,7 +20,7 @@ func provision(ctx context.Context, db *sql.DB, operation string, input io.Reade
 		return errors.New("invalid quota configuration input")
 	}
 	var request struct {
-		Scope quota.Scope  `json:"scope"`
+		Scope  quota.Scope  `json:"scope"`
 		Limits quota.Limits `json:"limits"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))

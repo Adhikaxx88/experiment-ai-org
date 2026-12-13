@@ -113,3 +113,16 @@ jobs:
           python-version: '3.12'
       - name: T09 IAM acceptance with disposable PostgreSQL, no provider
         run: python scripts/check_t09.py
+
+  broker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Runtime Broker PostgreSQL and protected action acceptance
+        run: python scripts/check_t10.py

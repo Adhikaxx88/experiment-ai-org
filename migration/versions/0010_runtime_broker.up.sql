@@ -1,4 +1,10 @@
 -- Only trusted operators create immutable inputs. A new quote needs new references.
+CREATE TABLE public.broker_adapters (
+    project_id uuid NOT NULL, tool text NOT NULL, version bigint NOT NULL,
+    operation text NOT NULL CHECK (operation IN ('order.create','model.generate','kb.read')),
+    PRIMARY KEY(project_id,tool,version),
+    FOREIGN KEY(project_id,tool,version) REFERENCES public.iam_tools(project_id,tool_id,version)
+);
 CREATE TABLE public.broker_inputs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id uuid NOT NULL, run_id uuid NOT NULL,
@@ -17,6 +23,8 @@ CREATE TABLE public.broker_inputs (
 );
 CREATE FUNCTION public.broker_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'immutable broker record'; END $$;
+CREATE TRIGGER immutable_broker_adapter BEFORE UPDATE OR DELETE ON public.broker_adapters
+    FOR EACH ROW EXECUTE FUNCTION public.broker_immutable();
 CREATE TRIGGER immutable_broker_input BEFORE UPDATE OR DELETE ON public.broker_inputs
     FOR EACH ROW EXECUTE FUNCTION public.broker_immutable();
 
@@ -26,7 +34,8 @@ CREATE TABLE public.broker_dispatch (
     amount_cents bigint NOT NULL CHECK (amount_cents>=0),
     receipt_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
     external_ref text,
-    state text NOT NULL CHECK (state IN ('STARTED','COMPLETED','NEEDS_REVIEW')),
+    model_alias text NOT NULL,
+    state text NOT NULL CHECK (state IN ('STARTED','COMPLETED','NEEDS_REVIEW','QUOTA_EXHAUSTED')),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     FOREIGN KEY(project_id,run_id,action_id) REFERENCES public.action_requests(project_id,run_id,id)
 );

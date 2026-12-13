@@ -118,6 +118,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch res.State {
 	case "WAITING_APPROVAL":
 		w.WriteHeader(202)
+	case "QUOTA_EXHAUSTED":
+		w.WriteHeader(429)
 	case "DENY":
 		w.WriteHeader(403)
 	case "NEEDS_REVIEW":

@@ -44,15 +44,16 @@ type lookup interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func input(ctx context.Context, db lookup, project c.UUID, a c.ActionRequest) (asset, error) {
+func input(ctx context.Context, db lookup, project c.UUID, a c.ActionRequest, version int64) (asset, error) {
 	refs := make([]string, len(a.Args.InputRefs))
 	for i, r := range a.Args.InputRefs {
 		refs[i] = string(r)
 	}
 	var v asset
-	err := db.QueryRowContext(ctx, `SELECT id,operation,quantity::bigint*unit_cents FROM public.broker_inputs
-WHERE project_id=$1 AND run_id=$2 AND tool=$3 AND resource=$4 AND refs=$5 AND expires_at>clock_timestamp()`,
-		project, a.RunID, a.Tool, a.Resource, pq.Array(refs)).Scan(&v.id, &v.operation, &v.amount)
+	err := db.QueryRowContext(ctx, `SELECT id,operation,quantity::bigint*unit_cents FROM public.broker_inputs i
+WHERE project_id=$1 AND run_id=$2 AND tool=$3 AND resource=$4 AND refs=$5 AND expires_at>clock_timestamp()
+AND EXISTS(SELECT FROM public.broker_adapters a WHERE a.project_id=i.project_id AND a.tool=i.tool AND a.version=$6 AND a.operation=i.operation)`,
+		project, a.RunID, a.Tool, a.Resource, pq.Array(refs), version).Scan(&v.id, &v.operation, &v.amount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return v, identity.ErrDenied
 	}
@@ -93,7 +94,21 @@ func (s Service) evaluate(ctx context.Context, snap registry.Snapshot, in identi
 	if e != nil {
 		return c.Decision{}, e
 	}
-	return identity.Evaluate(s.IAM.Policy, snap, in, digest)
+	decision, err := identity.Evaluate(s.IAM.Policy, snap, in, digest)
+	if err != nil {
+		return decision, err
+	}
+	for _, obligation := range decision.Obligations {
+		switch obligation {
+		case "record_evidence", "verify_receipt", "receipt", "qualified_approval":
+		default:
+			decision.Verdict = c.VerdictDeny
+			decision.Reason = "unsupported_policy_obligation"
+			decision.Obligations = []c.Key{"record_evidence"}
+			return decision, nil
+		}
+	}
+	return decision, nil
 }
 
 func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c.UUID, versions registry.Versions, raw []byte) (Result, error) {
@@ -118,6 +133,13 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 		return existing, err
 	}
 	// A pending hold survives a restart. Only its actor can see this minimal state.
+	expired, err := s.expire(ctx, claims.Project, action.RunID, id)
+	if err != nil {
+		return empty, err
+	}
+	if expired {
+		return Result{Action: id, State: "DENY"}, nil
+	}
 	var waiting bool
 	if err = s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.approvals WHERE action_id=$1 AND status='HOLD' AND expires_at>clock_timestamp())`, id).Scan(&waiting); err != nil {
 		return empty, err
@@ -125,7 +147,7 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 	if waiting {
 		return Result{Action: id, State: "WAITING_APPROVAL"}, nil
 	}
-	v, err := input(ctx, s.DB, claims.Project, action)
+	v, err := input(ctx, s.DB, claims.Project, action, versions.Tool)
 	if err != nil {
 		return empty, err
 	}
@@ -205,7 +227,7 @@ WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' FOR UPDATE OF r,c`, sna
 	if err != nil {
 		return "", err
 	}
-	fresh, err := input(ctx, tx, snap.Scope.Project, snap.Action)
+	fresh, err := input(ctx, tx, snap.Scope.Project, snap.Action, snap.Versions.Tool)
 	if err != nil || fresh != v {
 		return "", identity.ErrDenied
 	}
@@ -238,8 +260,8 @@ WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' FOR UPDATE OF r,c`, sna
 		return "", err
 	}
 	var receipt c.UUID
-	err = tx.QueryRowContext(ctx, `INSERT INTO public.broker_dispatch(action_id,project_id,run_id,input_id,amount_cents,state)
-VALUES($1,$2,$3,$4,$5,'STARTED') RETURNING receipt_id`, a.ID, p.Project, a.Run, v.id, v.amount).Scan(&receipt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO public.broker_dispatch(action_id,project_id,run_id,input_id,amount_cents,model_alias,state)
+VALUES($1,$2,$3,$4,$5,$6,'STARTED') RETURNING receipt_id`, a.ID, p.Project, a.Run, v.id, v.amount, snap.ModelAlias).Scan(&receipt)
 	if err != nil {
 		return "", err
 	}
@@ -259,4 +281,37 @@ func httpStatus(err error) int {
 	default:
 		return http.StatusServiceUnavailable
 	}
+}
+
+func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, error) {
+	var due bool
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.approvals WHERE action_id=$1 AND status='HOLD' AND expires_at<=clock_timestamp())`, id).Scan(&due)
+	if err != nil || !due {
+		return false, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var state string
+	err = tx.QueryRowContext(ctx, `SELECT r.status FROM public.runs r JOIN public.cases c ON c.run_id=r.id AND c.project_id=r.project_id WHERE r.id=$1 AND r.project_id=$2 FOR UPDATE OF r,c`, run, project).Scan(&state)
+	if err != nil || state != "waiting_approval" {
+		return false, err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE public.approvals SET status='EXPIRED' WHERE project_id=$1 AND run_id=$2 AND action_id=$3 AND status='HOLD' AND expires_at<=clock_timestamp()`, project, run, id)
+	if err != nil {
+		return false, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil || count != 1 {
+		return false, err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE public.runs SET status='failed',finished_at=clock_timestamp() WHERE id=$1 AND project_id=$2", run, project); err != nil {
+		return false, err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE public.cases SET state_version=state_version+1 WHERE run_id=$1 AND project_id=$2", run, project); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }
