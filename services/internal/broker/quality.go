@@ -1,0 +1,80 @@
+package broker
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/registry"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
+)
+
+type qualityInput struct {
+	Candidate    c.UUID `json:"candidate"`
+	Verification c.UUID `json:"verification"`
+	Digest       string `json:"sha256"`
+	Destination  c.Key  `json:"destination"`
+}
+
+func (s Service) quality(ctx context.Context, snap registry.Snapshot, op, content string) (observation, error) {
+	var obs observation
+	var in qualityInput
+	if decodeMessage(content, &in) != nil {
+		return obs, c.ErrInvalid
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
+	if err != nil {
+		return obs, err
+	}
+	defer tx.Rollback()
+	if op == "quality.verify" {
+		if !validMessageID(in.Candidate) || in.Verification != "" || in.Destination != "" {
+			return obs, c.ErrInvalid
+		}
+		var artifact, digest, input, operation string
+		err = tx.QueryRowContext(ctx, `SELECT a.content,a.sha256,i.content,i.operation FROM public.quality_artifacts a JOIN public.broker_dispatch d USING(action_id)
+ JOIN public.action_requests q ON q.id=d.action_id JOIN public.broker_inputs i ON i.id=d.input_id JOIN public.receipts r ON r.action_id=d.action_id
+ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3 AND q.actor<>$4 AND d.state='COMPLETED' AND q.task_id=$5`, snap.Scope.Project, snap.Action.RunID, in.Candidate, snap.Scope.Actor, snap.Action.TaskID).Scan(&artifact, &digest, &input, &operation)
+		if err != nil {
+			return obs, err
+		}
+		verdict, reason := "EVALUATOR_ERROR", "unsupported_domain"
+		for _, pack := range sandbox.Manifests() {
+			if operation == "sandbox."+pack.Tool {
+				verdict, reason = "VERIFIED", "domain_readback"
+				if in.Digest != digest || fmt.Sprintf("%x", sha256.Sum256([]byte(artifact))) != digest || sandboxrunner.Verify(pack.DomainID, pack.Tool, input, artifact) != nil {
+					verdict, reason = "REJECTED", "artifact_mismatch"
+				}
+				break
+			}
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO public.quality_verdicts(action_id,candidate,sha256,outcome,evaluator,reason) VALUES($1,$2,$3,$4,$5,$6)", snap.ActionID, in.Candidate, digest, verdict, snap.Scope.Actor, reason)
+		if err != nil {
+			return obs, err
+		}
+		b, _ := json.Marshal(map[string]string{"verdict": verdict, "reason": reason, "sha256": digest})
+		obs.output = string(b)
+	} else {
+		dest, _ := json.Marshal(in.Destination)
+		if !validMessageID(in.Verification) || in.Candidate != "" || c.Validate("Key", dest) != nil {
+			return obs, c.ErrInvalid
+		}
+		err = tx.QueryRowContext(ctx, `INSERT INTO public.quality_releases(action_id,verification,project_id,run_id,destination,sha256,content)
+ SELECT $1,v.action_id,d.project_id,d.run_id,$2,v.sha256,a.content FROM public.quality_verdicts v JOIN public.quality_artifacts a ON a.action_id=v.candidate
+ JOIN public.broker_dispatch d ON d.action_id=v.action_id JOIN public.receipts r ON r.action_id=v.action_id JOIN public.action_requests q ON q.id=v.action_id
+ WHERE v.action_id=$3 AND d.project_id=$4 AND d.run_id=$5 AND q.task_id=$6 AND d.state='COMPLETED' AND v.outcome='VERIFIED' AND a.sha256=v.sha256 AND v.sha256=$7
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id IN(v.action_id,v.candidate))
+ RETURNING sha256`, snap.ActionID, in.Destination, in.Verification, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, in.Digest).Scan(&obs.output)
+		if err != nil {
+			return obs, errors.Join(errors.New("release held"), err)
+		}
+	}
+	obs.readback.Status = "VERIFIED"
+	obs.readback.Source = "read_back"
+	obs.readback.RecordID = snap.ActionID
+	return obs, tx.Commit()
+}

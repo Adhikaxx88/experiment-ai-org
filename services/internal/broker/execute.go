@@ -2,9 +2,11 @@ package broker
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
 	"time"
 
@@ -74,11 +76,14 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)
-	case "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
+	case "quality.verify", "quality.release", "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
 		if err != nil {
 			return o, err
+		}
+		if v.operation == "quality.verify" || v.operation == "quality.release" {
+			return s.quality(ctx, snap, v.operation, content)
 		}
 		if v.operation == "message.send" || v.operation == "message.ack" {
 			return s.communicate(ctx, snap, v.operation, content)
@@ -87,6 +92,9 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			for _, pack := range sandbox.Manifests() {
 				if v.operation == "sandbox."+pack.Tool {
 					o.output, err = s.Sandbox.Run(ctx, pack.DomainID, pack.Tool, content)
+					if err == nil {
+						_, err = s.DB.ExecContext(ctx, "INSERT INTO public.quality_artifacts(action_id,content,sha256) VALUES($1,$2,$3)", snap.ActionID, o.output, fmt.Sprintf("%x", sha256.Sum256([]byte(o.output))))
+					}
 					return o, err
 				}
 			}

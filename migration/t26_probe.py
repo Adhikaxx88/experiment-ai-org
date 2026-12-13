@@ -1,4 +1,4 @@
-"""Isolated PostgreSQL acceptance for revision 0013."""
+"""Isolated PostgreSQL acceptance for revision 0014."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -178,7 +178,7 @@ def successful(name, adoption=None):
         if name == "empty":
             boundary_cases(db)
     park_database(name)
-    print(f"{name}: head 0013, replay and two healthy agent restarts, row and OID parity", flush=True)
+    print(f"{name}: head 0014, replay and two healthy agent restarts, row and OID parity", flush=True)
 
 
 def incompatible():
@@ -464,7 +464,7 @@ def boundary_cases(db):
 
 def main():
     config = Config(str(Path(__file__).with_name("alembic.ini")))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0013"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0014"]
     with connect("litellm", admin=True) as native:
         native.execute('CREATE TABLE "LiteLLM_SpendLogs" (request_id text PRIMARY KEY, spend numeric)')
         native.execute('INSERT INTO "LiteLLM_SpendLogs" VALUES (\'native-only\',.123)')

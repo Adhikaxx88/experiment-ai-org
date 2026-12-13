@@ -7,7 +7,8 @@ import (
 	"strconv"
 )
 
-func verify(domain, tool, input, output string) error {
+// Verify checks an artifact against the original domain input.
+func Verify(domain, tool, input, output string) error {
 	invalid := errors.New("sandbox domain verification failed")
 	switch {
 	case domain == "simulated-business" && tool == "quote":
