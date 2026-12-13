@@ -73,6 +73,10 @@ type fixture struct {
 
 func setup(t *testing.T, amount int64) fixture { return setupOperation(t, amount, "order.create") }
 func setupOperation(t *testing.T, amount int64, operation string) fixture {
+	monitoredModel := operation == "monitored_model"
+	if monitoredModel {
+		operation = "model.generate"
+	}
 	qualityCase := operation == "quality"
 	messaging := operation == "communication"
 	if messaging {
@@ -131,6 +135,9 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	t.Setenv("NUSA_ARTIFACT_DIR", dir)
 	path := filepath.Join(dir, "policy.json")
 	policyJSON := strings.ReplaceAll(fixturePolicy, "create_order", string(tool))
+	if monitoredModel {
+		policyJSON = strings.ReplaceAll(policyJSON, `"decision":"ALLOW"`, `"decision":"REQUIRE_APPROVAL"`)
+	}
 	if messaging || qualityCase {
 		var cfg map[string]any
 		must(t, json.Unmarshal([]byte(policyJSON), &cfg))

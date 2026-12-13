@@ -68,6 +68,10 @@ func single(h http.Header, key string) string {
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
+	if (r.URL.Path == "/internal/v1/heartbeat" || r.URL.Path == "/internal/v1/cancel-task") && r.URL.RawQuery == "" {
+		s.controlSignal(w, r)
+		return
+	}
 	if r.URL.Path != "/internal/v1/actions" || r.URL.RawQuery != "" {
 		http.NotFound(w, r)
 		return

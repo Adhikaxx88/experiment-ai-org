@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 from worker.orchestrator.checkpoint import Checkpoint
-from worker.orchestrator.dispatch import BoundAction, run_wave
+from worker.orchestrator.dispatch import BoundAction, report_liveness, run_wave
 from worker.orchestrator.planner import compile_planner, submit_model_action
 from worker.orchestrator.task_plan import Agent, Plan
 
@@ -26,7 +26,9 @@ def run_case(binding: dict, checkpoint: Checkpoint, address: str):
         action = entry["action"]
         if action["run_id"] != str(run_id):
             raise ValueError("planner action belongs to another run")
-        return submit_model_action(address, headers(entry), action)
+        auth_headers = headers(entry)
+        with report_liveness(address, auth_headers, action, lambda: checkpoint.cancelled(run)):
+            return submit_model_action(address, auth_headers, action)
 
     if not checkpoint.installed(run):
         state = compile_planner(propose).invoke({

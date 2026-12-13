@@ -41,6 +41,10 @@ func (s Service) perform(ctx context.Context, snap registry.Snapshot, v asset, c
 		// Without proof of cleanup or effect, keep dispatched quota charged and active.
 		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, err
 	}
+	var incident bool
+	if err = s.DB.QueryRowContext(final, "SELECT EXISTS(SELECT FROM public.watchdog_incidents WHERE action_id=$1 AND state<>'RECONCILED')", a.ID).Scan(&incident); err != nil || incident {
+		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, ErrUncertain
+	}
 	return s.finish(final, p, a, receipt, claim, obs)
 }
 

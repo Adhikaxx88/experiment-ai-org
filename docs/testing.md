@@ -210,3 +210,11 @@ Jalankan `python scripts/check_t10.py` untuk acceptance Broker dengan PostgreSQL
 Worker menjalankan `python -m worker.release.quality_cli --bindings /binding/quality --tier small` pada image orchestrator. File binding untuk tiap tahap memakai nama seperti `small-1-candidate.json`, `small-1-verify.json` dan `small-1-release.json`. Format tiap file mengikuti binding aksi Broker T12. Input immutable dari operator mengikat verifikasi ke candidate dan digest, serta release ke verification dan tujuan. Tahap dengan binding yang belum tersedia menghasilkan WAITING_BINDING. Setelah binding tersedia, jalankan kembali dengan idempotency key yang sama. Revisi kualitas dibatasi satu per tier. Penolakan policy, kuota dan outcome yang belum pasti menghentikan loop.
 
 Uji antrean Git dan konflik memakai repository disposable melalui `python -m unittest merge.test_t15 merge.test_t19` di checkout dengan riwayat lengkap. Hanya target simulasi yang digunakan.
+
+## T15 · Watchdog dan recovery
+
+`python scripts/check_t10.py` menjalankan pengujian PostgreSQL dan Gateway dengan proses CLI palsu. `TestWatchdogTerminatesBoundProcess` menguji empat penyebab penghentian, memeriksa PID sesudah terminasi, dan mengulang inspeksi dengan supervisor baru. Watchdog menyimpan cause, waktu, status dan jadwal inspeksi berikutnya di `watchdog_incidents`.
+
+Tambahkan `-f compose.watchdog.yaml` ke stack offline Broker yang telah diprovisi. Watchdog menjalankan `/service watchdog` sebagai proses terpisah, membaca token service Gateway dari secret yang ditentukan operator. Untuk workload CLI, Gateway dan watchdog harus memakai service token sintetis yang sama pada stack offline. Worker mengirim heartbeat dan sinyal pembatalan bertanda identitas ke Broker. Batas stall default 30 detik dan batas dispatch maksimal 75 detik, atau lebih awal bila deadline kuota tercapai.
+
+Incident menahan dispatch selanjutnya. Saat receipt atau referensi job hilang, gunakan mode `/service reconcile PROJECT_UUID RUN_UUID ACTION_UUID` pada Broker. Hanya hasil dengan bukti aktual dapat direkonsiliasi. Jalankan kembali worker dengan checkpoint T12 semula untuk membaca progress. Status NEEDS_REVIEW memerlukan pemeriksaan hasil dan tidak menjalankan ulang aksi.

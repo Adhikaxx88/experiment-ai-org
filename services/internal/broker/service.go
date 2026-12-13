@@ -238,7 +238,7 @@ func (s Service) admit(ctx context.Context, assertion identity.Secret, in identi
 	defer tx.Rollback()
 	var one int
 	err = tx.QueryRowContext(ctx, `SELECT 1 FROM public.runs r JOIN public.cases c ON c.project_id=r.project_id AND c.run_id=r.id
-WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' FOR UPDATE OF r,c`, snap.Scope.Project, snap.Action.RunID).Scan(&one)
+WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND NOT EXISTS(SELECT FROM public.watchdog_incidents w JOIN public.broker_dispatch prior USING(action_id) WHERE prior.project_id=r.project_id AND prior.run_id=r.id AND w.state<>'RECONCILED') FOR UPDATE OF r,c`, snap.Scope.Project, snap.Action.RunID).Scan(&one)
 	if err != nil {
 		return "", err
 	}

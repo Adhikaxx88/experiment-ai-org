@@ -4,6 +4,7 @@ WORKDIR /src
 COPY services/go.mod services/go.sum ./
 RUN go mod download
 COPY services/cmd/subscription-gateway ./cmd/subscription-gateway
+COPY services/cmd/broker ./cmd/broker
 COPY services/cmd/domain-guest ./cmd/domain-guest
 COPY services/internal ./internal
 RUN CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -trimpath -o /service ./cmd/subscription-gateway

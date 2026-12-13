@@ -127,6 +127,11 @@ class Checkpoint:
                           (str(run), str(task_id), str(run))).rowcount != 1:
                 raise ValueError("task is not waiting for approval")
 
+    def cancelled(self, run: UUID) -> bool:
+        with self.transaction() as db:
+            row = db.execute("SELECT cancelled FROM plans WHERE run=?", (str(run),)).fetchone()
+            return bool(row and row[0])
+
     def cancel(self, run: UUID):
         with self.transaction() as db:
             db.execute("UPDATE plans SET cancelled=1 WHERE run=?", (str(run),))
