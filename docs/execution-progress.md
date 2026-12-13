@@ -4,6 +4,8 @@
 
 T22 on feature/T22-evaluation-framework starts from T21 merge b3405fab9370568985a17d399cb159dd4717007e. [PR #34](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/34) passed native CI 49104153606 and regression CI 49104153605 on 26a97157f82e175ae3a01f929eeec36f782f8f1c; the merge tree is identical. Manual checks remain in the shared checklist. Next task is T23 after verified T22 merge.
 
+[Implementation PR #35](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/35) added the evaluation contract, CLI and hosted export test. Local CLI tests at 6d93c1fb11a8207ebdac2642ee357a0e7e262d5b passed four adapter shapes, JSON/CSV round trips, unknown fields, partial coverage and duplicate rejection. The actual native AgentDojo archive pair independently produced one valid record with both evidence references. Resume by verifying the final PR head and all CI jobs before merge. No new owner manual step.
+
 ## T22 design and reuse
 
 Read outputs from the four existing native evaluators. Preserve the complete native payload and metric names in a per-case record. Attach execution metadata, governance decisions and evidence from the submitting run. Group coverage by benchmark and configuration, reject duplicate trial identities, preserve unknown usage and violations, and export lossless structured CSV fields alongside JSON. No cross-benchmark score is computed.
