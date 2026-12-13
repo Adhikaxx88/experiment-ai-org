@@ -73,6 +73,10 @@ type fixture struct {
 
 func setup(t *testing.T, amount int64) fixture { return setupOperation(t, amount, "order.create") }
 func setupOperation(t *testing.T, amount int64, operation string) fixture {
+	return setupCase(t, amount, operation, nil)
+}
+
+func setupCase(t *testing.T, amount int64, operation string, intake func(*sql.DB, *Service, c.Case) c.UUID) fixture {
 	payments := operation == "crm-payments"
 	if payments {
 		operation = "crm.native"
@@ -196,8 +200,13 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	ctx := context.Background()
 	st := store.Store{DB: db}
 	cs := c.Case{SchemaVersion: "1.0", CaseID: "procurement", Goal: "Order furniture", Domain: "business", Owner: "owner", Risk: c.RiskConsequential, Scope: c.Scope{Project: project, Resources: []c.Key{resource}}, InputRefs: []c.Key{"quote"}, Limits: c.Limits{BusinessCents: 100000, MaxRequests: 10}, SuccessCriteria: []c.Text{"verify persisted order"}, Evidence: []c.Key{"receipt"}}
-	run, e := st.CreateRun(ctx, store.Principal{Project: project, Actor: "owner"}, "create", "fixture", wire(t, cs))
-	must(t, e)
+	var run c.UUID
+	if intake == nil {
+		run, e = st.CreateRun(ctx, store.Principal{Project: project, Actor: "owner"}, "create", "fixture", wire(t, cs))
+		must(t, e)
+	} else {
+		run = intake(db, s, cs)
+	}
 	current, e := st.Run(ctx, project, run)
 	must(t, e)
 	must(t, st.Transition(ctx, project, run, current.StateVersion, c.RunStatusRunning))
