@@ -26,7 +26,7 @@ func planID(run c.UUID, key string) c.UUID {
 	return c.UUID(fmt.Sprintf("%x-%x-%x-%x-%x", sum[:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16]))
 }
 
-func (s Service) registerPlan(ctx context.Context, project, run c.UUID, output string) error {
+func (s Service) registerPlan(ctx context.Context, project, run, action c.UUID, output string) error {
 	var plan struct {
 		Tasks []struct {
 			Key        string
@@ -120,6 +120,13 @@ func (s Service) registerPlan(ctx context.Context, project, run c.UUID, output s
 				return err
 			}
 		}
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO public.planner_outputs(action_id,plan) VALUES($1,$2) ON CONFLICT DO NOTHING", action, output); err != nil {
+		return err
+	}
+	var same bool
+	if err = tx.QueryRowContext(ctx, "SELECT plan=$2 FROM public.planner_outputs WHERE action_id=$1", action, output).Scan(&same); err != nil || !same {
+		return errors.New("plan checkpoint mismatch")
 	}
 	return tx.Commit()
 }

@@ -141,7 +141,7 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, errors.New("gateway outcome requires review")
 		}
 		if v.operation == "model.plan" {
-			if err := s.registerPlan(ctx, snap.Scope.Project, snap.Action.RunID, job.Output.OutputText); err != nil {
+			if err := s.registerPlan(ctx, snap.Scope.Project, snap.Action.RunID, snap.ActionID, job.Output.OutputText); err != nil {
 				return o, err
 			}
 		}

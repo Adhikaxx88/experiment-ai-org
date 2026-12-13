@@ -49,7 +49,7 @@ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3`, project, run, id).Sca
 			return Result{}, ErrUncertain
 		}
 		if operation == "model.plan" {
-			if err := s.registerPlan(ctx, project, run, j.Output.OutputText); err != nil {
+			if err := s.registerPlan(ctx, project, run, id, j.Output.OutputText); err != nil {
 				return Result{}, ErrUncertain
 			}
 		}

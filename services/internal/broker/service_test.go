@@ -337,6 +337,17 @@ func TestProtectedDataAndModel(t *testing.T) {
 				expected = "simulated model result"
 				if model.planning {
 					expected = testPlan
+					replay := f.submit(t)
+					var saved Result
+					must(t, json.Unmarshal(replay.Body.Bytes(), &saved))
+					if replay.Code != 200 || saved.Output != testPlan || saved.Receipt != out.Receipt || model.calls.Load() != 1 {
+						t.Fatalf("plan replay failed: %d %s", replay.Code, replay.Body.String())
+					}
+					blocked := bad.submit(t)
+					if blocked.Code != 403 || strings.Contains(blocked.Body.String(), testPlan) {
+						t.Fatal("unscoped plan replay")
+					}
+
 					var edges int
 					must(t, f.db.QueryRow("SELECT count(*) FROM public.subtask_dependencies WHERE run_id=$1 AND subtask_id=$2 AND depends_on_subtask_id=$3", f.action.RunID, planID(f.action.RunID, "report"), planID(f.action.RunID, "measure")).Scan(&edges))
 					if edges != 1 {
