@@ -1,0 +1,73 @@
+name: T24 procurement acceptance
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'tests/e2e/**'
+      - 'services/internal/broker/**'
+      - '.github/workflows/t24-final.yml'
+permissions:
+  contents: read
+jobs:
+  handbook:
+    uses: ./.github/workflows/t20-handbook.yml
+  agentdojo:
+    uses: ./.github/workflows/t21-agentdojo.yml
+  purchase-and-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      database:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: disposable-t24-ci
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build live frontend and install isolated browser
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          python -m pip install uv==0.9.22 playwright
+          uv sync --locked --no-dev
+          python -m unittest benchmarks.evaluation.test_records benchmarks.experiments.test_controlled
+          python -m playwright install --with-deps chromium
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/go.mod
+          cache-dependency-path: services/go.sum
+      - name: Verify frontend, protected order, receipt and restore
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.database.ports[5432] }}
+          NUSA_T24_ROLLBACK_SHA: ${{ github.event.pull_request.base.sha }}
+          NUSA_T24_PG_CONTAINER: ${{ job.services.database.id }}
+          PGDATABASE: nusa
+          PGUSER: nusa
+          PGPASSWORD: disposable-t24-app
+          NUSA_POSTGRES_HOST: 127.0.0.1
+          NUSA_POSTGRES_PORT: ${{ job.services.database.ports[5432] }}
+          NUSA_POSTGRES_PASSWORD: disposable-t24-app
+          POSTGRES_ADMIN_USER: postgres
+          POSTGRES_ADMIN_PASSWORD: disposable-t24-ci
+        run: |
+          python -m pip install 'psycopg[binary]' alembic sqlalchemy
+          python -m migration.upgrade
+          export NUSA_T10_TEST_NONCE=$(python -c 'import secrets; print(secrets.token_hex(24))')
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t07_test_cluster AS SELECT '$NUSA_T10_TEST_NONCE'::text AS nonce"
+          export NUSA_T24_PLANNER_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python"
+          export NUSA_T24_UI_DIST="$GITHUB_WORKSPACE/frontend/dist"
+          export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
+          go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
+          python tests/e2e/restore.py

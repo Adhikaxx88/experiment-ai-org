@@ -152,3 +152,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T20 | T20-M01 | Pemisahan volume operator | Periksa mount workspace pada deployment lokal sesuai docs/testing.md. | Volume worker tidak memuat rubric atau verifier, dan hanya evaluator dapat membaca data acuan. | | PENDING MANUAL VERIFICATION | |
+
+## T24 · Penerimaan pemilik
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T24 | T24-M01 | Penerimaan release candidate | Dari checkout bersih kandidat, ikuti runbook T24 di deployment.md. Periksa evidence pembelian, isolasi worker, restore, rollback dan seluruh baris checklist sebelumnya. Catat hasil dan SHA. | Pembelian simulasi hanya berjalan setelah approval, satu receipt dapat diaudit dan evidence hasil restore cocok. Owner memutuskan release setelah seluruh required gate terpenuhi. | | PENDING MANUAL VERIFICATION | |

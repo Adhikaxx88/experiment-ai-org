@@ -2,6 +2,16 @@
 
 ## Current task
 
+T24 integration and release acceptance on feature/T24-final-acceptance. T23 [PR #36](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/36) merged at 1a4b61ba68701cdda076391d755654d825162700 after seven jobs passed on 7aee833146983514d137b85b9a92e7e262b07eae in runs 49107445170 and 49107445150. Merge tree matched. Live experimental trials remain zero.
+
+[PR #37](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/37) links the actual purchase to a persistent worker checkpoint, public approval, audit and browser evidence. The isolated local run recorded zero effects before approval and verified exactly one order and receipt after replay. The restore drill independently validated the source tree, order, receipt and artifact checksum in clean destinations. Hosted browser gates and the protected merge must be verified on the final PR head. Main release remains blocked by manual acceptance and live benchmark requirements. For the release inventory see [testing](testing.md), [experiment coverage](evaluation.md), [runbook](deployment.md) and [manual checks](manual-verification.md).
+
+## T24 design and reuse
+
+Verify the buyer workflow through the public case and human approval APIs, the protected Broker and persistent read-back. Reuse the existing quote, identity, policy, task and quota setup in an isolated database. Exercise duplicate delivery and restore Git, persistent data and the evidence artifact in clean destinations. Keep frontend coverage and same-run evidence distinct. Record owner-only release gates in the central checklist.
+
+## T23 implementation
+
 T23 experimental analysis on feature/T23-experimental-analysis. T22 [PR #35](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/35) merged at 68d2b98709f03be6b4bf094c9c23609a4534dbb9. Seven jobs passed on a0d8f0950be271a4108247449aa1c482de9b9532 in runs 49105524074 and 49105524024. Merged tree matched. Manual gates remain in the shared checklist. Next T24 after T23 merge.
 
 [PR #36](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/36) adds a locked four-arm schedule, offline analysis, tests and the reproducibility report. Four local tests passed at 4787a566c8dda9b129df1a32a1641a9f0f47ca4e. 60 trials scheduled, zero actual trials, no measured treatment effect. Resume from current-head CI and release readiness gates. Live model selection and live experiment remain pending.

@@ -1,5 +1,6 @@
 name: T20 native Handbook sample
 on:
+  workflow_call:
   pull_request:
     branches: [develop]
     paths:

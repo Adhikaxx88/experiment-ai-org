@@ -252,3 +252,22 @@ The public integration uses Surge AI revision `374bc876ba008169e0dc30c1a751859d5
 Use `python -m benchmarks.handbook.adapter --help` for authenticated case submission, SOP staging, receipt-bound KB ingestion or scoped retrieval. The operator supplies a reviewed IAM binding, delegated run, resource and permitted document. For offline verification supply a manifest with task, pinned revision, final snapshot path and local verifier image ID. Save stdout from `verify-snapshot` to retain native reward, strict pass, individual rubric outcomes, evaluator errors and protected-state comparisons. This export identifies its source as an offline snapshot.
 
 The owner approved the public Crestwood HR case for T20 acceptance. The original exit-interview case hr_crestwood_university_d93daa01 (283 to 286 calendar events) remains unverified. For protected office actions add the compose.office.yaml overlay. Trial submission initializes isolated service state. Register the permitted typed office tools with IAM, map them to office.native, and submit actions using the normal Runtime Broker endpoint. The acceptance test checks one permitted event addition, rejected authorization, protected mail/Jira readback, and replay of the same receipt.
+
+## T24 integration and acceptance inventory
+
+| Task | Implemented scope | Evidence location |
+| --- | --- | --- |
+| T00–T03 | Frozen source baseline, Compose isolation, generated contracts, PostgreSQL event store and evidence checksums | [Migration](migration.md), [database](database.md), regression and identity jobs |
+| T04–T06 | Project-scoped REST and SSE, React workspace, subscription gateway and fake CLI tests | [API contract](../contracts/openapi.yaml), frontend browser and gateway jobs |
+| T07–T10 | Quota journal, versioned policy, identity registry and Runtime Broker with payload-bound approval and idempotency | Gateway, identity and Broker jobs, [execution history](execution-progress.md) |
+| T11–T15 | Isolated domain runner, Python planner and durable scheduler, authorized handoffs, independent verification, watchdog and reconciliation | Broker, planner, quality and restart regression tests |
+| T16–T17 | Scoped PostgreSQL/pgvector retrieval, local embedding, deletion and restore, versioned proposal promotion and rollback | Knowledge and governance tests |
+| T18–T21 | Native MARBLE, CRM-Agent-Bench, HANDBOOK.md and AgentDojo adapters | Native jobs and scope notes in [benchmark guide](benchmark.md) and [execution history](execution-progress.md) |
+| T22–T23 | Lossless native JSON/CSV export, matched A–D design and per-metric analysis | [Experiment report](evaluation.md). 60 scheduled observations, zero actual Nusa trials |
+| T24 | Fresh-checkout candidate, browser intake and evidence download, controlled purchase and independent restore | [Acceptance workflow](../.github/workflows/t24-final.yml) and [release runbook](deployment.md) |
+
+The workspace sends a scoped case to the API. The worker builds a plan, checkpoints assignments and submits protected actions to the Go Broker. Identity, active policy, approval and quota guard dispatch. The evidence store publishes receipts and verified read-back; the frontend reads these over authenticated REST and SSE. The API contract enumerates session, case, project, runs/tasks/events/artifacts, claims, heartbeat, cancel, approvals, benchmark results, KB and policy endpoints. Private Broker endpoints remain isolated from the browser.
+
+Database changes through revision 0020 include durable action and approval state, reservations, receipts, task dependencies, communication, watchdog incidents, vector knowledge, policy proposals, CRM ledgers and office state. T21–T24 add no schema migrations. Existing migrations and native metric definitions remain the source for field-level details.
+
+Simulated benchmark coverage includes MARBLE coding and bargaining adapters, an official CRM payment case, the six-event public HANDBOOK HR sample and one matched archived AgentDojo workspace pair. The original HANDBOOK 283-event variant remains unverified. AgentDojo's archived pair had true native utility in both conditions and false targeted success. These observations measure neither live Nusa performance nor general security. Final acceptance requires the [central manual checklist](manual-verification.md) and explicit owner approval for main.
