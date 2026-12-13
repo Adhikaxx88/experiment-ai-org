@@ -2,7 +2,7 @@
 
 package providers
 
-import "errors"
+import ("errors"; "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota")
 
 type journal struct{}
 
@@ -11,3 +11,5 @@ func NewPersistentServer(string, map[string]string, Adapter, string) (*Server, e
 }
 func (*journal) reserve(*entry) error { return errors.New("linux gateway runtime required") }
 func (s *Server) Release() error { return nil }
+
+func (*journal) saveReceipt(*entry, quota.Receipt) error { return errors.New("linux gateway runtime required") }

@@ -80,6 +80,7 @@ type entry struct {
 	cancel  context.CancelFunc
 	started time.Time
 	quotaClaim *quota.Claim
+	recoveredReceipt *quota.Receipt
 }
 type Server struct {
 	mu       sync.Mutex
