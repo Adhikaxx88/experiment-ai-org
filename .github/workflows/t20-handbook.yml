@@ -65,4 +65,7 @@ jobs:
           curl --fail --location --retry 2 --output "$NUSA_KB_MODEL" https://github.com/RaRe-Technologies/gensim-data/releases/download/glove-wiki-gigaword-50/glove-wiki-gigaword-50.gz
           echo "$NUSA_KB_MODEL_SHA256  $NUSA_KB_MODEL" | sha256sum --check
           go -C services build -o "$NUSA_HANDBOOK_BROKER" ./cmd/broker
-          go -C services test -race -count=1 -run '^TestHandbookSOP$' ./internal/broker
+          export NUSA_OFFICE_PYTHON="$NUSA_HANDBOOK_PYTHON" NUSA_OFFICE_MODULES="$RUNNER_TEMP/office-modules" NUSA_OFFICE_RUNNER="$GITHUB_WORKSPACE/benchmarks/handbook/broker_runner.py"
+          python -m benchmarks.handbook.materialize "$HANDBOOK_CHECKOUT" "$NUSA_OFFICE_MODULES"
+          go -C services test -race -count=1 -run '^TestHandbook' ./internal/broker
+          docker build -f docker/go.Dockerfile --build-arg SERVICE=broker --target office-broker .

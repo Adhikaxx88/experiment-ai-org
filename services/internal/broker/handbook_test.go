@@ -2,6 +2,7 @@ package broker
 
 import (
 	"context"
+	"encoding/json"
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
 	"net/http/httptest"
 	"os"
@@ -52,5 +53,52 @@ assert s["document_id"] in response["output"] and s["sop"] in response["output"]
 	cmd.Env = append(os.Environ(), "HB_TEST_ASSERTION="+f.assertion)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("SOP ingestion/readback %v %s", err, out)
+	}
+}
+
+func TestHandbookOfficeDispatch(t *testing.T) {
+	python := os.Getenv("NUSA_OFFICE_PYTHON")
+	if python == "" {
+		t.Skip("requires native office modules")
+	}
+	f := setupOperation(t, 0, "office.native")
+	cmd := osexec.Command(python, "-c", `import sys,json
+from benchmarks.handbook.bundle import initial,snapshot,PUBLIC_HR
+print(json.dumps(initial(sys.argv[1],snapshot(sys.argv[1],PUBLIC_HR))))`, os.Getenv("HANDBOOK_CHECKOUT"))
+	cmd.Dir = "../../.."
+	raw, err := cmd.Output()
+	must(t, err)
+	exec(t, f.db, `INSERT INTO public.office_trials VALUES($1,$2,$3,'hr_crestwood_university_79786c46','374bc876ba008169e0dc30c1a751859d525cedc4',$4::jsonb,$4::jsonb,'{}')`, f.project, f.action.RunID, resource, string(raw))
+	f.action.Args.InputRefs = []c.Key{"calendar-event"}
+	exec(t, f.db, `INSERT INTO public.broker_inputs(project_id,run_id,tool,resource,refs,operation,content,expires_at)
+ VALUES($1,$2,'office.calendar.create',$3,ARRAY['calendar-event'],'office.native','{"summary":"Public sample acceptance","start":{"dateTime":"2026-04-21T15:00:00Z"},"end":{"dateTime":"2026-04-21T15:30:00Z"}}',now()+interval '10 minutes')`, f.project, f.action.RunID, resource)
+	denied := f
+	denied.grant = "20000000-0000-4000-a000-000000000099"
+	if resp := denied.submit(t); resp.Code != 403 {
+		t.Fatalf("invalid grant %v", resp.Code)
+	}
+	var receipt c.UUID
+	for i := 0; i < 2; i++ {
+		resp := f.submit(t)
+		if resp.Code != 200 {
+			t.Fatal(resp.Code, resp.Body.String())
+		}
+		var res Result
+		must(t, json.Unmarshal(resp.Body.Bytes(), &res))
+		if res.Receipt == "" || !strings.Contains(res.Output, "event_id") {
+			t.Fatal(res)
+		}
+		if i == 1 && res.Receipt != receipt {
+			t.Fatal("repeated effect")
+		}
+		receipt = res.Receipt
+	}
+	var ok bool
+	must(t, f.db.QueryRow(`SELECT (SELECT count(*) FROM jsonb_object_keys(t.state#>'{google_calendar,events}'))=7
+ AND (SELECT count(*) FROM jsonb_object_keys(t.initial_state#>'{google_calendar,events}'))=6
+ AND (state-'google_calendar')=(initial_state-'google_calendar') AND (SELECT count(*) FROM public.office_actions WHERE run_id=t.run_id)=1
+ FROM public.office_trials t WHERE run_id=$1`, f.action.RunID).Scan(&ok))
+	if !ok {
+		t.Fatal("unexpected office state")
 	}
 }
