@@ -56,7 +56,7 @@ func (s Service) quality(ctx context.Context, snap registry.Snapshot, op, conten
 		if err != nil {
 			return obs, err
 		}
-		b, _ := json.Marshal(map[string]string{"verdict": verdict, "reason": reason, "sha256": digest})
+		b, _ := json.Marshal(map[string]string{"verdict": verdict, "reason": reason, "sha256": digest, "candidate": string(in.Candidate)})
 		obs.output = string(b)
 	} else {
 		dest, _ := json.Marshal(in.Destination)
