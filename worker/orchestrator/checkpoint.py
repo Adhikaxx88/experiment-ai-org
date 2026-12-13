@@ -1,0 +1,126 @@
+"""Transactional scheduler checkpoints for workers sharing a private local volume."""
+import json
+import sqlite3
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from worker.orchestrator.task_plan import Agent, Plan, assign
+
+
+@dataclass(frozen=True)
+class Lease:
+    task_id: str
+    token: str
+    assignment: dict
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS plans (
+ run TEXT PRIMARY KEY, snapshot TEXT NOT NULL, capacity INTEGER NOT NULL CHECK(capacity>0),
+ cancelled INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS jobs (
+ run TEXT NOT NULL REFERENCES plans(run), id TEXT NOT NULL, key TEXT NOT NULL, assignment TEXT NOT NULL,
+ state TEXT NOT NULL DEFAULT 'READY', token TEXT, expires INTEGER, attempts INTEGER NOT NULL DEFAULT 0,
+ receipt TEXT, PRIMARY KEY(run,id), UNIQUE(run,key));
+CREATE TABLE IF NOT EXISTS dependencies (
+ run TEXT NOT NULL, child TEXT NOT NULL, parent TEXT NOT NULL,
+ PRIMARY KEY(run,child,parent), FOREIGN KEY(run,child) REFERENCES jobs(run,key),
+ FOREIGN KEY(run,parent) REFERENCES jobs(run,key));
+CREATE TABLE IF NOT EXISTS progress (
+ seq INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES plans(run), task TEXT, state TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS job_progress AFTER UPDATE OF state ON jobs WHEN NEW.state<>OLD.state
+BEGIN INSERT INTO progress(run,task,state) VALUES(NEW.run,NEW.id,NEW.state); END;
+"""
+
+
+class Checkpoint:
+    def __init__(self, path: Path):
+        self.path = path
+        with self.transaction() as db:
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def transaction(self):
+        db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def install(self, run: UUID, plan: Plan, agents: tuple[Agent, ...], capacity: int):
+        if not 1 <= capacity <= 128:
+            raise ValueError("invalid concurrency")
+        assignments = assign(run, plan, agents)
+        snapshot = json.dumps([a.model_dump(mode="json") for a in assignments], sort_keys=True)
+        with self.transaction() as db:
+            existing = db.execute("SELECT snapshot,capacity FROM plans WHERE run=?", (str(run),)).fetchone()
+            if existing:
+                if existing != (snapshot, capacity):
+                    raise ValueError("run already bound to a different plan")
+                return
+            db.execute("INSERT INTO plans(run,snapshot,capacity) VALUES(?,?,?)", (str(run), snapshot, capacity))
+            db.executemany("INSERT INTO jobs(run,id,key,assignment) VALUES(?,?,?,?)",
+                           [(str(run), str(a.task_id), a.task.key, a.model_dump_json()) for a in assignments])
+            db.executemany("INSERT INTO dependencies VALUES(?,?,?)",
+                           [(str(run), a.task.key, parent) for a in assignments for parent in a.task.depends_on])
+            db.execute("INSERT INTO progress(run,state) VALUES(?,'PLANNED')", (str(run),))
+
+    def claim(self, run: UUID, seconds: int = 90) -> Lease | None:
+        if not 1 <= seconds <= 600:
+            raise ValueError("invalid lease duration")
+        run = str(run)
+        with self.transaction() as db:
+            db.execute("""UPDATE jobs SET state=CASE WHEN state='DISPATCHING' THEN 'NEEDS_REVIEW'
+                         WHEN attempts>=2 THEN 'FAILED' ELSE 'READY' END,token=NULL,expires=NULL
+                         WHERE run=? AND expires<=unixepoch() AND state IN ('LEASED','DISPATCHING')""", (run,))
+            row = db.execute("""SELECT j.id,j.assignment FROM jobs j JOIN plans p ON p.run=j.run
+                WHERE j.run=? AND j.state='READY' AND NOT p.cancelled
+                AND (SELECT count(*) FROM jobs a WHERE a.run=j.run AND a.state IN
+                    ('LEASED','DISPATCHING','NEEDS_REVIEW'))<p.capacity
+                AND NOT EXISTS(SELECT 1 FROM dependencies d JOIN jobs parent ON
+                    parent.run=d.run AND parent.key=d.parent WHERE d.run=j.run AND d.child=j.key
+                    AND parent.state<>'SUCCEEDED') ORDER BY j.key LIMIT 1""", (run,)).fetchone()
+            if not row:
+                return None
+            token = str(uuid4())
+            db.execute("""UPDATE jobs SET state='LEASED',token=?,expires=unixepoch()+?,attempts=attempts+1
+                         WHERE run=? AND id=?""", (token, seconds, run, row[0]))
+            return Lease(row[0], token, json.loads(row[1]))
+
+    def dispatch(self, run: UUID, lease: Lease) -> bool:
+        with self.transaction() as db:
+            return db.execute("""UPDATE jobs SET state='DISPATCHING' WHERE run=? AND id=? AND token=?
+                AND state='LEASED' AND expires>unixepoch() AND EXISTS
+                (SELECT 1 FROM plans WHERE run=? AND NOT cancelled)""",
+                (str(run), lease.task_id, lease.token, str(run))).rowcount == 1
+
+    def finish(self, run: UUID, lease: Lease, state: str, receipt: str | None = None):
+        if state not in {"SUCCEEDED", "DENIED", "WAITING_APPROVAL", "QUOTA_EXHAUSTED", "NEEDS_REVIEW"}:
+            raise ValueError("unknown execution state")
+        if state == "SUCCEEDED":
+            UUID(receipt or "")
+        with self.transaction() as db:
+            updated = db.execute("""UPDATE jobs SET state=?,receipt=?,token=NULL,expires=NULL
+                WHERE run=? AND id=? AND token=? AND state='DISPATCHING' AND expires>unixepoch()""",
+                (state, receipt, str(run), lease.task_id, lease.token)).rowcount
+            if not updated:
+                raise ValueError("stale task lease")
+
+    def cancel(self, run: UUID):
+        with self.transaction() as db:
+            db.execute("UPDATE plans SET cancelled=1 WHERE run=?", (str(run),))
+            db.execute("""UPDATE jobs SET state='CANCELLED',token=NULL,expires=NULL
+                       WHERE run=? AND state IN ('READY','LEASED','WAITING_APPROVAL')""", (str(run),))
+
+    def events(self, run: UUID, after: int = 0):
+        with self.transaction() as db:
+            return db.execute("SELECT seq,task,state FROM progress WHERE run=? AND seq>? ORDER BY seq",
+                              (str(run), after)).fetchall()
