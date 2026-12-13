@@ -9,7 +9,7 @@
 | Automated tests | [CI 49093733397](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49093733397) passed all six jobs on f3635290ffca1d1304d16ce4ef7200d13d4ade4f. The merge matches the tested tree. |
 | Branch | feature/T19-crm-agent-bench, [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32). Tested implementation through 8b1a0ed3a25db227871f7812de561544e61177d8. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Disposable Broker integration verified a denied cross-account mutation, one successful cart addition on replay and native strict success for the official commerce_cart_004 case under scripted actions. Verify current-head CI and CRM image build. T20 follows verified merge. |
+| Resume / next | Disposable Broker integration verified a denied cross-account mutation, one successful cart addition on replay and native strict success for the official commerce_cart_004 case under scripted actions. The official payments case rejected USD 1,000, debited USD 50 exactly once, preserved the third account and passed native order, argument, state and forbidden checks through the real Broker at 244b4adf23e350cf50290245551d2fed00a6414d. Verify current-head CI and CRM image build. T20 follows verified merge. |
 
 ## T19 design and reuse
 
