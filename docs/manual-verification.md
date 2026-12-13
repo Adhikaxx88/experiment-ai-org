@@ -140,3 +140,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T17 | T17-M01 | Owner review | On a disposable project follow the T17 procedure in docs/testing.md and record the revision. | The owner sees the evidence and evaluates the proposal before deciding whether to promote or roll back. | | PENDING MANUAL VERIFICATION | |
 | T18 | T18-M01 | Pemisahan evaluator | Pada deployment lokal baca konfigurasi volume evaluator dan worker, lalu jalankan smoke case coding dan bargaining dari docs/testing.md. | Worker hanya memperoleh data yang diotorisasi. Evidence memuat revisi, run dan hasil native atau INVALID. | | PENDING MANUAL VERIFICATION | |
+
+## T19 · Simulasi retail
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T19 | T19-M01 | CRM lokal | Jalankan smoke retail di Docker Desktop sesuai docs/testing.md. Catat SHA dan cocokkan receipt dan saldo cart. | Produk ditambahkan sekali dan cart pelanggan lain tetap sama. | | PENDING MANUAL VERIFICATION | |

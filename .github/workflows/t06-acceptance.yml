@@ -196,4 +196,15 @@ jobs:
           mkdir -m 700 "$NUSA_ARTIFACT_DIR"
           go -C services build -o "$RUNNER_TEMP/api" ./cmd/api
           python -m benchmarks.test_marble_api "$RUNNER_TEMP"
-          go -C services test -race -count=1 -run '^TestMarbleBoundJudge$' ./internal/broker
+          go -C services test -race -count=1 -run '^TestMarbleBoundJudge
+ ./internal/broker
+          git init --bare "$RUNNER_TEMP/crm-source"
+          git -C "$RUNNER_TEMP/crm-source" fetch --depth=1 --no-recurse-submodules https://github.com/salesforce-misc/crm-agent-bench.git cdf4f2083b89acbe692a0a8fbf9fb840d5328029
+          python -m pip install 'pydantic>=2,<3'
+          export NUSA_CRM_CHECKOUT="$RUNNER_TEMP/crm-source" NUSA_CRM_MODULES="$RUNNER_TEMP/crm-modules"
+          export NUSA_CRM_PYTHON="$(command -v python)" NUSA_CRM_RUNNER="$GITHUB_WORKSPACE/benchmarks/crm_native.py"
+          python -m benchmarks.crm_source "$NUSA_CRM_CHECKOUT" "$NUSA_CRM_MODULES"
+          go -C services test -race -count=1 -run '^TestOfficialCRMTransaction
+ ./internal/broker
+      - name: Build isolated benchmark Broker image
+        run: docker build -f docker/go.Dockerfile --build-arg SERVICE=broker --target crm-broker .

@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T19 CRM-Agent-Bench. Dependency inspection and design. |
+| Task / status | T19 CRM-Agent-Bench. Native retail simulation, protected transactions and grading implemented. |
 | Dependency | T18 [PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31) merged at 49c2fb50078fd519bd7297d4122d05beead26afc. |
 | Automated tests | [CI 49093733397](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49093733397) passed all six jobs on f3635290ffca1d1304d16ce4ef7200d13d4ade4f. The merge matches the tested tree. |
-| Branch | feature/T19-crm-agent-bench. |
+| Branch | feature/T19-crm-agent-bench, [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32). Tested implementation through 8b1a0ed3a25db227871f7812de561544e61177d8. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Connect official retail simulation, native grading and scoped transactions to the Runtime Broker. T20 follows verified merge. |
+| Resume / next | Disposable Broker integration verified a denied cross-account mutation, one successful cart addition on replay and native strict success for the official commerce_cart_004 case under scripted actions. Verify current-head CI and CRM image build. T20 follows verified merge. |
 
 ## T19 design and reuse
 
