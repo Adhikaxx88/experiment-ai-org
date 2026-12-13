@@ -289,6 +289,7 @@ func (s *server) routes() {
 		}
 		reply(w, 200, object{"status": "ok"})
 	})
+	s.route("POST /api/v1/governance/{doc}/{mode}", "owner", true, s.governanceChange)
 	s.route("POST /api/v1/session", "", false, s.login)
 	s.route("DELETE /api/v1/session", "", false, s.logout)
 	s.route("POST /api/v1/runs", "owner", true, s.create)
