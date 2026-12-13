@@ -75,3 +75,7 @@ Setiap event audit membawa id sesuai seq persisten dan event sesuai kind. Frame 
 | 503 | Tandai layanan tidak siap. Cek efek sebelum retry |
 
 Error bisnis mengikuti skema Error dengan error.code dan error.trace_id. Probe readiness mempertahankan bentuk detail pada 503. Respons tidak memuat exception atau secret.
+
+## Draft kontrak internal T06 (belum terintegrasi)
+
+Kandidat `services/internal/providers/` menyediakan GET `/health`, `/ready` (probe proses); GET `/v1/providers`, `/v1/models`; POST `/v1/jobs`; GET `/v1/jobs/{id}`; POST `/v1/jobs/{id}/cancel`. Route v1 membutuhkan bearer service token. Job request berisi `request_id`, `run_id`, `provider` (codex), `model` (alias registry), `prompt`, opsi `timeout_seconds`, `max_output_bytes`, `schema`. Create 202; replay identik 200; konflik 409; malformed 400; busy 429; disabled 503; unauthorized 401. Status job running/cancelling/completed/failed/timed_out/cancelled. GET job 200 membawa status dan error job (`http_status`, `code`) bila gagal; provider 429 tercatat di error job. Output structured invalid tidak membawa result. Job store in-memory; restart durability bukan bagian bukti. Tidak menambahkan route public browser API, compatibility `/v1/chat/completions` atau `/v1/responses`, atau `/v1/usage` T07. Kontrak final menunggu integrasi dan regression.
