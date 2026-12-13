@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
 	"io"
 	"mime"
 	"net/http"
@@ -52,7 +53,8 @@ func Open(db *sql.DB, gateway, token string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}, nil
+	runner := sandboxrunner.Runner{Repository: os.Getenv("NUSA_SANDBOX_REPOSITORY"), Revision: os.Getenv("NUSA_SANDBOX_REVISION"), WorkspaceRoot: os.Getenv("NUSA_SANDBOX_WORKSPACE"), GuestFile: os.Getenv("NUSA_SANDBOX_GUEST")}
+	return &Service{Sandbox: runner, DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}, nil
 }
 
 func single(h http.Header, key string) string {
