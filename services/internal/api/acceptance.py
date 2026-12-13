@@ -166,6 +166,40 @@ print(r.read().decode())
         return data["generation"]
 
 
+def graph(run):
+    task = json.loads(Path("tests/t02/records.json").read_text())["Task"]
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    for key, deps, objective in [(first, [], "Check stock"), (second, [first], "Compare quotes")]:
+        brief = task | dict(run_id=run, task_id=key, objective=objective, depends_on=deps)
+        validate(brief, schemas["Task"])
+        sql(f"INSERT INTO subtasks(id,run_id,brief) VALUES('{key}','{run}','{json.dumps(brief)}')")
+    sql(f"INSERT INTO subtask_dependencies(run_id,subtask_id,depends_on_subtask_id) "
+        f"VALUES('{run}','{second}','{first}')")
+    return first, second
+
+
+def workspace(run):
+    url = "runs/" + run + "/tasks"
+    assert call("owner-a", "GET", url) == []
+    first, second = graph(run)
+    sql(f"UPDATE subtasks SET status='running', branch_name='private' WHERE id='{second}'")
+    tasks = call("owner-a", "GET", url)
+    assert len(tasks) == 2 and tasks[1]["status"] == "RUNNING"
+    assert tasks[1]["task"]["depends_on"] == [first] and "private" not in json.dumps(tasks)
+    assert call("owner-a", "GET", "runs")[0]["run_id"] == run
+    for actor in ["outside", "other", "reader", "python", "human"]:
+        call(actor, "GET", url, 403)
+    assert call("other", "GET", "runs") == call("outside", "GET", "runs") == []
+    call("python", "GET", "runs", 403)
+    sql(f"INSERT INTO evidence_readers VALUES('{project}', 'reader')")
+    assert call("reader", "GET", url) == tasks
+    sql("DELETE FROM evidence_readers WHERE actor='reader'")
+    call("reader", "GET", url, 403)
+    sql(f"DELETE FROM subtask_dependencies WHERE subtask_id='{second}'")
+    call("owner-a", "GET", url, 503)
+    sql(f"DELETE FROM subtasks WHERE run_id='{run}'")
+
+
 def test():
     with launch(True):
         pass
@@ -194,6 +228,7 @@ def test():
         assert len(runs) == 1 and sql("select count(*) from runs") == sql("select count(*) from outbox") == "1"
         call("owner-a", "POST", "runs", 409, case, hdr)
         path = "runs/" + runs.pop()
+        workspace(path.split("/")[1])
         assert call("owner-a", "GET", "cases/parallel")["case_id"] == "parallel"
         for user in ["outside", "other", "reader", "python"]:
             call(user, "GET", path, 403)

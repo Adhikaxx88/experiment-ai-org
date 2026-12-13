@@ -8,7 +8,7 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 | --- | --- | --- |
 | `compose.yaml`, `compose.dev.yaml`, `Dockerfile`, `.env.example` | Stack default, overlay dev, image FastAPI untuk fixture lama dan konfigurasi awal | Foundation |
 | `pyproject.toml`, `uv.lock` | Dependency Python 3.12 dan revisi Deep Agents | Foundation |
-| `frontend/` | Vite, React, TypeScript, Tailwind, aset, Preview dan client fixture | Frontend |
+| `frontend/` | Vite, React, TypeScript, Tailwind, aset, workspace live, client OpenAPI, Preview dan tes browser | Frontend |
 | `backend/` | FastAPI, DB, model, pemeriksaan skema dan repositori produk | Backend |
 | `contracts/`, `migration/` | Skema v1, generator, tipe TypeScript, dataclass lama, Alembic dan probe upgrade | Foundation |
 | `services/cmd/`, `services/internal/health/` | Empat entry point Go dan handler health/readiness | Foundation |

@@ -16,7 +16,7 @@ ID internal memakai UUID huruf kecil. Nilai uang memakai sen USD bulat dalam ren
 
 ## API lokal T04
 
-Gunakan port host API langsung dari [konfigurasi](configuration.md). Prefix bisnis adalah `/api/v1`. Proxy web saat ini menghapus awalan `/api` untuk probe. UI dan client T05 belum terhubung. [OpenAPI 3.1](../contracts/openapi.yaml) memuat bentuk request dan respons. Kirim JSON UTF-8 dengan Content-Type application/json, tanpa parameter query atau field tambahan. Batas body 256 KiB. Kirim ID path sebagai satu segmen yang di-encode.
+Gunakan port host API langsung dari [konfigurasi](configuration.md). Prefix bisnis adalah `/api/v1`. Proxy web mempertahankan `/api/v1` dan menghapus `/api` pada probe health dan ready. [Client T05](../frontend/src/live/generated.ts) dibuat dari spesifikasi dengan `python contracts/generate_client.py`. [OpenAPI 3.1](../contracts/openapi.yaml) memuat bentuk request dan respons. Kirim JSON UTF-8 dengan Content-Type application/json, tanpa parameter query atau field tambahan. Batas body 256 KiB. Kirim ID path sebagai satu segmen yang di-encode.
 
 ### Akses lokal
 
@@ -30,6 +30,8 @@ Tanpa grant, hanya probe yang dapat digunakan. Berikan `NUSA_API_GRANTS` kepada 
 | --- | --- | --- |
 | admin | POST, GET, PUT, DELETE /project, /kb/{doc}, /policies/{doc} | Project mengikuti UUID grant. Body name untuk project, content untuk dokumen UUID. Hanya project tanpa repo bisa diubah atau dihapus. Hapus draf dahulu. FK melindungi riwayat. |
 | owner | POST /runs, GET /cases/{case}, POST /runs/{id}/cancel | Case dan run dibuat bersama. Wajib Idempotency-Key dan identitas sesuai sesi. Replay ekuivalen mengembalikan 202 dengan run_id yang sama. Konflik isi menghasilkan 409. Cancel meminta STOPPING sampai rekonsiliasi. Owner juga boleh membaca project dan draf. |
+| owner atau auditor | GET /runs | Hingga 50 run terbaru dalam scope pembaca, berisi run_id, case_id dan status. Daftar kosong jika tidak ada akses. |
+| owner atau auditor | GET /runs/{id}/tasks | Array TaskList menurut waktu pembuatan dan ID. Tiap item membawa task v1 beserta depends_on dan status subtask (QUEUED, RUNNING, SUCCEEDED, FAILED atau CANCELLED). Run tanpa task menghasilkan array kosong. Akses salah menghasilkan 403. Brief atau relasi tidak konsisten menghasilkan 503. Hasil internal dan branch tidak dikirim. |
 | owner atau auditor | GET /runs/{id}, /runs/{id}/events, /runs/{id}/artifacts/{artifact}, /benchmarks/{id} | Pemilik case atau auditor dalam evidence_readers. ID benchmark adalah run_id. Status, public_summary, penggunaan aktual, ID artefak dan HOLD aktif dibaca dari DB. Nilai belum tersedia tetap null. |
 | approver | GET /approvals, GET dan POST /runs/{id}/approvals/{action} | Daftar sampai 100 HOLD terdekat untuk human_owner identitas aktif. Tinjau request dan versi policy, lalu kirim header If-Match berisi ETag persis dari GET serta decision APPROVED atau DENIED. Binding berubah, replay dan expiry ditolak. Approval dan status RUNNING atau FAILED berada dalam satu transaksi dengan audit. |
 | worker | POST /claims, POST /runs/{id}/heartbeat | Hanya klien Python tepercaya dari project terkait. Claim mengambil satu run dan ACK run.created secara atomik. Kirim Lease-Generation dari claim sebelum 30 detik untuk memperpanjang lease dan membaca sinyal. Hentikan kerja saat STOPPING, HOLD atau kehilangan lease. Claim ulang RUNNING yang kedaluwarsa menaikkan generation. Tidak ada izin menjalankan tool. |

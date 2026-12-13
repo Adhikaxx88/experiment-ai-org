@@ -76,6 +76,27 @@ paths:
         '503':
           $ref: '#/components/responses/Failure'
   /api/v1/runs:
+    get:
+      operationId: recentRuns
+      responses:
+        '200':
+          description: recentRuns
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentRuns'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
     post:
       operationId: createRun
       responses:
@@ -147,6 +168,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Snapshot'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/runs/{id}/tasks:
+    get:
+      operationId: listTasks
+      responses:
+        '200':
+          description: listTasks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
         '400':
           $ref: '#/components/responses/Failure'
         '401':
@@ -1309,6 +1358,32 @@ components:
           anyOf:
           - type: number
           - type: 'null'
+    TaskList:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [task, status]
+        properties:
+          task:
+            $ref: '#/components/schemas/Task'
+          status:
+            type: string
+            enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED]
+    RecentRuns:
+      type: array
+      maxItems: 50
+      items:
+        type: object
+        additionalProperties: false
+        required: [run_id, case_id, status]
+        properties:
+          run_id:
+            $ref: '#/components/schemas/UUID'
+          case_id:
+            $ref: '#/components/schemas/Key'
+          status:
+            $ref: '#/components/schemas/RunStatus'
     Snapshot:
       type: object
       additionalProperties: false
@@ -1423,6 +1498,16 @@ components:
           $ref: '#/components/schemas/UUID'
         task_id:
           $ref: '#/components/schemas/UUID'
+        agent_id:
+          type: string
+        tool:
+          type: string
+        resource:
+          type: string
+        receipt_ref:
+          $ref: '#/components/schemas/UUID'
+        sha256:
+          type: string
         artifact_id:
           $ref: '#/components/schemas/UUID'
         actual:

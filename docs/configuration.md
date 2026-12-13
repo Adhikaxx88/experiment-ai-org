@@ -52,7 +52,7 @@ Compose mengisi `PORT` pada tiap service HTTP. `GET /health` memeriksa proses. `
 | worker | Memeriksa `BROKER_ADDRESS` lewat HTTP. Health server hanya mendengarkan loopback di dalam container |
 | web | Menunggu API dan worker sehat. Server web menyajikan React di `/` dan meneruskan `/api/health` serta `/api/ready` ke `API_ADDRESS` tanpa awalan `/api`. Probe memakai `/api/ready` |
 
-Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web dan menghubungi API melalui host. Hentikan web Compose terlebih dahulu bila memakai port yang sama. `NUSA_DEV_API_URL` hanya untuk override proxy Vite pada fixture historis. Untuk HMR dengan Docker pilih overlay dev.
+Untuk pengembangan dengan Vite, `npm --prefix frontend start` memakai port web dan menghubungi API melalui host. Hentikan web Compose terlebih dahulu bila memakai port yang sama. `NUSA_DEV_API_URL` hanya untuk override proxy Vite ke API loopback tepercaya saat pengujian. Untuk HMR dengan Docker pilih overlay dev.
 
 ## Jaringan dan volume
 
@@ -82,3 +82,13 @@ Uji penerimaan tanpa argumen membuat `.env` sementara dari template dan mengguna
 ## Akses API T04
 
 [Grant API lokal](api-contracts.md#akses-lokal) memakai `NUSA_API_GRANTS` khusus proses API. Compose standar tidak memasang grant. Gunakan override privat seperti [tes Docker API](../services/internal/api/docker_smoke.py) untuk memberikan digest SHA-256 dan scope, tanpa token mentah atau perubahan .env. Akses hanya melalui loopback. Gunakan satu replika. Perubahan pada services/internal/api memerlukan rebuild image termasuk di mode dev. Draf KB dan policy memakai nama berawalan draft- pada volume privat, terpisah dari file bukti UUID. Sertakan draf saat mencadangkan volume dan hapus lewat API ketika tidak diperlukan.
+
+## Workspace T05
+
+Buka URL web pada tabel port. Halaman utama memakai [sesi lokal T04](api-contracts.md#akses-lokal). Gunakan grant milik sendiri melalui loopback. Compose standar tidak membuat akun. Untuk percobaan terisolasi tanpa menyiapkan grant sendiri, jalankan [tes browser](testing.md#penerimaan-t05) atau [uji Docker web](manual-verification.md#t05--proxy-web).
+
+1. Siapkan digest grant admin dan owner dengan UUID project yang sama hanya pada proses API. Pada project baru, login sebagai admin, buka Configuration dan pilih Create project. Keluar lalu login sebagai owner. Jangan mengirim grant lewat URL, menyimpan token di web storage atau memasukkan rahasia ke brief.
+2. Isi New run. Gunakan ID file yang sudah dikenal sistem, dipisahkan dengan koma. Tidak ada unggahan biner. Limit bisnis memakai sen USD. Kuota adalah batas yang diminta. T05 hanya mengantrekan case. Worker produk dan penerapan kuota belum aktif. Jika respons hilang, kirim ulang form yang sama tanpa mengganti isinya atau periksa Run monitor sebelum membuat case baru.
+3. Run monitor mengambil daftar terbaru atau membuka UUID. Cache hanya berlaku pada tampilan aktif. Setelah reload, login kembali untuk membuka UUID di fragment. SSE melanjutkan dari seq terakhir selama tampilan terbuka. Snapshot dan task dibaca ulang saat event masuk dan tiap delapan detik untuk perubahan tanpa event. Jika offline, periksa indikator koneksi sebelum bertindak. Cancel meminta STOPPING dan tidak mengarang status akhir.
+4. Approver memakai grant terpisah. Cocokkan seluruh payload, versi dan expiry sebelum memilih Approve atau Deny. Hanya keputusan dengan binding yang sama diterima. Owner dan auditor berizin dapat membaca timeline, receipt dan hasil verifikasi. Download JSON meminta ulang artefak lewat API. Hanya ringkasan publik yang boleh muncul saat gagal.
+5. Preview di `/preview` hanya memakai simulasi lokal untuk run. Navigasi KB, governance, pengaturan provider dan runner benchmark menyatakan bagian yang belum tersedia. Detail benchmark yang sudah disimpan terlihat pada run terkait.

@@ -1,3 +1,4 @@
+import { Live } from './live/Live'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createRun, getRunState, isEntryKey, isPreviewRunKey, outcomes, projectKnowledge, projects,
@@ -241,6 +242,7 @@ function App() {
   return (
     <div className="app" data-history-open={historyOpen}>
       <header className="topbar" inert={drawerOpen}>
+        <a href="/" className="text-sm">Preview · Back to live</a>
         <div className="workspace-name">
           <button
             className="icon-button"
@@ -376,4 +378,4 @@ if (!root) throw new Error('Missing root element')
 
 const fixture = import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')
 createRoot(root).render(fixture === 't18' || fixture === 't19'
-  ? <FixtureWorkspace mode={fixture} theme={<ThemePicker />} /> : <App />)
+  ? <FixtureWorkspace mode={fixture} theme={<ThemePicker />} /> : location.pathname === "/preview" ? <App /> : <Live theme={<ThemePicker />} />)

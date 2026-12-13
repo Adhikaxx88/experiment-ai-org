@@ -6,7 +6,7 @@
   "scripts": {
     "start": "vite --host 0.0.0.0 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test src/bot.test.mjs"
+    "test": "node --test --test-concurrency=1 src/bot.test.mjs tests/*.test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

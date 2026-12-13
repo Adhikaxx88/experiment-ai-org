@@ -49,6 +49,12 @@ Catat SHA dan versi Docker. Jalankan dari checkout bersih tanpa grant produksi p
 | --- | --- | --- | --- | --- | --- | --- |
 | T04 | T04-M01 | Sesi lokal, idempotensi dan pembatalan setelah restart container API | Jalankan `python scripts/init_env.py` lalu `python services/internal/api/docker_smoke.py`. Pakai daemon lokal dan project acak yang dibuat skrip. | Exit 0 dan PASS T04 Docker. Sesi lama ditolak setelah restart, replay mengembalikan ID yang sama, status STOPPING terbaca dan volume uji dibersihkan. | | PENDING MANUAL VERIFICATION |
 
+## T05 · Proxy web
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T05 | T05-M01 | Nginx dan SSE pada image web | Dari checkout bersih dengan Docker Desktop Linux containers dan port host kosong, jalankan `python scripts/init_env.py` lalu `python services/internal/api/docker_smoke.py --web`. | Exit 0 dan PASS T05 Docker web. Login, daftar run, task kosong dan frame SSE terbaca lewat Nginx. Restart API menolak sesi lama, replay mempertahankan ID dan cancel menghasilkan STOPPING. Volume uji dibersihkan. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

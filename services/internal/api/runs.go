@@ -58,9 +58,7 @@ func (s *server) getCase(w http.ResponseWriter, r *request) error {
 func (s *server) access(r *request) error {
 	var ok bool
 	err := s.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT FROM public.cases cs
- WHERE project_id=$1 AND run_id=$2 AND
- (($4='owner' AND owner_id=$3) OR ($4='auditor' AND EXISTS(
- SELECT FROM public.evidence_readers WHERE project_id=$1 AND actor=$3))))`, r.Project, r.id(), r.Actor, r.Role).Scan(&ok)
+ WHERE `+readable+` AND cs.run_id=$4)`, r.Project, r.Role, r.Actor, r.id()).Scan(&ok)
 	if err != nil {
 		return err
 	}

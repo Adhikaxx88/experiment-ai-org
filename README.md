@@ -1,6 +1,6 @@
 # Nusa AI Organization
 
-Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T04 menyediakan [API Go lokal](docs/api-contracts.md) untuk Case, Run, approval dan SSE dengan [audit persisten](docs/database.md#audit-t03).** Akses memerlukan grant lokal. Lihat [OpenAPI](contracts/openapi.yaml) dan [uji penerimaan](docs/testing.md#penerimaan-t04). Tombol Run di React masih memakai simulasi lokal. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
+Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T04 menyediakan [API Go lokal](docs/api-contracts.md) untuk Case, Run, approval dan SSE dengan [audit persisten](docs/database.md#audit-t03).** Akses memerlukan grant lokal. Lihat [OpenAPI](contracts/openapi.yaml) dan [uji penerimaan](docs/testing.md#penerimaan-t04). Buka [workspace T05](docs/configuration.md#workspace-t05) di halaman utama untuk mengirim case, mengikuti task dan meninjau approval. Demo lokal terpisah di `/preview`. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
 
 ## Arsitektur T01
 
