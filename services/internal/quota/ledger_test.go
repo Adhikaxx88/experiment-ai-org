@@ -51,12 +51,12 @@ func createScope(t *testing.T,db *sql.DB,project,run string,total int)Scope{
 	t.Helper()
 	if project==""{must(t,db.QueryRow("SELECT gen_random_uuid()::text,gen_random_uuid()::text").Scan(&project,&run))}
 	tx,e:=db.Begin();must(t,e);defer tx.Rollback()
-	_,e=tx.Exec("INSERT INTO public.projects(id,name) VALUES($1,'quota-test-'||$1::text)",project);must(t,e)
+	_,e=tx.Exec("INSERT INTO public.projects(id,name) VALUES($1::uuid,'quota-test-'||$1::uuid::text)",project);must(t,e)
 	_,e=tx.Exec("INSERT INTO public.runs(id,project_id,goal,status) VALUES($1,$2,'synthetic quota','running')",run,project);must(t,e)
 	_,e=tx.Exec(`INSERT INTO public.cases(project_id,case_id,run_id,owner_id,request_key,config_version,payload)
-VALUES($1,'case-'||$2::text,$2,'owner','create-'||$2::text,'v1',
-jsonb_build_object('schema_version','1.0','case_id','case-'||$2::text,'goal','synthetic quota',
-'domain','test','owner','owner','scope',jsonb_build_object('project',$1::text,'resources',jsonb_build_array('fixture')),
+VALUES($1::uuid,'case-'||$2::uuid::text,$2::uuid,'owner','create-'||$2::uuid::text,'v1',
+jsonb_build_object('schema_version','1.0','case_id','case-'||$2::uuid::text,'goal','synthetic quota',
+'domain','test','owner','owner','scope',jsonb_build_object('project',$1::uuid::text,'resources',jsonb_build_array('fixture')),
 'risk','consequential','input_refs',jsonb_build_array(),'limits',jsonb_build_object('max_requests',$3::int,'business_cents',0),
 'success_criteria',jsonb_build_array('quota verified'),'evidence',jsonb_build_array('receipt')))`,project,run,total);must(t,e)
 	_,e=tx.Exec("INSERT INTO public.identities(project_id,actor,human_owner,active) VALUES($1,'judge','owner',true),($1,'agent-b','owner',true)",project);must(t,e)
