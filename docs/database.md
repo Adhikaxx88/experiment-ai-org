@@ -135,3 +135,18 @@ Trigger menolak perubahan, penghapusan dan TRUNCATE pada event, receipt dan refe
 ## T07 · Ledger kuota call-unit
 
 Migration 0008 menambah gateway_t09.call_quota_runs, call_quota_agents, call_quota_reservations dan call_quota_events. FK scope ke case/identity, immutable limits, unique request_id, state transition guard dan audit event. Row-lock run/case dalam transaksi READ COMMITTED menserialisasi admission antaragent. Ledger USD lama tetap utuh; harga subscription tidak dipalsukan. Token nullable; dispatch indeterminate tetap dibebankan. Hanya Broker tepercaya mengakses ledger. Review Foundation dan bukti upgrade/restore wajib sebelum merge.
+
+## T09 · IAM dan registry versioned
+
+[Migration 0009](../migration/versions/0009_identity_access.up.sql) additive setelah 0008. Tidak mengubah kontrak v1, identitas legacy, ledger atau data historis. Readiness dan probe migrasi menuju 0009; project lama tidak didaftarkan otomatis.
+
+| Relasi | Fungsi |
+| --- | --- |
+| iam_projects, iam_humans | Tenant eksplisit, membership manusia aktif, FK ke projects dan public.identities kanonik. |
+| iam_agents, iam_models, iam_tools, iam_resources | Metadata dan version immutable; versi tertinggi dipakai termasuk versi retired. Model Codex-only, FK asset, capability, role dan resource data class. Tool envelope ActionRequest v1. |
+| iam_keys, iam_revocations | Public key Ed25519 versioned, assertion ID revoke; tidak menyimpan private key. |
+| iam_grants | Exact run, actor, agent/tool/resource version, klasifikasi, nominal, expiry dan parent satu hop. Revocation irreversible. |
+| iam_credentials | SHA-256 digest handle acak, action/grant/assertion/policy binding, expiry maksimal lima menit, satu handle belum dicabut per action. Rotasi atomik. |
+| iam_events | Authorization evidence append-only, trace ID, scope terverifikasi, versi, hasil dan reason code. Tidak menyimpan secret, prompt atau argumen mentah. |
+
+Seluruh caller DB adalah service/operator tepercaya. IAM tidak menyediakan role DB kepada worker. Migrasi tidak didowngrade langsung; nonaktifkan issuer, rekonsiliasi revocation, lalu restore backup 0008 yang diverifikasi bersama versi aplikasi yang sesuai melalui koordinasi Foundation. Pendaftaran manusia/agent dan policy/credential produksi belum diaktifkan; T10 menangani dispatch.

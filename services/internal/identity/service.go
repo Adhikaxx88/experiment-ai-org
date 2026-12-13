@@ -49,11 +49,11 @@ func audit(ctx context.Context,tx *sql.Tx, kind,reason string, cl Claims, action
 	// invalid token, cross-project or unknown action records only a generic
 	// denial. No supplied labels, token material, args or SQL errors are logged.
 	_,e:=tx.ExecContext(ctx,`WITH matched AS (
-		SELECT q.project_id,q.run_id,q.id,public.audit_label(q.actor) AS label
-		FROM public.action_requests q WHERE q.project_id=NULLIF($1,'')::uuid AND q.actor=$2 AND q.id=NULLIF($3,'')::uuid
+		SELECT q.project_id,q.run_id,q.id,public.audit_label(q.actor) AS label,e.trace_id
+		FROM public.action_requests q JOIN public.run_events e ON e.action_id=q.id AND e.kind='action.requested' AND e.schema_version=1 WHERE q.project_id=NULLIF($1,'')::uuid AND q.actor=$2 AND q.id=NULLIF($3,'')::uuid
 	) INSERT INTO public.iam_events(trace_id,project_id,run_id,action_id,actor_label,
 		agent_version,tool_version,model_version,kind,allowed,reason)
-	SELECT $4,m.project_id,m.run_id,m.id,m.label,NULLIF($5::bigint,0),NULLIF($6::bigint,0),
+	SELECT coalesce(m.trace_id,$4),m.project_id,m.run_id,m.id,m.label,NULLIF($5::bigint,0),NULLIF($6::bigint,0),
 		NULLIF($7::bigint,0),$8,$9,$10 FROM (SELECT 1) AS one LEFT JOIN matched m ON true`,
 		project,actor,id,trace,versions.Agent,versions.Tool,versions.Model,kind,reason=="ok",reason)
 	if e!=nil{return ErrUnavailable};return nil

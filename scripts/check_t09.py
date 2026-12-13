@@ -21,6 +21,11 @@ class IAMFixture(QuotaFixture):
                "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "-e", "CGO_ENABLED=1",
                "--entrypoint", "go", self.go, "test", "-race", "-count=1",
                "-timeout=150s", "-v", "./internal/identity")
+        docker("run", "--rm", "--network", self.database, *self.pg,
+               "-e", "NUSA_T09_TEST_NONCE=" + self.nonce,
+               "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "-e", "CGO_ENABLED=1",
+               "--entrypoint", "go", self.go, "test", "-race", "-count=1",
+               "-timeout=90s", "-v", "-run", "^TestIAMSession$", "./internal/api")
         # No credential token is read or printed; compare only durable state
         # counts after actual container restart.
         query = ("SELECT (SELECT count(*) FROM public.iam_events),"

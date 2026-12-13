@@ -47,3 +47,9 @@ SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0009
        AND tgrelid IN (to_regclass('public.iam_projects'),to_regclass('public.iam_agents'),
           to_regclass('public.iam_models'),to_regclass('public.iam_tools'),to_regclass('public.iam_resources'),
           to_regclass('public.iam_keys'),to_regclass('public.iam_revocations'),to_regclass('public.iam_events'))) = 8
+  AND (SELECT count(*) FROM pg_trigger WHERE tgenabled='O'
+       AND (tgrelid,tgname) IN (
+           (to_regclass('public.iam_grants'),'guard_iam_grants'),
+           (to_regclass('public.iam_credentials'),'guard_iam_credentials'),
+           (to_regclass('public.iam_grants'),'freeze_iam_grants'),
+           (to_regclass('public.iam_credentials'),'freeze_iam_credentials'))) = 4

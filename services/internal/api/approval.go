@@ -39,11 +39,13 @@ func (s *server) approval(w http.ResponseWriter, r *request) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err = s.checkIAMApprover(r, tx); err != nil { return err }
 	var state string
 	err = tx.QueryRowContext(ctx, `SELECT r.status FROM public.runs r JOIN public.cases cs
  ON cs.run_id=r.id AND cs.project_id=r.project_id WHERE r.project_id=$1 AND r.id=$2 FOR UPDATE OF r,cs`, r.Project, r.id()).Scan(&state)
 	if err != nil {
+		return err
+	}
+	if err = s.checkIAMApprover(r, tx); err != nil {
 		return err
 	}
 	action := r.PathValue("action")

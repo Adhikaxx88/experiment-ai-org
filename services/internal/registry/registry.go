@@ -54,9 +54,12 @@ type Snapshot struct {
 // grant to the exact persisted action, actor, run, task, and project.
 // The delegated path is deliberately one hop: a child cannot delegate again.
 const lookup = `SELECT q.payload,cs.payload,t.brief,a.owner_id,a.role,a.version,
-    tool.version,m.version,resource.version,a.model_alias,m.native_model,tool.risk,g.expires_at
+    tool.version,m.version,resource.version,a.model_alias,m.native_model,tool.risk,g.expires_at,g.parent_id
 FROM public.action_requests q
 JOIN public.cases cs ON cs.project_id=q.project_id AND cs.run_id=q.run_id
+JOIN public.run_events intent ON intent.action_id=q.id AND intent.project_id=q.project_id AND intent.run_id=q.run_id
+    AND intent.kind='action.requested' AND intent.schema_version=1
+    AND intent.intent_hash=sha256(convert_to(q.payload::text,'UTF8'))
 JOIN public.runs r ON r.project_id=q.project_id AND r.id=q.run_id
 JOIN public.subtasks t ON t.run_id=q.run_id AND t.id=q.task_id
 JOIN public.iam_projects p ON p.project_id=q.project_id
@@ -105,8 +108,9 @@ func (cat Catalog) Resolve(ctx context.Context, tx *sql.Tx, scope Scope, req Req
 	var s Snapshot
 	var cs, task []byte
 	var native string
+	var parent sql.NullString
 	err:=tx.QueryRowContext(ctx,lookup,scope.Tenant,scope.Project,scope.Actor,req.ActionID,req.GrantID).
-		Scan(&s.Raw,&cs,&task,&s.Owner,&s.Role,&s.Versions.Agent,&s.Versions.Tool,&s.Versions.Model,&s.Versions.Resource,&s.ModelAlias,&native,&s.Risk,&s.GrantExpires)
+		Scan(&s.Raw,&cs,&task,&s.Owner,&s.Role,&s.Versions.Agent,&s.Versions.Tool,&s.Versions.Model,&s.Versions.Resource,&s.ModelAlias,&native,&s.Risk,&s.GrantExpires,&parent)
 	if err!=nil { return Snapshot{},ErrDenied }
 	s.Action,err=c.Decode[c.ActionRequest](s.Raw); if err!=nil { return Snapshot{},ErrDenied }
 	s.Case,err=c.Decode[c.Case](cs); if err!=nil { return Snapshot{},ErrDenied }
@@ -117,6 +121,14 @@ func (cat Catalog) Resolve(ctx context.Context, tx *sql.Tx, scope Scope, req Req
 		!slices.Contains(s.Case.Scope.Resources,s.Action.Resource) ||
 		s.Action.Args.AmountCents!=*req.QuotedAmountCents || s.Action.Args.AmountCents>s.Case.Limits.BusinessCents {
 		return Snapshot{},ErrDenied
+	}
+	if parent.Valid {
+		var alias,native string
+		err=tx.QueryRowContext(ctx,`SELECT a.model_alias,m.native_model FROM public.iam_grants g
+		JOIN public.iam_agents a ON a.project_id=g.project_id AND a.actor=g.actor AND a.version=g.agent_version
+		JOIN public.iam_models m ON m.project_id=a.project_id AND m.alias=a.model_alias AND m.version=a.model_version
+		WHERE g.project_id=$1 AND g.grant_id=$2`,scope.Project,parent.String).Scan(&alias,&native)
+		if err!=nil||!cat.Matches(alias,native){return Snapshot{},ErrDenied}
 	}
 	// Bind task capability to the exact approved tool capability.
 	var cap c.Key
