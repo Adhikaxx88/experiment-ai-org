@@ -68,10 +68,23 @@ def verify(root, captured):
         run("git","clone","-q",str(archive),str(folder/"fresh"))
         assert run("git","rev-parse","HEAD^{tree}",cwd=folder/"fresh") == run("git","rev-parse","HEAD^{tree}",cwd=root)
         backup = folder/"database.dump"
-        run("pg_dump","--format=custom","--file",str(backup),env=admin)
+        service = os.environ.get("NUSA_T24_PG_CONTAINER")
+        if service:
+            if len(service) != 64 or any(c not in "0123456789abcdef" for c in service):
+                raise ValueError("invalid disposable CI database container")
+            with backup.open("wb") as stream:
+                subprocess.run(["docker","exec",service,"pg_dump","-U","postgres","-d","nusa","-Fc"],
+                               stdout=stream,check=True)
+        else:
+            run("pg_dump","--format=custom","--file",str(backup),env=admin)
         run("createdb",db,env=admin)
         restored = dict(admin,PGDATABASE=db)
-        run("pg_restore","--exit-on-error","--dbname",db,str(backup),env=restored)
+        if service:
+            with backup.open("rb") as stream:
+                subprocess.run(["docker","exec","-i",service,"pg_restore","-U","postgres",
+                                "--exit-on-error","--dbname",db],stdin=stream,check=True)
+        else:
+            run("pg_restore","--exit-on-error","--dbname",db,str(backup),env=restored)
         sql = lambda query: run("psql","-XAtq","-v","ON_ERROR_STOP=1","-c",query,env=restored)
         order = sql(f"SELECT o.item,o.color,o.quantity,o.amount_cents FROM public.broker_simulated_orders o JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
         assert order == "chair|black|20|80000"
