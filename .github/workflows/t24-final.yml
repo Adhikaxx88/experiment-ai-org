@@ -19,7 +19,7 @@ jobs:
           POSTGRES_PASSWORD: disposable-t24-ci
         ports:
           - 5432/tcp
-        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 25
+        options: --health-cmd 'pg_isready -U postgres' --health-interval 2s --health-timeout 2s --health-retries 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,5 +61,5 @@ jobs:
           export NUSA_T24_PLANNER_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python"
           export NUSA_T24_UI_DIST="$GITHUB_WORKSPACE/frontend/dist"
           export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
-          go -C services test -race -count=1 -v -run '^TestFinalProcurement ./internal/broker
+          go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
           python tests/e2e/restore.py
