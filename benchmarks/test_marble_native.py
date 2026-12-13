@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from benchmarks.marble_adapter import CASES, prepare, REVISION
+from benchmarks.marble_adapter import CASES, prepare, reset_trial, REVISION
 from benchmarks.marble_judge import CODE, WORLD, evaluate, FILES
 
 
@@ -22,6 +22,13 @@ class NativeSmoke(unittest.TestCase):
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_bytes(subprocess.check_output(["git", "-C", checkout, "show", REVISION + ":" + name]))
             for key in CASES:
+                with reset_trial(checkout, key, 42) as (workspace, members):
+                    self.assertTrue(all((workspace / m / "profile.json").is_file() for m in members))
+                    (workspace / "round-state").write_text("modified")
+                    with reset_trial(checkout, key, 42) as (other, order):
+                        self.assertEqual(order, members)
+                        self.assertFalse((other / "round-state").exists())
+                self.assertFalse(workspace.exists())
                 config = {"max_requests": 8}
                 identity, case = prepare(checkout, key, project, "owner-a", 42, config, 1)
                 self.assertEqual(case, prepare(checkout, key, project, "owner-a", 42, config, 1)[1])

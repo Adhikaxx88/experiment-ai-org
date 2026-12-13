@@ -3,7 +3,10 @@ import argparse
 import json
 import os
 import re
+import random
 import subprocess
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from benchmarks.adapter import fingerprint, submit
@@ -12,19 +15,42 @@ REVISION = "eae9f15e5b9f1e808f8ff61800b129d5538c1b47"
 CASES = ("coding-1", "bargaining-1")
 
 
-def prepare(checkout, case_id, project, owner, seed, configuration, trial):
+def official_case(checkout, case_id):
     match = re.fullmatch(r"(coding|bargaining)-([1-9][0-9]*)", case_id)
     if not match:
         raise ValueError("invalid official case identifier")
     scenario, task_id = match.groups()
-    domain = "coding" if scenario == "coding" else "business"
     path = f"multiagentbench/{scenario}/{scenario}_main.jsonl"
     raw = subprocess.check_output(["git", "-C", str(checkout), "show", REVISION + ":" + path])
     records = [row for line in raw.splitlines() if line.strip()
                for row in [json.loads(line)] if str(row["task_id"]) == task_id and row["scenario"] == scenario]
     if len(records) != 1:
         raise ValueError("official case missing or duplicated")
-    official = records[0]
+    return path, records[0]
+
+
+@contextmanager
+def reset_trial(checkout, case_id, seed):
+    """Create fresh evaluator-side role state. Workers receive only their authorized profile."""
+    _, official = official_case(checkout, case_id)
+    with tempfile.TemporaryDirectory(prefix="nusa-marble-trial-") as temp:
+        root = Path(temp)
+        members = []
+        for agent in official["agents"]:
+            actor = agent["agent_id"]
+            if not re.fullmatch(r"agent[0-9]+", actor) or actor in members:
+                raise ValueError("invalid or repeated native agent identifier")
+            profile = root / actor
+            profile.mkdir(mode=0o700)
+            (profile / "profile.json").write_text(json.dumps({"actor": actor, "profile": agent["profile"]}))
+            members.append(actor)
+        random.Random(seed).shuffle(members)
+        yield root, members
+
+
+def prepare(checkout, case_id, project, owner, seed, configuration, trial):
+    path, official = official_case(checkout, case_id)
+    domain = "coding" if official["scenario"] == "coding" else "business"
     goal = official["task"]["content"].strip()
     if not 0 < len(goal) <= 4096:
         raise ValueError("official instructions exceed the case contract")
@@ -52,8 +78,10 @@ def main():
     args = parser.parse_args()
     config = json.loads(args.configuration.read_text())
     identity, case = prepare(args.checkout, args.case, args.project, args.owner, args.seed, config, args.trial)
-    run_id = submit(args.api, os.environ["NUSA_BENCHMARK_SESSION"], case)
-    print(json.dumps({"identity": identity, "case_id": case["case_id"], "run_id": run_id}))
+    with reset_trial(args.checkout, args.case, args.seed) as (_, members):
+        run_id = submit(args.api, os.environ["NUSA_BENCHMARK_SESSION"], case)
+        print(json.dumps({"identity": identity, "case_id": case["case_id"], "run_id": run_id,
+                          "agent_order": members}))
 
 
 if __name__ == "__main__":
