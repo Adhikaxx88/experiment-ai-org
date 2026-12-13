@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/governance"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/knowledge"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
 	"net/http"
@@ -93,12 +94,19 @@ LEFT JOIN public.receipts r ON r.action_id=d.action_id WHERE d.project_id=$1 AND
 }
 
 func (s Service) evaluate(ctx context.Context, snap registry.Snapshot, in identity.Input) (c.Decision, error) {
+	engine := s.IAM.Policy
+	active, err := governance.Active(ctx, s.DB, snap.Scope.Project, false)
+	if err == nil {
+		engine = active.Engine
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return c.Decision{}, err
+	}
 	var digest string
-	e := s.DB.QueryRowContext(ctx, `SELECT encode(digest,'hex') FROM public.policy_versions WHERE project_id=$1 AND version=$2`, snap.Scope.Project, s.IAM.Policy.Version()).Scan(&digest)
+	e := s.DB.QueryRowContext(ctx, `SELECT encode(digest,'hex') FROM public.policy_versions WHERE project_id=$1 AND version=$2`, snap.Scope.Project, engine.Version()).Scan(&digest)
 	if e != nil {
 		return c.Decision{}, e
 	}
-	decision, err := identity.Evaluate(s.IAM.Policy, snap, in, digest)
+	decision, err := identity.Evaluate(engine, snap, in, digest)
 	if err != nil {
 		return decision, err
 	}
@@ -243,6 +251,19 @@ func (s Service) admit(ctx context.Context, assertion identity.Secret, in identi
 WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND NOT EXISTS(SELECT FROM public.watchdog_incidents w JOIN public.broker_dispatch prior USING(action_id) WHERE prior.project_id=r.project_id AND prior.run_id=r.id AND w.state<>'RECONCILED') FOR UPDATE OF r,c`, snap.Scope.Project, snap.Action.RunID).Scan(&one)
 	if err != nil {
 		return "", err
+	}
+	active, activeErr := governance.Active(ctx, tx, snap.Scope.Project, true)
+	if activeErr == nil {
+		var count int
+		err = tx.QueryRowContext(ctx, "SELECT count(*) FROM public.broker_dispatch WHERE project_id=$1 AND run_id=$2 AND state IN('STARTED','NEEDS_REVIEW')", snap.Scope.Project, snap.Action.RunID).Scan(&count)
+		if err != nil {
+			return "", err
+		}
+		if count >= active.Parallel {
+			return "", quota.ErrExhausted
+		}
+	} else if !errors.Is(activeErr, sql.ErrNoRows) {
+		return "", activeErr
 	}
 	fresh, err := input(ctx, tx, snap.Scope.Project, snap.Action, snap.Versions.Tool)
 	if err != nil || fresh != v {

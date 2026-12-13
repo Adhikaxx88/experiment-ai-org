@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T16 Knowledge Base & Data Governance. Native pgvector storage, local embeddings, scoped Broker operations and restore verification implemented. |
-| Dependency | T15 [PR #28](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/28) merged at 3554b6b796775fe7d41f0da8a68e86a7819d93a5. |
-| Automated tests | [CI 49087134833](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49087134833) passed all four jobs on 880e0e16b7a034af3eb276008919c211e610419f. Merge matches tested tree. |
-| Branch / PR | feature/T16-knowledge-base, [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29), implementation tested at 54698fd9374abd4c6e038a95c98125d0e50ada1d. |
+| Task / status | T17 Governed Learning & Policy Lifecycle. Implementation under review. |
+| Dependency | T16 [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29) merged at 45a7eca96e851ba49c773aa1237a8b50adee3dd6. |
+| Automated tests | [CI 49089150354](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49089150354) passed five jobs on 4751844801e3e716aead0d216906d1dad3a2f5c0 including real local model and PostgreSQL restore. Merge matches tested tree. |
+| Branch | feature/T17-governed-learning, [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30). |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Real GloVe 50 model passed fresh native PostgreSQL acceptance through Broker, including scoped fake Gateway RAG. pg_dump/pg_restore matched all four KB tables and nearest active document. Require five current-head CI jobs before T17. |
+| Resume / next | Authenticated lifecycle test and full Broker race suite passed locally on the implementation published at e492d771f5888886c2c617e0cac93025d7f6f6d9. Verify all five current-head CI jobs and merge SHA. T18 follows verified merge. |
+
+## T17 design and reuse
+
+Reuse the strict Go policy loader and evaluator, project-scoped API owner sessions, IAM human membership and verified action receipts. Keep proposals, evaluation cases and activation history distinct. Protect regression and holdout inputs from proposing agents. Evaluate candidates against both partitions, fence promotion by active base and digest and require a separate current owner decision for each promotion or rollback. Apply active policy at sensitive dispatch. Test only synthetic changes on disposable databases.
 
 ## T16 design and reuse
 

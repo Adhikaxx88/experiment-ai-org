@@ -77,6 +77,10 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	if monitoredModel {
 		operation = "model.generate"
 	}
+	learningCase := operation == "learning"
+	if learningCase {
+		operation = "kb.read"
+	}
 	kbCase := operation == "knowledge"
 	if kbCase {
 		operation = "kb.put"
@@ -142,7 +146,7 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	if monitoredModel {
 		policyJSON = strings.ReplaceAll(policyJSON, `"decision":"ALLOW"`, `"decision":"REQUIRE_APPROVAL"`)
 	}
-	if messaging || qualityCase || kbCase {
+	if messaging || qualityCase || kbCase || learningCase {
 		var cfg map[string]any
 		must(t, json.Unmarshal([]byte(policyJSON), &cfg))
 		rules := cfg["rules"].([]any)
@@ -152,6 +156,9 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 		}
 		if kbCase {
 			ops = []string{"kb.get", "kb.search", "kb.delete", "kb.rag"}
+		}
+		if learningCase {
+			ops = []string{"learning.propose"}
 		}
 		for _, op := range ops {
 			var rule map[string]any
@@ -189,7 +196,7 @@ VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+int
 VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
-	if messaging || qualityCase || kbCase {
+	if messaging || qualityCase || kbCase || learningCase {
 		limits.Total = 10
 		limits.Tool = 10
 	}

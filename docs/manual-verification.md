@@ -133,3 +133,5 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T16 | T16-M01 | Retrieval, deletion dan restore pada Docker Desktop | Jalankan `py -3.12 scripts/check_t16.py` pada checkout bersih dengan Docker Desktop dan catat SHA. | Model diperiksa checksum-nya, hasil versi aktif cocok sesudah restore, hasil terhapus dan scope lain tetap tidak muncul. | | PENDING MANUAL VERIFICATION | |
+
+| T17 | T17-M01 | Owner review | On a disposable project follow the T17 procedure in docs/testing.md and record the revision. | The owner sees the evidence and evaluates the proposal before deciding whether to promote or roll back. | | PENDING MANUAL VERIFICATION | |

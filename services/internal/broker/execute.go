@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/governance"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
 	"time"
 
@@ -80,10 +81,14 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)
-	case "kb.put", "kb.get", "kb.search", "kb.delete", "kb.rag", "quality.verify", "quality.release", "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
+	case "learning.propose", "kb.put", "kb.get", "kb.search", "kb.delete", "kb.rag", "quality.verify", "quality.release", "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
 		if err != nil {
+			return o, err
+		}
+		if v.operation == "learning.propose" {
+			o.output, err = governance.Propose(ctx, s.DB, snap, content)
 			return o, err
 		}
 		switch v.operation {
