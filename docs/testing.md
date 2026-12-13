@@ -190,3 +190,11 @@ Job identity ditambahkan ke workflow offline acceptance yang tetap menjalankan g
 ## Penerimaan T10
 
 `python scripts/check_t10.py` membangun image Go dari checkout dan menjalankan race tests terhadap PostgreSQL terisolasi dengan migrasi aktual. TestProtectedOrder menggunakan route Broker, sesi approver API, receipt dan read-back tabel order. Fixture memasang kuota, katalog, grant dan quote. Uji negatif mencakup scope, replay, revocation, expiry, kuota, outage sesudah admission serta perubahan payload. Model memakai adapter sintetis di balik Gateway. Jalankan juga gate T06, T07 dan T09 serta regression utama. Catat hasil manual di [checklist](manual-verification.md#t10--runtime-broker).
+
+## T12 · Planner dan scheduler
+
+Jalankan `uv run --locked python -B -m unittest tests.test_t12_plan tests.test_t12_checkpoint tests.test_t12_entry`. Tes CLI menjalankan dua proses worker dengan database checkpoint yang sama dan HTTP Broker simulasi. Uji PostgreSQL `scripts/check_t10.py` juga memanggil operasi `model.plan` melalui Broker asli dengan model palsu, memeriksa goal dan dependency yang disimpan.
+
+Untuk worker offline, tambahkan `-f compose.orchestrator.yaml` setelah Compose dasar dan overlay Broker. Tentukan `NUSA_SCHEDULER_BINDING` sebagai path file binding yang disiapkan operator. Binding berisi run ID, daftar agent dan kapabilitas yang disetujui, kapasitas, aksi perencanaan dan template tindakan per actor dan kapabilitas. Setiap binding aksi mencantumkan grant ID, header versi dan nama variabel environment assertion yang disuntikkan ke worker. Gunakan IAM, policy, input dan kuota yang sudah diprovisi. Broker memeriksa kembali grant dan versi pada dispatch.
+
+Di container worker jalankan `python -m worker.orchestrator.control run --binding /binding/case.json --checkpoint /checkpoints/cases.db`. Gunakan `events` untuk membaca urutan progress, `cancel` untuk menghentikan admission baru, atau `resume-approval --task-id UUID` setelah approval. Simpan volume checkpoint saat restart. Lease yang sudah mulai dispatch dan kehilangan hasil masuk NEEDS_REVIEW. Kapasitasnya tetap tertahan sampai outcome direkonsiliasi.

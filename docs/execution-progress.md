@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T12 Orchestrator, Planner & Scheduler. LangGraph plan validation and deterministic authorized capability assignment implemented. Durable scheduling remains open. |
+| Task / status | T12 Orchestrator, Planner & Scheduler. Deep Agents and LangGraph planning, scoped Broker model adapter, task DAG registration, worker CLI, durable leases and parallel scheduler implemented. Hosted CI and recovery review pending. |
 | Dependency | T11 [PR #24](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/24) merged to develop at a04ce141e5740075e5bf76102bacb13cec0c2780. |
-| Branch | feature/T12-orchestrator, [draft PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25), implementation head e280afd5495a416a35165dae8be3165a9289b000. |
+| Branch | feature/T12-orchestrator, [draft PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25), implementation head a1effcec125e1b82470587b0578b44a114d6cbc5. |
 | Automated evidence | T11 [CI 49079936412](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49079936412) passed all four jobs on aab6836b96027b81a7e2b697fb340a3f37633bea. The merge contains zero file differences against that head. |
 | Manual / blockers | [Owner-local checks](manual-verification.md) remain pending. No live model authorization. |
-| Resume / next | Three planner tests pass with the locked environment. Resume by implementing persistent leases and fenced dispatch, wiring the approved case goal into a protected planning action and running worker entry-point restart, cancellation, parallelism and reconciliation tests. T13 follows verified T12 merge. |
+| Resume / next | Six offline tests passed, including CLI restart. Native PostgreSQL acceptance verified the case goal, model quota and task dependency persistence. Review lost planning response recovery and exact-head CI before merge. T13 follows verified T12 merge. |
 
 ## T12 design and reuse
 

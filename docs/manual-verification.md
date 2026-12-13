@@ -103,3 +103,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T11 | T11-M01 | Sandbox pada Docker Desktop pemilik | Pada checkout bersih catat SHA, jalankan `py -3.13 scripts/check_t10.py`. | Kedua domain selesai melalui Broker, penolakan grant dan batas guest lulus, workspace uji dibersihkan. |  | PENDING MANUAL VERIFICATION |  |
+
+## T12 · Worker pada perangkat pemilik
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T12 | T12-M01 | Restart checkpoint pada volume worker lokal | Pada checkout bersih jalankan tes CLI di [panduan pengujian](testing.md) lalu catat SHA. | Pemanggilan kedua mengembalikan event yang sama tanpa memanggil planner atau tool lagi. | | PENDING MANUAL VERIFICATION | |
