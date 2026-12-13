@@ -2,14 +2,11 @@
 
 ## Current task
 
-| Field | State |
-| --- | --- |
-| Task / status | T21 AgentDojo. Native archive validation passed locally on PR #34. |
-| Dependency | T20 [PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33) merged at 27c7b5e8607509f4ef99138d58987414a5e53248. |
-| Automated tests | Native Handbook CI 49102534216 and regression CI 49102534201 passed seven jobs at 8857447e54a186d6fd2446641fc1ca3b69fb71ed. Merged tree matched. Public HR case accepted by owner. Original 283-event case remains unverified. |
-| Branch | feature/T21-agentdojo. |
-| Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Check hosted native and regression jobs, complete review, then merge and start T22. |
+T22 on feature/T22-evaluation-framework starts from T21 merge b3405fab9370568985a17d399cb159dd4717007e. [PR #34](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/34) passed native CI 49104153606 and regression CI 49104153605 on 26a97157f82e175ae3a01f929eeec36f782f8f1c; the merge tree is identical. Manual checks remain in the shared checklist. Next task is T23 after verified T22 merge.
+
+## T22 design and reuse
+
+Read outputs from the four existing native evaluators. Preserve the complete native payload and metric names in a per-case record. Attach execution metadata, governance decisions and evidence from the submitting run. Group coverage by benchmark and configuration, reject duplicate trial identities, preserve unknown usage and violations, and export lossless structured CSV fields alongside JSON. No cross-benchmark score is computed.
 
 ## T21 verification
 
