@@ -189,12 +189,13 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 			return empty, identity.ErrDenied
 		}
 	}
-	if v.operation == "model.generate" && s.Gateway == nil {
+	modelAction := v.operation == "model.generate" || v.operation == "model.plan"
+	if modelAction && s.Gateway == nil {
 		return empty, quota.ErrUnavailable
 	}
 	var claim *quota.Claim
 	ledger := quota.Ledger{DB: s.DB}
-	if v.operation != "model.generate" {
+	if !modelAction {
 		canonical, _ := json.Marshal(action)
 		hash := sha256.Sum256(canonical)
 		scope := quota.Scope{ProjectID: string(claims.Project), RunID: string(action.RunID), AgentID: string(action.Actor)}

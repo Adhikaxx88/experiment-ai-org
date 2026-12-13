@@ -40,7 +40,7 @@ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3`, project, run, id).Sca
 		if err != nil {
 			return Result{}, err
 		}
-	case "model.generate":
+	case "model.generate", "model.plan":
 		if s.Gateway == nil || !external.Valid {
 			return Result{}, ErrUncertain
 		}
