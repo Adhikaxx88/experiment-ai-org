@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -144,7 +145,7 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 VALUES($1,$2,$3,$4,ARRAY['quote'],'order.create',20,$5,'chair','black',now()+interval '1 hour')`, project, run, tool, resource, amount/20)
 	} else {
 		exec(t, db, `INSERT INTO public.broker_inputs(project_id,run_id,tool,resource,refs,operation,content,expires_at)
-VALUES($1,$2,$3,$4,ARRAY['quote'],$5,'private approved content',now()+interval '1 hour')`, project, run, tool, resource, operation)
+VALUES($1,$2,$3,$4,ARRAY['quote'],$5,$6,now()+interval '1 hour')`, project, run, tool, resource, operation, fixtureContent(operation))
 	}
 	limits := quota.Limits{Total: 1, Model: 1, Tool: 1, Concurrent: 1, Deadline: time.Now().Add(time.Hour)}
 	scope := quota.Scope{ProjectID: string(project), RunID: string(run)}
@@ -428,4 +429,70 @@ func TestStalePolicyStopsDispatch(t *testing.T) {
 		t.Fatal("stale policy permitted dispatch")
 	}
 	f.expectCounts(t, 0, 0)
+}
+
+func fixtureContent(operation string) string {
+	switch operation {
+	case "sandbox.quote":
+		return `{"units":20,"unit_price_cents":4000}`
+	case "sandbox.format-go":
+		return `{"source":"package p\nvar x=1"}`
+	default:
+		return "private approved content"
+	}
+}
+
+func TestSandboxDispatch(t *testing.T) {
+	for _, tc := range []struct{ operation, output string }{{"sandbox.quote", `{"total_cents":80000}`}, {"sandbox.format-go", `{"formatted":"package p\n\nvar x = 1\n"}`}} {
+		t.Run(tc.operation, func(t *testing.T) {
+			f := setupOperation(t, 0, tc.operation)
+			repo := t.TempDir()
+			git := func(args ...string) string {
+				t.Helper()
+				cmd := osexec.Command("git", append([]string{"-C", repo}, args...)...)
+				b, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("%s %v", b, err)
+				}
+				return strings.TrimSpace(string(b))
+			}
+			git("init", "--quiet")
+			git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base")
+			cfg := &f.handler.Sandbox
+			cfg.Repository = repo
+			cfg.Revision = git("rev-parse", "HEAD")
+			cfg.WorkspaceRoot = t.TempDir()
+			cfg.GuestFile = filepath.Join(t.TempDir(), "guest.wasm")
+			cmd := osexec.Command("go", "build", "-buildvcs=false", "-o", cfg.GuestFile, "../../cmd/domain-guest")
+			cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+			if b, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("guest: %s %v", b, err)
+			}
+			bad := f
+			bad.grant = "20000000-0000-4000-a000-000000000099"
+			if denied := bad.submit(t); denied.Code != 403 {
+				t.Fatal(denied.Code, denied.Body.String())
+			}
+			f.expectCounts(t, 0, 0)
+			res := f.submit(t)
+			if res.Code != 200 {
+				t.Fatal(res.Code, res.Body.String())
+			}
+			var out Result
+			must(t, json.Unmarshal(res.Body.Bytes(), &out))
+			if out.State != "COMPLETED" || out.Output != tc.output || out.Receipt == "" {
+				t.Fatalf("unexpected %v", out)
+			}
+			replay := f.submit(t)
+			if replay.Code != 200 {
+				t.Fatal(replay.Code)
+			}
+			f.expectCounts(t, 0, 1)
+			entries, err := os.ReadDir(cfg.WorkspaceRoot)
+			must(t, err)
+			if len(entries) != 0 {
+				t.Fatal("workspace leaked")
+			}
+		})
+	}
 }

@@ -2,11 +2,14 @@ package sandboxrunner
 
 import (
 	"context"
+	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestConcurrentLeases(t *testing.T) {
@@ -58,4 +61,56 @@ func TestConcurrentLeases(t *testing.T) {
 			t.Errorf("%d worktrees remain", count)
 		}
 	})
+}
+
+func TestGuestBoundaries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "probe.wasm")
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", path, "./testdata/probe")
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build: %s %v", b, err)
+	}
+	module, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(t.TempDir(), "neighbor")
+	if err = os.WriteFile(sentinel, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	for _, mode := range []string{"io", "memory", "cpu"} {
+		t.Run(mode, func(t *testing.T) {
+			timeout := 3 * time.Second
+			if mode == "cpu" {
+				timeout = time.Second
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			var out cappedOutput
+			err := runGuest(ctx, module, "probe", mode, sentinel+"\n"+listener.Addr().String(), &out)
+			switch mode {
+			case "io":
+				if err != nil || out.String() != "denied" {
+					t.Fatalf("I/O boundaries: %q %v", out.String(), err)
+				}
+			case "memory":
+				if err == nil || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					t.Fatalf("expected memory limit: %v", err)
+				}
+			case "cpu":
+				if err == nil || !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					t.Fatalf("expected deadline: %v", err)
+				}
+			}
+		})
+	}
+	b, err := os.ReadFile(sentinel)
+	if err != nil || string(b) != "private" {
+		t.Fatal("neighbor modified")
+	}
 }
