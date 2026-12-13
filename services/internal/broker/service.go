@@ -133,7 +133,7 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 	}
 	if existing, ok, err := s.existing(ctx, claims.Project, id); ok || err != nil {
 		if err == nil && existing.State == "COMPLETED" {
-			existing.Output, err = s.readCompletedPlan(ctx, claims.Project, assertion, grant, versions, action, id)
+			existing.Output, err = s.readCompletedOutput(ctx, claims.Project, assertion, grant, versions, action, id)
 		}
 		return existing, err
 	}
@@ -338,9 +338,9 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 	return true, tx.Commit()
 }
 
-func (s Service) readCompletedPlan(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
-	var hasPlan bool
-	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1)", id).Scan(&hasPlan); err != nil || !hasPlan {
+func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
+	var hasOutput bool
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
 		return "", err
 	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -349,7 +349,7 @@ func (s Service) readCompletedPlan(ctx context.Context, project c.UUID, assertio
 	}
 	defer tx.Rollback()
 	v, err := input(ctx, tx, project, action, versions.Tool)
-	if err != nil || v.operation != "model.plan" {
+	if err != nil || (v.operation != "model.plan" && v.operation != "message.ack") {
 		return "", identity.ErrDenied
 	}
 	remaining, err := budget(ctx, tx, project, action.RunID)
@@ -361,9 +361,20 @@ func (s Service) readCompletedPlan(ctx context.Context, project c.UUID, assertio
 		return "", err
 	}
 	var out string
-	err = tx.QueryRowContext(ctx, `SELECT o.plan FROM public.planner_outputs o JOIN public.broker_dispatch d USING(action_id)
+	query := `SELECT o.plan FROM public.planner_outputs o JOIN public.broker_dispatch d USING(action_id)
  WHERE o.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED'
- AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=o.action_id)`, id, project, action.RunID, v.id).Scan(&out)
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=o.action_id)`
+	if v.operation == "message.ack" {
+		query = `SELECT json_build_object('message_id',m.message_id,'sender',m.sender,'receiver',m.receiver,'task_id',m.task_id,'kind',m.kind,'context',m.context_text,'evidence_action',m.evidence_action,'expires_at',m.expires_at)
+ FROM public.message_acknowledgements a JOIN public.agent_messages m USING(message_id) JOIN public.broker_dispatch d ON d.action_id=a.action_id JOIN public.action_requests q ON q.id=a.action_id
+ JOIN public.communication_members src ON (src.project_id,src.run_id,src.actor)=(m.project_id,m.run_id,m.sender)
+ JOIN public.communication_members dst ON (dst.project_id,dst.run_id,dst.actor)=(m.project_id,m.run_id,m.receiver)
+ JOIN public.identities si ON (si.project_id,si.actor)=(m.project_id,m.sender) AND si.active
+ WHERE a.action_id=$1 AND m.project_id=$2 AND m.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND q.actor=m.receiver
+ AND (src.is_hub OR dst.is_hub) AND m.expires_at>clock_timestamp()
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id IN(a.action_id,m.action_id))`
+	}
+	err = tx.QueryRowContext(ctx, query, id, project, action.RunID, v.id).Scan(&out)
 	if err != nil {
 		return "", identity.ErrDenied
 	}

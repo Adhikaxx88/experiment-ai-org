@@ -72,6 +72,10 @@ func TestCommunication(t *testing.T) {
 	if received.Code != 200 || !strings.Contains(received.Body.String(), msg.Context) {
 		t.Fatalf("missing handoff %d %s", received.Code, received.Body.String())
 	}
+	retry := ack.submit(t)
+	if retry.Code != 200 || !strings.Contains(retry.Body.String(), msg.Context) {
+		t.Fatalf("lost ACK response: %d %s", retry.Code, retry.Body.String())
+	}
 	denied(makeAction(helper, "message.ack", "duplicate_ack", map[string]any{"message_id": msg.Message}))
 	msg.Message = "30000000-0000-4000-a000-000000000098"
 	denied(makeAction(f, "message.send", "duplicate_handoff", msg))
