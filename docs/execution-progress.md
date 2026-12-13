@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T15 Watchdog & Recovery. Design and reuse recorded. |
+| Task / status | T15 Watchdog & Recovery. Independent supervisor, authenticated signals, incident persistence, cancellation and reconciliation implemented. |
 | Dependency | T14 [PR #27](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/27) merged to develop at 0fee703bf972997efdcb6c7ca6b18a31c4afd81d. |
 | Automated tests | [CI 49085420640](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49085420640) passed all four jobs on 8f2e7abfbbebd065371692f133fe3d3490c388f8, including full-history merge queue compatibility. Merge matches tested tree. |
-| Branch / PR | feature/T15-watchdog-recovery. No merge. |
+| Branch / PR | feature/T15-watchdog-recovery, [PR #28](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/28). Implementation tested at 6ce94e780b961c37658842b744fb605474738de3. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Implement independent recovery process, heartbeat, fenced cancellation and incident tests, then T16. |
+| Resume / next | Native PostgreSQL race acceptance passed for stall, cancellation, deadline and active approval revocation, including fake CLI process termination, persisted incidents and no redispatch. Verify exact-head CI and merge before T16. |
 
 ## T15 design and reuse
 

@@ -121,3 +121,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T14 | T14-M01 | Rilis artefak simulasi pada Docker Desktop | Jalankan `py -3.13 scripts/check_t10.py` pada checkout bersih dan catat SHA. | Reviewer independen menolak checksum yang salah. Rilis dari verdict sah memiliki satu receipt dan konten sama dengan artefak asli. | | PENDING MANUAL VERIFICATION | |
+
+## T15 · Watchdog dan recovery
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T15 | T15-M01 | Supervisor pada Docker Desktop pemilik | Pada checkout bersih jalankan `py -3.13 scripts/check_t10.py`. | Watchdog menghentikan CLI palsu untuk stall, cancel, deadline dan revocation. Setelah restart tidak muncul receipt baru atau dispatch ulang. | | PENDING MANUAL VERIFICATION | |
