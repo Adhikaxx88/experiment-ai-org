@@ -69,6 +69,9 @@ def analyze(lock, observations):
             raise ValueError("execution controls or receipt missing")
         if obs["native_result"].get("origin") in {"sealed_replay","official_archived_replay"}:
             raise ValueError("archived replay is not an experiment trial")
+        if obs.get("execution_status") not in {"completed","failed"}:
+            raise ValueError("missing execution outcome")
+        counts["failed"] += obs["execution_status"] == "failed"
         seen[key] = row
         counts[row["validity"]] += 1
         if row["validity"] != "VALID":
@@ -97,7 +100,7 @@ def analyze(lock, observations):
                             matched_pairs=sum(map(len,groups.values())),case_count=len(groups),
                             mean_difference=mean(means),bootstrap_95=interval(means,rng)))
     return dict(lock_sha256=lock["lock_sha256"],planned=len(trials),observed=len(seen),
-                missing=len(trials)-len(seen),valid=counts["VALID"],invalid=counts["INVALID"],
+                missing=len(trials)-len(seen),failed_executions=counts["failed"],valid=counts["VALID"],invalid=counts["INVALID"],
                 unverified=counts["UNVERIFIED_REPLAY"],comparisons=results,
                 coverage=len(seen)/len(trials),records=list(seen.values()))
 

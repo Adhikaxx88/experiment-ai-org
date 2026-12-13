@@ -1,0 +1,13 @@
+name: T23 offline experiment analysis
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'benchmarks/experiments/**'
+      - '.github/workflows/t23-experiments.yml'
+jobs:
+  matched-trials:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest benchmarks.experiments.test_controlled benchmarks.evaluation.test_records
