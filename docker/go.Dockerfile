@@ -34,6 +34,19 @@ COPY docker/broker-sandbox.sh /app/broker-sandbox.sh
 USER 65532:65532
 ENTRYPOINT ["/bin/sh","/app/broker-sandbox.sh"]
 
+FROM alpine:3.23 AS crm-modules
+RUN apk add --no-cache git python3
+COPY benchmarks/crm_source.py /stage.py
+RUN git init --bare /upstream && git -C /upstream fetch --depth=1 --no-recurse-submodules https://github.com/salesforce-misc/crm-agent-bench.git cdf4f2083b89acbe692a0a8fbf9fb840d5328029 && python3 /stage.py /upstream /native
+
+FROM sandbox-broker AS crm-broker
+USER root
+RUN apk add --no-cache python3 py3-pydantic
+COPY --from=crm-modules /native /opt/crm/native
+COPY benchmarks/crm_native.py /opt/crm/runner.py
+ENV NUSA_CRM_PYTHON=/usr/bin/python3 NUSA_CRM_RUNNER=/opt/crm/runner.py NUSA_CRM_MODULES=/opt/crm/native
+USER 65532:65532
+
 FROM scratch
 WORKDIR /app
 COPY --from=build /service /service

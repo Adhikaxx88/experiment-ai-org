@@ -1,4 +1,4 @@
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0017']::varchar[]
+SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0019a']::varchar[]
   AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
        WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
   AND NOT EXISTS (
@@ -57,3 +57,4 @@ SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0017
     AND to_regclass('public.broker_dispatch') IS NOT NULL
     AND to_regclass('public.broker_revocations') IS NOT NULL
     AND to_regclass('public.broker_simulated_orders') IS NOT NULL
+ AND to_regclass('public.crm_transactions') IS NOT NULL

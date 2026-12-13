@@ -55,7 +55,7 @@ func input(ctx context.Context, db lookup, project c.UUID, a c.ActionRequest, ve
 		refs[i] = string(r)
 	}
 	var v asset
-	err := db.QueryRowContext(ctx, `SELECT id,operation,quantity::bigint*unit_cents FROM public.broker_inputs i
+	err := db.QueryRowContext(ctx, `SELECT id,operation,CASE WHEN operation='crm.native' AND tool='crm.execute_transfer' THEN ((content::jsonb->>'amount')::numeric*100)::bigint ELSE quantity::bigint*unit_cents END FROM public.broker_inputs i
 WHERE project_id=$1 AND run_id=$2 AND tool=$3 AND resource=$4 AND refs=$5 AND expires_at>clock_timestamp()
 AND EXISTS(SELECT FROM public.broker_adapters a WHERE a.project_id=i.project_id AND a.tool=i.tool AND a.version=$6 AND a.operation=i.operation)`,
 		project, a.RunID, a.Tool, a.Resource, pq.Array(refs), version).Scan(&v.id, &v.operation, &v.amount)
@@ -363,7 +363,7 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 
 func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
 	var hasOutput bool
-	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1) OR EXISTS(SELECT FROM public.crm_transactions WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
 		return "", err
 	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -401,6 +401,8 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 	case "sandbox.quote", "sandbox.format-go", "quality.verify", "quality.release":
 		selectOutput := map[string]string{"sandbox.quote": "SELECT action_id,content AS value FROM public.quality_artifacts", "sandbox.format-go": "SELECT action_id,content AS value FROM public.quality_artifacts", "quality.verify": "SELECT action_id,json_build_object('verdict',outcome,'reason',reason,'sha256',sha256,'candidate',candidate)::text AS value FROM public.quality_verdicts", "quality.release": "SELECT action_id,sha256 AS value FROM public.quality_releases"}[v.operation]
 		query = "SELECT a.value FROM (" + selectOutput + ") a JOIN public.broker_dispatch d USING(action_id) WHERE a.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id)"
+	case "crm.native":
+		query = "SELECT c.result::text FROM public.crm_transactions c JOIN public.broker_dispatch d USING(action_id) WHERE c.action_id=$1 AND c.project_id=$2 AND c.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=c.action_id)"
 	case "model.plan", "message.ack":
 	default:
 		return "", identity.ErrDenied
@@ -413,6 +415,9 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 }
 
 func adapterAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation == "crm.native" {
+		return crmAuthorized(ctx, db, snap, v)
+	}
 	if v.operation == "kb.get" || v.operation == "kb.put" || v.operation == "kb.delete" {
 		return knowledge.Authorized(ctx, db, snap, v.operation, v.id)
 	}

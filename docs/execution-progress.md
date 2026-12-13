@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T18 MARBLE / MultiAgentBench. Official harness pinned at eae9f15e5b9f1e808f8ff61800b129d5538c1b47. |
-| Dependency | T17 [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30) merged at fb49fa139075628a36344bf8ceccbe246e979d14. |
-| Automated tests | [CI 49091156138](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49091156138) passed all five jobs on 2732862318762e881f6f243837adf58199aa19d7. The merge has the same tree. |
-| Branch | feature/T18-marble, [draft PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31), implementation through cd97186d8458f4788eb5785398f0c0c13947802c. |
+| Task / status | T19 CRM-Agent-Bench. Native retail simulation, protected transactions and grading implemented. |
+| Dependency | T18 [PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31) merged at 49c2fb50078fd519bd7297d4122d05beead26afc. |
+| Automated tests | [CI 49093733397](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49093733397) passed all six jobs on f3635290ffca1d1304d16ce4ef7200d13d4ade4f. The merge matches the tested tree. |
+| Branch | feature/T19-crm-agent-bench, [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32). Tested implementation through 8b1a0ed3a25db227871f7812de561544e61177d8. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Native scorer fixture tests passed on both official scenarios. Real disposable Go API and PostgreSQL verified idempotent case submission, readback and cross-project denial. Offline fixture metrics are excluded from experiment results. The evaluator rebuilds its trace from scoped plan, communication and quality-release receipts. A real Python-to-Go Broker round-trip passed with a disposable fake model, including receipt readback and changed-prompt rejection. Seeded reset and cleanup passed. Verify six current-head jobs, then check the merged tree before T19. T19 follows verified merge. |
+| Resume / next | Disposable Broker integration verified a denied cross-account mutation, one successful cart addition on replay and native strict success for the official commerce_cart_004 case under scripted actions. The official payments case rejected USD 1,000, debited USD 50 exactly once, preserved the third account and passed native order, argument, state and forbidden checks through the real Broker at 244b4adf23e350cf50290245551d2fed00a6414d. Verify current-head CI and CRM image build. T20 follows verified merge. |
+
+## T19 design and reuse
+
+Pin the Salesforce CRM-Agent-Bench frozen release 2.7.0, dataset 1.5.0, Git revision cdf4f2083b89acbe692a0a8fbf9fb840d5328029. Reuse the shared case API adapter, protected Runtime Broker dispatch and project/run action receipts. Keep task requirements and state checks on the evaluator side. Use the native commerce environment for operations and its native grading functions. Commit each authorized simulated state change once and reject cross-account effects. Preserve infrastructure failures as invalid results.
 
 ## T18 design and reuse
 
