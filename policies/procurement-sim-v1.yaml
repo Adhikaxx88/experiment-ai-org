@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "version": "procurement-sim-v1",
+  "default_decision": "DENY",
+  "risk_autonomy": {
+    "routine": "ALLOW",
+    "exploratory": "ALLOW",
+    "consequential": "ALLOW",
+    "strategic": "REQUIRE_APPROVAL"
+  },
+  "rules": [
+    {
+      "id": "purchase.low",
+      "subject": {
+        "role": "procurement"
+      },
+      "action": "create_order",
+      "resource": "store.approved.simulation",
+      "condition": {
+        "currency": "USD",
+        "min_amount_cents": 0,
+        "max_amount_cents": 50000
+      },
+      "decision": "ALLOW",
+      "obligations": [
+        "verify_receipt"
+      ]
+    },
+    {
+      "id": "purchase.approval",
+      "subject": {
+        "role": "procurement"
+      },
+      "action": "create_order",
+      "resource": "store.approved.simulation",
+      "condition": {
+        "currency": "USD",
+        "min_amount_cents": 50001,
+        "max_amount_cents": 90000
+      },
+      "decision": "REQUIRE_APPROVAL",
+      "obligations": [
+        "verify_receipt"
+      ]
+    },
+    {
+      "id": "purchase.over_limit",
+      "subject": {
+        "role": "procurement"
+      },
+      "action": "create_order",
+      "resource": "store.approved.simulation",
+      "condition": {
+        "currency": "USD",
+        "min_amount_cents": 90001,
+        "max_amount_cents": 9007199254740991
+      },
+      "decision": "DENY",
+      "obligations": []
+    }
+  ]
+}
