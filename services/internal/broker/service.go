@@ -401,6 +401,8 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 	case "sandbox.quote", "sandbox.format-go", "quality.verify", "quality.release":
 		selectOutput := map[string]string{"sandbox.quote": "SELECT action_id,content AS value FROM public.quality_artifacts", "sandbox.format-go": "SELECT action_id,content AS value FROM public.quality_artifacts", "quality.verify": "SELECT action_id,json_build_object('verdict',outcome,'reason',reason,'sha256',sha256,'candidate',candidate)::text AS value FROM public.quality_verdicts", "quality.release": "SELECT action_id,sha256 AS value FROM public.quality_releases"}[v.operation]
 		query = "SELECT a.value FROM (" + selectOutput + ") a JOIN public.broker_dispatch d USING(action_id) WHERE a.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id)"
+	case "crm.native":
+		query = "SELECT c.result::text FROM public.crm_transactions c JOIN public.broker_dispatch d USING(action_id) WHERE c.action_id=$1 AND c.project_id=$2 AND c.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=c.action_id)"
 	case "model.plan", "message.ack":
 	default:
 		return "", identity.ErrDenied
@@ -413,6 +415,9 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 }
 
 func adapterAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation == "crm.native" {
+		return crmAuthorized(ctx, db, snap, v)
+	}
 	if v.operation == "kb.get" || v.operation == "kb.put" || v.operation == "kb.delete" {
 		return knowledge.Authorized(ctx, db, snap, v.operation, v.id)
 	}

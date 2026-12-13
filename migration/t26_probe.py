@@ -1,4 +1,4 @@
-"""Isolated PostgreSQL acceptance for revision 0017."""
+"""Isolated PostgreSQL acceptance for revision 0019."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -178,7 +178,7 @@ def successful(name, adoption=None):
         if name == "empty":
             boundary_cases(db)
     park_database(name)
-    print(f"{name}: head 0017, replay and two healthy agent restarts, row and OID parity", flush=True)
+    print(f"{name}: head 0019, replay and two healthy agent restarts, row and OID parity", flush=True)
 
 
 def incompatible():
