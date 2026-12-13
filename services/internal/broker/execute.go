@@ -80,11 +80,23 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)
-	case "quality.verify", "quality.release", "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
+	case "kb.put", "kb.get", "kb.search", "kb.delete", "kb.rag", "quality.verify", "quality.release", "message.send", "message.ack", "kb.read", "model.generate", "model.plan", "sandbox.format-go", "sandbox.quote":
 		var content string
 		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
 		if err != nil {
 			return o, err
+		}
+		switch v.operation {
+		case "kb.put", "kb.get", "kb.search", "kb.delete", "kb.rag":
+			value, err := s.KB.Execute(ctx, snap, v.operation, content)
+			if err != nil {
+				return o, err
+			}
+			if v.operation != "kb.rag" {
+				o.output = value
+				return o, nil
+			}
+			content = value
 		}
 		if v.operation == "quality.verify" || v.operation == "quality.release" {
 			return s.quality(ctx, snap, v.operation, content)

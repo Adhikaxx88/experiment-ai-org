@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/knowledge"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
 	"io"
 	"mime"
@@ -54,7 +55,15 @@ func Open(db *sql.DB, gateway, token string) (*Service, error) {
 		return nil, err
 	}
 	runner := sandboxrunner.Runner{Repository: os.Getenv("NUSA_SANDBOX_REPOSITORY"), Revision: os.Getenv("NUSA_SANDBOX_REVISION"), WorkspaceRoot: os.Getenv("NUSA_SANDBOX_WORKSPACE"), GuestFile: os.Getenv("NUSA_SANDBOX_GUEST")}
-	return &Service{Sandbox: runner, DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}, nil
+	ks := knowledge.Store{DB: db}
+	if file := os.Getenv("NUSA_KB_MODEL"); file != "" {
+		ks.Model, err = knowledge.Load(file, os.Getenv("NUSA_KB_MODEL_SHA256"))
+		if err != nil {
+			ev.Close()
+			return nil, err
+		}
+	}
+	return &Service{KB: ks, Sandbox: runner, DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}, nil
 }
 
 func single(h http.Header, key string) string {

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/knowledge"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandboxrunner"
 	"net/http"
 
@@ -22,6 +23,7 @@ import (
 )
 
 type Service struct {
+	KB       knowledge.Store
 	Sandbox  sandboxrunner.Runner
 	DB       *sql.DB
 	IAM      identity.Service
@@ -201,7 +203,7 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 			return empty, identity.ErrDenied
 		}
 	}
-	modelAction := v.operation == "model.generate" || v.operation == "model.plan"
+	modelAction := v.operation == "model.generate" || v.operation == "model.plan" || v.operation == "kb.rag"
 	if modelAction && s.Gateway == nil {
 		return empty, quota.ErrUnavailable
 	}
