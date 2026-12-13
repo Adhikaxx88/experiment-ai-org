@@ -185,13 +185,13 @@ jobs:
           NUSA_POSTGRES_PASSWORD: disposable-ci-app
           POSTGRES_ADMIN_USER: postgres
           POSTGRES_ADMIN_PASSWORD: disposable-ci-admin
-          NUSA_T10_TEST_NONCE: isolated-marble-ci
           NUSA_MARBLE_TEST_PYTHON: python
           MARBLE_CHECKOUT: official-marble
         run: |
           python -m pip install 'psycopg[binary]' alembic sqlalchemy jsonschema
           python -m migration.upgrade
-          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t04_test_cluster AS SELECT true AS marker" -c "CREATE TABLE public.t07_test_cluster AS SELECT 'isolated-marble-ci'::text AS nonce"
+          export NUSA_T10_TEST_NONCE=$(python -c 'import secrets; print(secrets.token_hex(24))')
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t04_test_cluster AS SELECT true AS marker" -c "CREATE TABLE public.t07_test_cluster AS SELECT '$NUSA_T10_TEST_NONCE'::text AS nonce"
           export NUSA_ARTIFACT_DIR="$RUNNER_TEMP/marble-artifacts"
           mkdir -m 700 "$NUSA_ARTIFACT_DIR"
           go -C services build -o "$RUNNER_TEMP/api" ./cmd/api
