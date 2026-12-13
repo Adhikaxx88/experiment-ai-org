@@ -38,6 +38,7 @@ type condition struct {
 	Currency string `json:"currency"`
 	Min int64 `json:"min_amount_cents"`
 	Max int64 `json:"max_amount_cents"`
+	Risks []contracts.Risk `json:"risks"`
 }
 
 type rule struct {
@@ -216,7 +217,7 @@ func shape(raw []byte) bool {
 		if _, ok := object(r["subject"], []string{"role"}, []string{"actor"}); !ok {
 			return false
 		}
-		if _, ok := object(r["condition"], []string{"currency", "min_amount_cents", "max_amount_cents"}, nil); !ok {
+		if _, ok := object(r["condition"], []string{"currency", "min_amount_cents", "max_amount_cents", "risks"}, nil); !ok {
 			return false
 		}
 		// Reject null items (which would otherwise decode as empty strings).
@@ -265,9 +266,19 @@ func Load(raw []byte) (*Engine, error) {
 			return nil, ErrInvalidPolicy
 		}
 		seen[r.ID] = true
+		if len(r.Condition.Risks) == 0 || len(r.Condition.Risks) > 4 {
+			return nil, ErrInvalidPolicy
+		}
+		risks := map[contracts.Risk]bool{}
+		for _, risk := range r.Condition.Risks {
+			if _, ok := p.Risk[risk]; !ok || risks[risk] {
+				return nil, ErrInvalidPolicy
+			}
+			risks[risk] = true
+		}
 		obligations := map[contracts.Key]bool{}
 		for _, o := range r.Obligations {
-			if !validKey(o) || obligations[o] {
+			if !validKey(o) || obligations[o] || (o == "qualified_approval" && r.Decision == contracts.VerdictAllow) {
 				return nil, ErrInvalidPolicy
 			}
 			obligations[o] = true
@@ -320,6 +331,15 @@ func scopeContains(resources []contracts.Key, target contracts.Key) bool {
 	return seen[target]
 }
 
+func riskContains(risks []contracts.Risk, target contracts.Risk) bool {
+	for _, risk := range risks {
+		if risk == target {
+			return true
+		}
+	}
+	return false
+}
+
 // Evaluate consumes the existing v1 wire contract, plus a trusted snapshot.
 // A nil/zero engine, stale version/digest, unknown input, or conflict denies.
 // It never interprets an approval as permission or performs a dispatch.
@@ -368,6 +388,7 @@ func (e *Engine) Evaluate(id contracts.UUID, raw []byte, c Context) (contracts.D
 	for _, r := range e.p.Rules {
 		if r.Subject.Role != c.Role || (r.Subject.Actor != nil && *r.Subject.Actor != a.Actor) ||
 			r.Action != a.Tool || r.Resource != a.Resource || r.Condition.Currency != c.Currency ||
+			!riskContains(r.Condition.Risks, c.Risk) ||
 			a.Args.AmountCents < r.Condition.Min || a.Args.AmountCents > r.Condition.Max {
 			continue
 		}

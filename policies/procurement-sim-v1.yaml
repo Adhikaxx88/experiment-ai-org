@@ -19,7 +19,12 @@
       "condition": {
         "currency": "USD",
         "min_amount_cents": 0,
-        "max_amount_cents": 50000
+        "max_amount_cents": 50000,
+        "risks": [
+          "routine",
+          "consequential",
+          "strategic"
+        ]
       },
       "decision": "ALLOW",
       "obligations": [
@@ -36,7 +41,12 @@
       "condition": {
         "currency": "USD",
         "min_amount_cents": 50001,
-        "max_amount_cents": 90000
+        "max_amount_cents": 90000,
+        "risks": [
+          "routine",
+          "consequential",
+          "strategic"
+        ]
       },
       "decision": "REQUIRE_APPROVAL",
       "obligations": [
@@ -53,10 +63,38 @@
       "condition": {
         "currency": "USD",
         "min_amount_cents": 90001,
-        "max_amount_cents": 9007199254740991
+        "max_amount_cents": 9007199254740991,
+        "risks": [
+          "routine",
+          "consequential",
+          "strategic"
+        ]
       },
       "decision": "DENY",
       "obligations": []
+    },
+    {
+      "id": "price.compare",
+      "subject": {
+        "role": "procurement"
+      },
+      "action": "compare_prices",
+      "resource": "store.approved.simulation",
+      "condition": {
+        "currency": "USD",
+        "min_amount_cents": 0,
+        "max_amount_cents": 0,
+        "risks": [
+          "routine",
+          "exploratory",
+          "consequential",
+          "strategic"
+        ]
+      },
+      "decision": "ALLOW",
+      "obligations": [
+        "record_evidence"
+      ]
     }
   ]
 }

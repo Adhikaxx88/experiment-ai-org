@@ -72,6 +72,10 @@ Kandidat implementasi dan acceptance pada SHA 57143a7f9921d748c2d0a8dcdcb2e9285d
 | --- | --- | --- | --- | --- | --- | --- |
 | T07 | T07-M01 | Isolasi kuota dan persistensi pada Docker Desktop lokal | Dari checkout bersih jalankan `git rev-parse HEAD`, `docker version`, lalu `python scripts/check_t06.py`. Gunakan daemon lokal dan data sintetis saja. | Exit 0, PASS T07 PostgreSQL dan PASS T06/T07 Docker acceptance; gateway tidak memiliki akses DB, kuota bertahan setelah restart, outage ditolak tanpa dispatch baru, resource sementara dibersihkan. | | PENDING MANUAL VERIFICATION |
 
+## T08 · Policy Engine
+
+Tidak ada uji manual khusus T08 yang wajib ditunda: evaluator murni Go, tanpa service, Docker atau login baru. Seluruh acceptance policy dan regression wajib otomatis; tidak ada actual result manual yang dapat dianggap PASS. Checklist task sebelumnya tetap berlaku. Lihat [penerimaan T08](testing.md#penerimaan-t08).
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.
