@@ -169,13 +169,13 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 	if err != nil {
 		return empty, err
 	}
-	allowed, err := messageAuthorized(ctx, s.DB, snap, v)
+	allowed, err := adapterAuthorized(ctx, s.DB, snap, v)
 	if err != nil {
 		return empty, err
 	}
 	if !allowed {
 		decision.Verdict = c.VerdictDeny
-		decision.Reason = "communication_scope_denied"
+		decision.Reason = "adapter_scope_denied"
 		decision.Obligations = []c.Key{"record_evidence"}
 	}
 	wire, err := json.Marshal(decision)
@@ -264,7 +264,7 @@ WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' FOR UPDATE OF r,c`, sna
 	if _, err = s.IAM.CheckDispatch(ctx, tx, assertion, in); err != nil {
 		return "", err
 	}
-	allowed, err := messageAuthorized(ctx, tx, snap, v)
+	allowed, err := adapterAuthorized(ctx, tx, snap, v)
 	if err != nil {
 		return "", err
 	}
@@ -387,4 +387,11 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 		return "", identity.ErrDenied
 	}
 	return out, tx.Commit()
+}
+
+func adapterAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation == "quality.verify" || v.operation == "quality.release" {
+		return qualityAuthorized(ctx, db, snap, v)
+	}
+	return messageAuthorized(ctx, db, snap, v)
 }

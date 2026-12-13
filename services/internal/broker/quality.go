@@ -81,3 +81,41 @@ func (s Service) quality(ctx context.Context, snap registry.Snapshot, op, conten
 	obs.readback.RecordID = snap.ActionID
 	return obs, tx.Commit()
 }
+
+func qualityAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation != "quality.verify" && v.operation != "quality.release" {
+		return true, nil
+	}
+	var raw string
+	if err := db.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&raw); err != nil {
+		return false, err
+	}
+	var in qualityInput
+	var ok bool
+	if decodeMessage(raw, &in) != nil || len(in.Digest) != 64 {
+		return false, nil
+	}
+	if v.operation == "quality.verify" {
+		if !validMessageID(in.Candidate) || in.Verification != "" || in.Destination != "" {
+			return false, nil
+		}
+		err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.quality_artifacts a JOIN public.broker_dispatch d USING(action_id)
+ JOIN public.action_requests q ON q.id=d.action_id JOIN public.receipts r ON r.action_id=d.action_id
+ WHERE d.project_id=$1 AND d.run_id=$2 AND q.task_id=$3 AND a.action_id=$4 AND q.actor<>$5 AND d.state='COMPLETED'
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id))`, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, in.Candidate, snap.Scope.Actor).Scan(&ok)
+		return ok, err
+	}
+	dest, _ := json.Marshal(in.Destination)
+	if !validMessageID(in.Verification) || in.Candidate != "" || c.Validate("Key", dest) != nil {
+		return false, nil
+	}
+	err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.quality_verdicts v JOIN public.broker_dispatch d USING(action_id)
+ JOIN public.action_requests q ON q.id=d.action_id JOIN public.receipts r ON r.action_id=d.action_id
+ WHERE d.project_id=$1 AND d.run_id=$2 AND q.task_id=$3 AND v.action_id=$4 AND v.sha256=$5 AND v.outcome='VERIFIED' AND d.state='COMPLETED'
+ AND NOT EXISTS(SELECT FROM public.quality_releases WHERE verification=$4 OR (project_id=$1 AND run_id=$2 AND destination=$6))
+ AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id IN(v.action_id,v.candidate))
+ AND NOT EXISTS(SELECT FROM public.subtask_dependencies dep WHERE dep.run_id=d.run_id AND dep.subtask_id=q.task_id
+ AND NOT EXISTS(SELECT FROM public.quality_releases prior JOIN public.action_requests prior_action ON prior_action.id=prior.action_id
+ WHERE prior.run_id=d.run_id AND prior.project_id=d.project_id AND prior_action.task_id=dep.depends_on_subtask_id)))`, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, in.Verification, in.Digest, in.Destination).Scan(&ok)
+	return ok, err
+}
