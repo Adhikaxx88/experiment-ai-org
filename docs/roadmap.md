@@ -88,9 +88,9 @@ flowchart TD
 | Tanggal | Target dan status | Done When |
 | --- | --- | --- |
 | 26–27 Des 2026 | **T04.1** · Buat REST API Go<br>PENDING MANUAL VERIFICATION | POST dengan kunci idempotensi menghasilkan satu run dan outbox dalam satu transaksi. GET mengembalikan status persisten. Kontrak OpenAPI siap untuk frontend. |
-| 26–27 Des 2026 | **T06.1** · Hubungkan HTTP ke CLI simulasi<br>RENCANA | Gateway menerima job terautentikasi, menjalankan satu job per akun, lalu mengembalikan JSON dan status. Kredensial tetap di gateway. Worker hanya menerima hasil. |
+| 26–27 Des 2026 | **T06.1** · Hubungkan HTTP ke CLI simulasi<br>PARSIAL | Gateway menerima job terautentikasi, menjalankan satu job per akun, lalu mengembalikan JSON dan status. Kredensial tetap di gateway. Worker hanya menerima hasil. |
 | 28–29 Des 2026 | **T04.2** · Uji SSE, approval dan cancel<br>PENDING MANUAL VERIFICATION | Create, read, SSE dan cancel lulus. Koneksi melanjutkan dari event terakhir setelah restart. Approver yang salah ditolak. API live tidak mengirim event Preview. |
-| 28–29 Des 2026 | **T06.2** · Uji kegagalan gateway dan Codex<br>RENCANA | Fake CLI lulus uji JSON rusak, replay, timeout, penghentian proses, 429 dan login kedaluwarsa. Error judge ditandai INVALID. Smoke Codex wajib lulus. Tandai BLOCKED jika izin atau login belum tersedia. |
+| 28–29 Des 2026 | **T06.2** · Uji kegagalan gateway dan Codex<br>PARSIAL | Fake CLI lulus uji JSON rusak, replay, timeout, penghentian proses, 429 dan login kedaluwarsa. Error judge ditandai INVALID. Smoke Codex wajib lulus. Tandai BLOCKED jika izin atau login belum tersedia. |
 | 30 Des 2026 | **T05.1** · Hubungkan workspace ke API<br>PENDING MANUAL VERIFICATION | Client TypeScript dapat mengirim case, menampilkan DAG dan memperlihatkan payload persetujuan yang persis akan dijalankan. Mode demo diberi label terpisah. |
 | 30 Des 2026 | **T07.1** · Reservasi kuota sebelum panggilan<br>RENCANA | Ledger mengunci slot secara atomik untuk setiap panggilan termasuk judge. Saat 8 dari 10 slot terpakai dan 1 direservasi, hanya satu dari dua request paralel yang mendapat slot terakhir. |
 | 31 Des 2026 | **T05.2** · Uji alur pengguna<br>PENDING MANUAL VERIFICATION | Tes UI mencakup approve, deny, cancel, refresh, reconnect dan unduh artefak. Status selalu sesuai backend dan tidak ada secret di browser. |
@@ -166,7 +166,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 | **T03** · Event store dan audit<br>PENDING MANUAL VERIFICATION | 04 | Foundation + Backend | T02 | `services/internal/evidence/`, `worker/telemetry/`, `migration/` |
 | **T04** · REST API dan SSE<br>PENDING MANUAL VERIFICATION | 05 | Backend Agent | T02, T03 | `services/cmd/api/`, `services/internal/api/`, `contracts/openapi.yaml` |
 | **T05** · Workspace live<br>PENDING MANUAL VERIFICATION | 06 | Frontend Agent | T02, kontrak T04 | `frontend/src/`, `frontend/tests/`, client TypeScript dari OpenAPI |
-| **T06** · Adapter CLI dan smoke Codex<br>RENCANA | 07 | Gateway Agent | T01, T02, T03 | `services/cmd/subscription-gateway/`, `services/internal/providers/` |
+| **T06** · Adapter CLI dan smoke Codex<br>BLOCKED | 07 | Gateway Agent | T01, T02, T03 | `services/cmd/subscription-gateway/`, `services/internal/providers/` |
 | **T07** · Ledger kuota atomik<br>RENCANA | 08 | Gateway + Broker Agent | T02, T03, T06 | `services/internal/quota/`, `services/internal/providers/`, ledger kuota di PostgreSQL |
 | **T08** · Aturan risiko berversi<br>RENCANA | 09 | Governance Agent | T02, T03 | `services/internal/policy/`, `policies/`, `contracts/policy.schema.json` |
 | **T09** · Registry, IAM dan kredensial<br>RENCANA | 10 | Governance + Backend Agent | T02, T03 | `services/internal/identity/`, `services/internal/registry/` |
@@ -189,3 +189,5 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 ## Review dan persetujuan
 
 [Workflow dan bukti PR](development-guide.md) · [Gate rilis](deployment.md). Batas rilis tidak mencakup blockchain, formal verification, benchmark buatan sendiri atau scorecard gabungan. Akses CLI, sandbox yang didukung, alias dan kuota aktual, data produksi, retensi serta ukuran uji awal memerlukan keputusan pemilik.
+
+**Catatan T06 (13 Des 2026, draft):** kandidat core dan fake CLI lulus dalam modul terisolasi. Full checkout, Go 1.26, integrasi entrypoint/Compose dan regression belum tersedia; merge ditahan. [Bukti dan batas](subscription-gateway.md#kandidat-t06--blocked-untuk-integrasi). Tidak memulai T07.

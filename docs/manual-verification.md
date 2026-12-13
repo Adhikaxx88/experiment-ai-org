@@ -55,6 +55,15 @@ Catat SHA dan versi Docker. Jalankan dari checkout bersih tanpa grant produksi p
 | --- | --- | --- | --- | --- | --- | --- |
 | T05 | T05-M01 | Nginx dan SSE pada image web | Dari checkout bersih dengan Docker Desktop Linux containers dan port host kosong, jalankan `python scripts/init_env.py` lalu `python services/internal/api/docker_smoke.py --web`. | Exit 0 dan PASS T05 Docker web. Login, daftar run, task kosong dan frame SSE terbaca lewat Nginx. Restart API menolak sesi lama, replay mempertahankan ID dan cancel menghasilkan STOPPING. Volume uji dibersihkan. | | PENDING MANUAL VERIFICATION |
 
+## T06 · Subscription Gateway
+
+Hanya jalankan setelah entrypoint dan image T06 terintegrasi serta gate otomatis lulus. Kandidat kode awal `f6e0d2694347a3c264e34d7c23c03bdfe98f1df3` belum runnable sebagai service. Catat SHA aktual checkout yang diuji; jangan masukkan secret.
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T06 | T06-M01 | Image gateway dan isolasi worker | Setelah integrasi, jalankan Docker Compose smoke T06 dengan fake CLI, periksa probe port 1589 melalui jaringan internal, lifecycle job dan cancel, mount/network/env worker yang sudah disamarkan. | Fake CLI bekerja dalam satu gateway; worker tidak mendapat credential atau direct provider access; child cleanup terbukti; tidak ada fallback key. | | PENDING MANUAL VERIFICATION |
+| T06 | T06-M02 | Official Codex login dan inference | Hanya setelah izin live terpisah: owner login ChatGPT pada profil khusus gateway melalui official Codex CLI; periksa login status, lakukan satu smoke job non-sensitif dengan model yang diizinkan, cek structured output. | Login resmi dan entitlement terverifikasi, satu job selesai dengan output valid; tidak ada kredensial dalam response/log/worker. | | PENDING MANUAL VERIFICATION |
+
 ## Cara mencatat hasil
 
 - Setiap agent menambahkan tes manual milik task-nya dalam PR terkait. Baca versi terbaru sebelum mengedit. Cari ID dan skenario yang sama. Perbarui baris yang ada, pertahankan ID, hasil sebelumnya dan catatan task lain. Untuk skenario baru, gunakan ID berikutnya dalam format `Txx-Mnn`.

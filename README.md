@@ -59,3 +59,7 @@ Mode statis memerlukan Compose tanpa daemon. Untuk pengembangan lokal gunakan Go
 Baca [AGENTS.md](AGENTS.md) serta [roadmap](docs/roadmap.md). Gunakan satu worktree dan branch `feature/Txx-...` dari `develop` per task. Sertakan hasil tes dan rollback dalam PR ke `develop`. Rilis ke `main` memerlukan review dan persetujuan owner.
 
 **[Indeks dokumentasi](docs/README.md)** · [Struktur folder](docs/folder-structure.md) · [Panduan pengembangan](docs/development-guide.md) · [Migrasi T00](docs/migration.md)
+
+### T06 — kandidat dalam pengembangan
+
+Draft package Codex-only di `services/internal/providers/` telah lulus pengujian fake CLI terisolasi; belum menjadi gateway aktif. Integrasi entrypoint, Docker, regression Go 1.26 dan contract gate masih BLOCKED. Lihat [status gateway](docs/subscription-gateway.md) dan [checklist](docs/manual-verification.md). Tidak ada live provider call atau perubahan release.
