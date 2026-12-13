@@ -4,6 +4,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import secrets
+import socket
+import time
+from urllib.request import Request, urlopen
 import subprocess
 import tempfile
 from uuid import UUID, uuid4
@@ -11,6 +15,44 @@ from uuid import UUID, uuid4
 
 def run(*cmd, env=None, cwd=None):
     return subprocess.check_output(cmd, env=env, cwd=cwd, text=True).strip()
+
+
+def rollback(folder, db, project, run_id, artifact, data):
+    revision = os.environ["NUSA_T24_ROLLBACK_SHA"]
+    if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+        raise ValueError("invalid rollback revision")
+    fresh = folder/"fresh"
+    run("git","merge-base","--is-ancestor",revision,"HEAD",cwd=fresh)
+    run("git","checkout","--quiet","--detach",revision,cwd=fresh)
+    binary = folder/"prior-api"
+    run("go","build","-o",str(binary),"./cmd/api",cwd=fresh/"services")
+    key = secrets.token_hex(32)
+    grant = dict(project=project, actor="owner", role="owner", sha256=hashlib.sha256(key.encode()).hexdigest())
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port = sock.getsockname()[1]
+    env = dict(os.environ,PGDATABASE=db,NUSA_ARTIFACT_DIR=str(folder/"restored-artifacts"),
+               NUSA_API_GRANTS=json.dumps([grant]),PORT=str(port))
+    origin = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen([binary,"loopback"],cwd=fresh,env=env)
+    try:
+        for _ in range(150):
+            try:
+                with urlopen(origin+"/ready",timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise RuntimeError("previous revision failed readiness on restored state")
+        with urlopen(Request(origin+"/api/v1/session",method="POST",headers={"Authorization":"Bearer "+key}),timeout=5) as response:
+            token = json.load(response)["token"]
+        path = f"/api/v1/runs/{run_id}/artifacts/{artifact}"
+        with urlopen(Request(origin+path,headers={"Authorization":"Bearer "+token}),timeout=5) as response:
+            assert json.load(response) == json.loads(data)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=8)
 
 
 def verify(root, captured):
@@ -26,10 +68,10 @@ def verify(root, captured):
         run("git","clone","-q",str(archive),str(folder/"fresh"))
         assert run("git","rev-parse","HEAD^{tree}",cwd=folder/"fresh") == run("git","rev-parse","HEAD^{tree}",cwd=root)
         backup = folder/"database.dump"
-        run("pg_dump","--format=custom","--no-owner","--file",str(backup),env=admin)
+        run("pg_dump","--format=custom","--file",str(backup),env=admin)
         run("createdb",db,env=admin)
         restored = dict(admin,PGDATABASE=db)
-        run("pg_restore","--exit-on-error","--no-owner","--dbname",db,str(backup),env=restored)
+        run("pg_restore","--exit-on-error","--dbname",db,str(backup),env=restored)
         sql = lambda query: run("psql","-XAtq","-v","ON_ERROR_STOP=1","-c",query,env=restored)
         order = sql(f"SELECT o.item,o.color,o.quantity,o.amount_cents FROM public.broker_simulated_orders o JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
         assert order == "chair|black|20|80000"
@@ -45,6 +87,9 @@ def verify(root, captured):
         assert hashlib.sha256(data).hexdigest() == digest
         state = json.loads(data)
         assert (state["quantity"],state["amount_cents"],state["status"]) == (20,80000,"VERIFIED")
+        project = str(UUID(sql(f"SELECT project_id FROM public.cases WHERE run_id='{run_id}'")))
+        rollback(folder,db,project,run_id,artifact,data)
+        print("Previous API served the restored artifact after rollback")
         print("Restored source tree, purchase, unique receipt and checksummed artifact to clean destinations")
 
 

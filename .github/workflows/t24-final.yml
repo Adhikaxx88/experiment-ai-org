@@ -51,6 +51,7 @@ jobs:
         env:
           PGHOST: 127.0.0.1
           PGPORT: ${{ job.services.database.ports[5432] }}
+          NUSA_T24_ROLLBACK_SHA: ${{ github.event.pull_request.base.sha }}
           PGDATABASE: nusa
           PGUSER: nusa
           PGPASSWORD: disposable-t24-app
