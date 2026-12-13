@@ -216,9 +216,8 @@ func TestQuotaPersistentRead(t *testing.T){
 	_,e=l.Reserve(testContext,req(s,"next","model"));wantErr(t,e,ErrExhausted)
 }
 func TestQuotaGatewaySeed(t *testing.T){
-	db:=testDB(t,"gateway-seed");l:=Ledger{DB:db}
-	s:=createScope(t,db,fixtureProject,fixtureRun,5)
-	provision(t,l,s,policy(5,5,0,1,time.Hour))
+	db:=testDB(t,"gateway-seed")
+	createScope(t,db,fixtureProject,fixtureRun,5)
 }
 func TestQuotaHTTPBoundary(t *testing.T){
 	h,e:=NewHandler(Ledger{},testToken);must(t,e)

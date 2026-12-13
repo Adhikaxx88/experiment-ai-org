@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"syscall"
+
+ "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
 )
 
 var jobName = regexp.MustCompile(`^job_[0-9a-f]{32}\.json$`)
@@ -21,6 +23,8 @@ type reservation struct {
 	RunID string `json:"run_id"`
 	Model string `json:"model"`
 	Hash string `json:"request_sha256"`
+ Claim *quota.Claim `json:"claim,omitempty"`
+ Receipt *quota.Receipt `json:"receipt,omitempty"`
 }
 type journal struct {
 	dir string
@@ -63,12 +67,15 @@ func NewPersistentServer(token string, models map[string]string, adapter Adapter
 
 func (j *journal) load(s *Server) error {
 	files, err := os.ReadDir(j.dir)
-	if err != nil || len(files) > jobLimit+1 {
+	if err != nil || len(files) > jobLimit+2 {
 		return errors.New("job journal capacity or read failure")
 	}
 	for _, f := range files {
 		name := f.Name()
-		if name == ".lock" {
+		if name == ".receipt-pending" {
+ if !f.Type().IsRegular() {return errors.New("invalid temporary receipt")}; continue
+ }
+ if name == ".lock" {
 			continue
 		}
 		if !jobName.MatchString(name) || !f.Type().IsRegular() {
@@ -97,13 +104,25 @@ func (j *journal) load(s *Server) error {
 		copy(hash[:], h)
 		en := &entry{hash:hash, job:Job{ID:v.JobID, RequestID:v.RequestID, RunID:v.RunID, Provider:"codex", Model:v.Model,
 			Status:"failed", Error:&Problem{503,"job_result_unavailable_after_restart"}}}
+		if v.Claim != nil {
+			if v.Claim.RequestID != v.RequestID || v.Claim.RunID != v.RunID || v.Claim.ProjectID == "" || v.Claim.AgentID == "" || v.Claim.LeaseToken == "" {
+				return errors.New("invalid journal claim")
+			}
+			en.quotaClaim = v.Claim
+		}
+		if v.Receipt != nil {
+			if v.Claim == nil || v.Receipt.Claim != *v.Claim || v.Receipt.EvidenceRef != v.JobID {
+				return errors.New("unbound journal receipt")
+			}
+			en.recoveredReceipt = v.Receipt
+		}
 		s.jobs[v.JobID]=en
 		s.requests[v.RequestID]=en
 	}
 	return nil
 }
 func (j *journal) reserve(en *entry) error {
-	v := reservation{en.job.ID,en.job.RequestID,en.job.RunID,en.job.Model,hex.EncodeToString(en.hash[:])}
+	v := reservation{JobID:en.job.ID,RequestID:en.job.RequestID,RunID:en.job.RunID,Model:en.job.Model,Hash:hex.EncodeToString(en.hash[:]),Claim:en.quotaClaim}
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -143,4 +162,24 @@ func (s *Server) Release() error {
 		return err
 	}
 	return nil
+}
+
+func (j *journal) saveReceipt(en *entry, receipt *quota.Receipt) error {
+	v := reservation{JobID: en.job.ID, RequestID: en.job.RequestID, RunID: en.job.RunID, Model: en.job.Model, Hash: hex.EncodeToString(en.hash[:]), Claim: en.quotaClaim, Receipt: receipt}
+	body, err := json.Marshal(v)
+	if err != nil { return err }
+	// The exclusive journal lock and single active job serialize receipt writes.
+	tmp := filepath.Join(j.dir, ".receipt-pending")
+	fd, err := syscall.Open(tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_TRUNC|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)
+	if err != nil { return err }
+	f := os.NewFile(uintptr(fd), tmp)
+	if _, err = f.Write(body); err == nil { err = f.Sync() }
+	closeErr := f.Close()
+	if err != nil { return err }
+	if closeErr != nil { return closeErr }
+	if err = os.Rename(tmp, filepath.Join(j.dir, v.JobID+".json")); err != nil { return err }
+	d, err := os.Open(j.dir)
+	if err != nil { return err }
+	defer d.Close()
+	return d.Sync()
 }

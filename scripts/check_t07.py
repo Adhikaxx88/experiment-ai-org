@@ -1,5 +1,7 @@
 """T07 acceptance against a disposable, internal PostgreSQL cluster."""
+import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import secrets
 import subprocess
@@ -124,6 +126,20 @@ class QuotaFixture:
                "--mount", f"type=bind,source={token_path},target=/fixture/token,readonly",
                self.broker_image, capture=True)
         docker("network", "connect", "--alias", "broker", self.provider, self.broker)
+        scope = {"project_id": "10000000-0000-4000-a000-000000000001",
+                 "run_id": "20000000-0000-4000-a000-000000000002"}
+        limits = {"max_total": 5, "max_model": 5, "max_tool": 0, "max_concurrent": 1,
+                  "deadline": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+        for operation in ("configure-run", "configure-agent"):
+            if operation == "configure-agent":
+                scope["agent_id"] = "judge"
+            command = ["docker", "exec", "-i", self.broker, "/service", operation]
+            payload = json.dumps({"scope": scope, "limits": limits})
+            for _ in range(2):
+                subprocess.run(command, cwd=ROOT, input=payload, text=True, check=True)
+            changed = json.dumps({"scope": scope, "limits": {**limits, "max_model": 4}})
+            if subprocess.run(command, cwd=ROOT, input=changed, text=True).returncode == 0:
+                raise RuntimeError("broker allowed an immutable budget to change")
         # Broker health includes other production dependencies. The integration
         # probes its authenticated quota endpoint directly instead.
         time.sleep(1)

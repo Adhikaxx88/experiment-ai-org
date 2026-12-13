@@ -14,6 +14,8 @@ Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desa
 | 8 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana menjalankan mode default dan dev, merilis dan memulihkan? |
 | 9 | [Verifikasi manual](manual-verification.md) | Tes apa yang masih menunggu pemilik dan apa bukti yang sudah tersedia? |
 
+Lihat [progres eksekusi](execution-progress.md) untuk branch, PR, bukti CI dan titik lanjut T10–T24.
+
 ## Membaca status
 
 - **Aktual** menunjukkan perilaku yang ditemukan di source. Hasil eksekusi dilaporkan terpisah di pengujian.

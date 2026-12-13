@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"log"
 	"os"
+	"time"
 
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/health"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
@@ -12,6 +13,20 @@ import (
 )
 
 func main(){
+	if len(os.Args) > 1 && !(len(os.Args) == 2 && os.Args[1] == "probe") {
+		if len(os.Args) != 2 || (os.Args[1] != "configure-run" && os.Args[1] != "configure-agent") {
+			log.Fatal("expected configure-run or configure-agent")
+		}
+		db, err := sql.Open("postgres", "sslmode=disable connect_timeout=2")
+		if err != nil { log.Fatal("cannot configure quota database") }
+		defer db.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := provision(ctx, db, os.Args[1], os.Stdin); err != nil {
+			log.Fatal("quota configuration failed: ", err)
+		}
+		return
+	}
 	gateway,runner:=os.Getenv("GATEWAY_URL"),os.Getenv("RUNNER_URL")
 	ready:=func(ctx context.Context)bool{return health.Probe(ctx,gateway)&&health.Probe(ctx,runner)}
 	switch os.Getenv("NUSA_QUOTA_ENABLED"){

@@ -17,6 +17,18 @@ func NewQuotaServer(token string, models map[string]string, adapter Adapter, dir
 	if gate == nil { return nil,errors.New("quota gate required") }
 	s,err := NewPersistentServer(token,models,adapter,dir)
 	if err != nil { return nil,err }
+	for _, en := range s.jobs {
+		if en.recoveredReceipt == nil { continue }
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		err := gate.Finish(ctx, *en.recoveredReceipt)
+		cancel()
+		if err == nil { err = s.journal.saveReceipt(en, nil) }
+		if err != nil {
+			s.Close()
+			_ = s.Release()
+			return nil, errors.New("quota receipt reconciliation failed")
+		}
+	}
 	s.quota = gate
 	return s,nil
 }
@@ -71,7 +83,12 @@ func (s *Server) finishQuota(c *quota.Claim,j Job,result Result)*Problem {
 	if result.Usage != nil { usage = quota.Tokens{Input:result.Usage.InputTokens,Output:result.Usage.OutputTokens,CachedInput:result.Usage.CachedInputTokens} }
 	ctx,cancel := context.WithTimeout(context.Background(),4*time.Second)
 	defer cancel()
-	err := s.quota.Finish(ctx,quota.Receipt{Claim:*c,Outcome:j.Status,Known:j.Status=="completed",EvidenceRef:j.ID,Usage:usage})
+	receipt := quota.Receipt{Claim:*c,Outcome:j.Status,Known:j.Status=="completed",EvidenceRef:j.ID,Usage:usage}
+	if s.journal != nil {
+		if err := s.journal.saveReceipt(s.jobs[j.ID], &receipt); err != nil { return &Problem{503,"quota_reconciliation_required"} }
+	}
+	err := s.quota.Finish(ctx,receipt)
+	if err == nil && s.journal != nil { err = s.journal.saveReceipt(s.jobs[j.ID], nil) }
 	if err != nil { return &Problem{503,"quota_reconciliation_required"} }
 	return nil
 }
