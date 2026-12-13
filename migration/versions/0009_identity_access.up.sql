@@ -145,14 +145,23 @@ CREATE TABLE public.iam_events (
 -- never remove the highest version and silently reactivate an older one.
 CREATE FUNCTION public.iam_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'immutable IAM history' USING ERRCODE='23514'; END $$;
-DO $$
-DECLARE name text;
-BEGIN
-    FOREACH name IN ARRAY ARRAY['iam_projects','iam_agents','iam_models','iam_tools','iam_resources',
-       'iam_keys','iam_revocations','iam_events'] LOOP
-        EXECUTE format('CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable()',name);
-    END LOOP;
-END $$;
+-- Explicit DDL avoids DB-API placeholder interpretation of PostgreSQL format specifiers.
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_projects
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_agents
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_models
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_tools
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_resources
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_keys
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_revocations
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
+CREATE TRIGGER freeze_iam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.iam_events
+    FOR EACH STATEMENT EXECUTE FUNCTION public.iam_immutable();
 CREATE FUNCTION public.iam_revoke_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP <> 'UPDATE' THEN
