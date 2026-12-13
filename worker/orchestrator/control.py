@@ -35,8 +35,11 @@ def run_case(binding: dict, checkpoint: Checkpoint, address: str):
         checkpoint.install(run, plan, agents, capacity)
 
     def resolve(lease):
-        entry = binding["actions"][lease.assignment["task"]["key"]]
-        return BoundAction(address, headers(entry), entry["action"])
+        assignment = lease.assignment
+        entry = binding["actions"][assignment["actor"]][assignment["task"]["capability"]]
+        action = {**entry["action"], "actor": assignment["actor"], "task_id": lease.task_id,
+                  "run_id": str(run), "idempotency_key": lease.task_id}
+        return BoundAction(address, headers(entry), action)
 
     while run_wave(checkpoint, run, resolve, capacity):
         pass

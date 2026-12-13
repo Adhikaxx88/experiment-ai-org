@@ -277,9 +277,25 @@ func TestDeniedAndRevoked(t *testing.T) {
 	})
 }
 
-type fakeModel struct{ calls atomic.Int32 }
+type fakeModel struct {
+	calls    atomic.Int32
+	planning bool
+}
+
+const testPlan = `{"tasks":[{"key":"measure","objective":"Measure stock","capability":"orders","done_when":["count verified"],"depends_on":[]},{"key":"report","objective":"Report count","capability":"orders","done_when":["count reported"],"depends_on":["measure"]}]}`
 
 func (f *fakeModel) Execute(_ context.Context, model string, r providers.Request) (providers.Result, *providers.Problem) {
+	if f.planning {
+		var prompt struct {
+			Goal      string
+			Catalogue string `json:"approved_planning_context"`
+		}
+		if model != "fake-codex" || json.Unmarshal([]byte(r.Prompt), &prompt) != nil || prompt.Goal != "Order furniture" || prompt.Catalogue != "private approved content" {
+			return providers.Result{}, &providers.Problem{HTTP: 400, Code: "wrong_case_prompt"}
+		}
+		f.calls.Add(1)
+		return providers.Result{OutputText: testPlan}, nil
+	}
 	if model != "fake-codex" || r.Prompt != "private approved content" {
 		return providers.Result{}, &providers.Problem{HTTP: 400, Code: "fixture_mismatch"}
 	}
@@ -288,11 +304,11 @@ func (f *fakeModel) Execute(_ context.Context, model string, r providers.Request
 }
 
 func TestProtectedDataAndModel(t *testing.T) {
-	for _, operation := range []string{"kb.read", "model.generate"} {
+	for _, operation := range []string{"kb.read", "model.generate", "model.plan"} {
 		t.Run(operation, func(t *testing.T) {
 			f := setupOperation(t, 0, operation)
-			model := new(fakeModel)
-			if operation == "model.generate" {
+			model := &fakeModel{planning: operation == "model.plan"}
+			if operation == "model.generate" || operation == "model.plan" {
 				private := t.TempDir()
 				must(t, os.Chmod(private, 0700))
 				bearer := strings.Repeat("z", 40)
@@ -317,8 +333,16 @@ func TestProtectedDataAndModel(t *testing.T) {
 			var out Result
 			must(t, json.Unmarshal(res.Body.Bytes(), &out))
 			expected := "private approved content"
-			if operation == "model.generate" {
+			if operation == "model.generate" || operation == "model.plan" {
 				expected = "simulated model result"
+				if model.planning {
+					expected = testPlan
+					var edges int
+					must(t, f.db.QueryRow("SELECT count(*) FROM public.subtask_dependencies WHERE run_id=$1 AND subtask_id=$2 AND depends_on_subtask_id=$3", f.action.RunID, planID(f.action.RunID, "report"), planID(f.action.RunID, "measure")).Scan(&edges))
+					if edges != 1 {
+						t.Fatal("missing planned dependency")
+					}
+				}
 				if model.calls.Load() != 1 {
 					t.Fatal("model did not execute once")
 				}
