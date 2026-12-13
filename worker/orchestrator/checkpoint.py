@@ -118,6 +118,15 @@ class Checkpoint:
             if not updated:
                 raise ValueError("stale task lease")
 
+    def resume_approval(self, run: UUID, task_id: UUID):
+        """Re-submit the same idempotent action; Broker rechecks the actual approval."""
+        with self.transaction() as db:
+            if db.execute("""UPDATE jobs SET state='READY' WHERE run=? AND id=?
+                          AND state='WAITING_APPROVAL' AND EXISTS
+                          (SELECT 1 FROM plans WHERE run=? AND NOT cancelled)""",
+                          (str(run), str(task_id), str(run))).rowcount != 1:
+                raise ValueError("task is not waiting for approval")
+
     def cancel(self, run: UUID):
         with self.transaction() as db:
             db.execute("UPDATE plans SET cancelled=1 WHERE run=?", (str(run),))

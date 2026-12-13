@@ -48,16 +48,21 @@ def run_case(binding: dict, checkpoint: Checkpoint, address: str):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("run", "cancel", "events"))
+    parser.add_argument("command", choices=("run", "cancel", "events", "resume-approval"))
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--binding", required=True, type=Path)
+    parser.add_argument("--task-id", type=UUID)
     args = parser.parse_args()
     binding = json.loads(args.binding.read_text())
     checkpoint = Checkpoint(args.checkpoint)
     run = UUID(binding["run_id"])
     if args.command == "cancel":
         checkpoint.cancel(run)
-    if args.command == "run":
+    if args.command == "resume-approval":
+        if args.task_id is None:
+            parser.error("--task-id is required for resume-approval")
+        checkpoint.resume_approval(run, args.task_id)
+    if args.command in ("run", "resume-approval"):
         run_case(binding, checkpoint, os.environ["BROKER_ADDRESS"])
     print(json.dumps(checkpoint.events(run)))
 
