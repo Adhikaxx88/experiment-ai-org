@@ -85,6 +85,7 @@ type Server struct {
 	busy     bool
 	enabled  bool
 	closed   bool
+	journal  *journal
 }
 
 // NewServer accepts only an explicitly configured registry. Empty token leaves the
@@ -112,8 +113,28 @@ func fail(w http.ResponseWriter, status int, code string) {
 	reply(w, status, map[string]any{"error": &Problem{status, code}})
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method == "GET" && (r.URL.Path == "/health" || r.URL.Path == "/ready") {
+	if r.Method == "GET" && r.URL.Path == "/health" {
 		reply(w, 200, map[string]string{"status": "ok"})
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/ready" {
+		s.mu.Lock()
+		closed := s.closed
+		s.mu.Unlock()
+		if closed {
+			fail(w, 503, "gateway_stopping")
+			return
+		}
+		mode := "disabled"
+		if s.enabled {
+			mode = "configured"
+		}
+		// Infrastructure readiness is not a live login or inference guarantee.
+		reply(w, 200, map[string]string{"status": "ok", "execution": mode})
+		return
+	}
+	if r.URL.RawQuery != "" {
+		fail(w, 400, "invalid_query")
 		return
 	}
 	if !s.enabled {
@@ -217,7 +238,11 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid_json")
 		return
 	}
-	for k := range keys {
+	for k, raw := range keys {
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			fail(w, 400, "invalid_request")
+			return
+		}
 		switch k {
 		case "request_id", "run_id", "provider", "model", "prompt", "schema", "timeout_seconds", "max_output_bytes":
 		default:
@@ -293,6 +318,17 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(req.TimeoutSeconds)*time.Second)
 	en := &entry{job: Job{ID: "job_" + hex.EncodeToString(b[:]), RequestID: req.RequestID, RunID: req.RunID, Provider: "codex", Model: req.Model, Status: "running"}, hash: digest, cancel: cancel, started: time.Now()}
+	// Reserve the request durably before starting a CLI process. An uncertain
+	// write disables further dispatch rather than risking replay after restart.
+	if s.journal != nil {
+		if err := s.journal.reserve(en); err != nil {
+			s.closed = true
+			s.mu.Unlock()
+			cancel()
+			fail(w, 503, "job_journal_unavailable")
+			return
+		}
+	}
 	s.jobs[en.job.ID] = en
 	s.requests[req.RequestID] = en
 	s.busy = true

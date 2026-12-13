@@ -80,11 +80,15 @@ services:
     <<: *core
     build:
       context: .
-      dockerfile: docker/go.Dockerfile
-      args: {SERVICE: subscription-gateway}
+      dockerfile: docker/subscription-gateway.Dockerfile
+    init: true
+    stop_grace_period: 20s
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777,size=128m
     networks: [provider]
     environment:
       PORT: ${NUSA_GATEWAY_PORT:?Set ports from .env.example}
+      NUSA_CODEX_ENABLED: "0"
 
   sandbox-runner:
     <<: *core
