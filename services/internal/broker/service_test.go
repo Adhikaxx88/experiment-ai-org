@@ -100,6 +100,9 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	tool := c.Key("create_order")
 	if operation != "order.create" {
 		tool = c.Key(operation)
+		if operation == "office.native" {
+			tool = "office.calendar.create"
+		}
 		if operation == "crm.native" {
 			tool = "crm.add_to_cart"
 			if payments {

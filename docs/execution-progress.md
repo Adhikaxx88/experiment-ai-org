@@ -4,12 +4,17 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T19 CRM-Agent-Bench. Native retail simulation, protected transactions and grading implemented. |
-| Dependency | T18 [PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31) merged at 49c2fb50078fd519bd7297d4122d05beead26afc. |
-| Automated tests | [CI 49093733397](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49093733397) passed all six jobs on f3635290ffca1d1304d16ce4ef7200d13d4ade4f. The merge matches the tested tree. |
-| Branch | feature/T19-crm-agent-bench, [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32). Tested implementation through 8b1a0ed3a25db227871f7812de561544e61177d8. |
+| Task / status | T20 HANDBOOK.md, public native integration in progress. Public sample accepted by owner for T20. |
+| Dependency | T19 [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32) merged at b83cb10fe5deed78acd93b3a4567042cee418216. |
+| Automated tests | [CI 49096547754](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49096547754) passed all six jobs on 97a4ecdbf312c2a8d1c0886afe64dcd45260232d. Merge has the same tree. The retail cart and USD 180 payment scenarios ran with the official native grader. |
+| Branch | feature/T20-handbook, [draft PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33). |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Disposable Broker integration verified a denied cross-account mutation, one successful cart addition on replay and native strict success for the official commerce_cart_004 case under scripted actions. The official payments case rejected USD 1,000, debited USD 50 exactly once, preserved the third account and passed native order, argument, state and forbidden checks through the real Broker at 244b4adf23e350cf50290245551d2fed00a6414d. Verify current-head CI and CRM image build. T20 follows verified merge. |
+| Case decision | Owner approved hr_crestwood_university_79786c46 (six initial events) and the two expected schema revision updates. The original hr_crestwood_university_d93daa01 (283 → 286) remains unverified. |
+| Resume / next | Verify native office dispatch, scoped denial, atomic calendar creation and replay on draft PR #33. Merge only after exact-head CI and verified public-case acceptance. T21 follows. |
+
+## T20 design and reuse
+
+Keep official evaluation files and answers outside worker workspaces. Pin public Surge AI sources at 374bc876ba008169e0dc30c1a751859d525cedc4. Reset application state from official seeds and run its verifier on an evaluator-only copy. Report reward, strict pass and verifier exceptions separately. Use the T16 scoped KB and T10 Broker for authorized SOP retrieval and simulated operations. Preserve the roadmap's required initial state. Public-sample results count only for public-sample coverage.
 
 ## T19 design and reuse
 

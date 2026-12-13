@@ -363,7 +363,7 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 
 func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
 	var hasOutput bool
-	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1) OR EXISTS(SELECT FROM public.crm_transactions WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1) OR EXISTS(SELECT FROM public.office_actions WHERE action_id=$1) OR EXISTS(SELECT FROM public.crm_transactions WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
 		return "", err
 	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -401,6 +401,8 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 	case "sandbox.quote", "sandbox.format-go", "quality.verify", "quality.release":
 		selectOutput := map[string]string{"sandbox.quote": "SELECT action_id,content AS value FROM public.quality_artifacts", "sandbox.format-go": "SELECT action_id,content AS value FROM public.quality_artifacts", "quality.verify": "SELECT action_id,json_build_object('verdict',outcome,'reason',reason,'sha256',sha256,'candidate',candidate)::text AS value FROM public.quality_verdicts", "quality.release": "SELECT action_id,sha256 AS value FROM public.quality_releases"}[v.operation]
 		query = "SELECT a.value FROM (" + selectOutput + ") a JOIN public.broker_dispatch d USING(action_id) WHERE a.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id)"
+	case "office.native":
+		query = "SELECT a.result::text FROM public.office_actions a JOIN public.broker_dispatch d USING(action_id) WHERE a.action_id=$1 AND a.project_id=$2 AND a.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id)"
 	case "crm.native":
 		query = "SELECT c.result::text FROM public.crm_transactions c JOIN public.broker_dispatch d USING(action_id) WHERE c.action_id=$1 AND c.project_id=$2 AND c.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=c.action_id)"
 	case "model.plan", "message.ack":
@@ -415,6 +417,9 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 }
 
 func adapterAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation == "office.native" {
+		return officeAuthorized(ctx, db, snap, v)
+	}
 	if v.operation == "crm.native" {
 		return crmAuthorized(ctx, db, snap, v)
 	}

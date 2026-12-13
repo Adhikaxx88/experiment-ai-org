@@ -146,3 +146,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T19 | T19-M01 | CRM lokal | Jalankan smoke retail di Docker Desktop sesuai docs/testing.md. Catat SHA dan cocokkan receipt dan saldo cart. | Produk ditambahkan sekali dan cart pelanggan lain tetap sama. | | PENDING MANUAL VERIFICATION | |
+
+## T20 · Workspace lokal
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T20 | T20-M01 | Pemisahan volume operator | Periksa mount workspace pada deployment lokal sesuai docs/testing.md. | Volume worker tidak memuat rubric atau verifier, dan hanya evaluator dapat membaca data acuan. | | PENDING MANUAL VERIFICATION | |
