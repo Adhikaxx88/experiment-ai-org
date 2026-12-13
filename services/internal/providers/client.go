@@ -74,7 +74,7 @@ func validJob(j Job) bool {
 	case "completed":
 		if j.Output==nil || j.Error!=nil || strings.TrimSpace(j.Output.OutputText)=="" || len(j.Output.OutputText)>outputLimit{return false}
 		u:=j.Output.Usage
-		return u==nil || (!negative(u.InputTokens) && !negative(u.OutputTokens) && !negative(u.CachedInputTokens))
+		return u==nil || (validTokenCount(u.InputTokens) && validTokenCount(u.OutputTokens) && validTokenCount(u.CachedInputTokens))
 	case "failed","cancelled","timed_out":
 		return j.Output==nil && j.Error!=nil && j.Error.HTTP>=400 && j.Error.HTTP<=599 && identifier.MatchString(j.Error.Code)
 	default:return false
@@ -111,3 +111,5 @@ func EvaluatorJSON(j Job, expectedSchema []byte) (json.RawMessage,error) {
 	if json.Compact(&a,[]byte(j.Output.OutputText))!=nil || json.Compact(&b,j.Output.OutputJSON)!=nil || !bytes.Equal(a.Bytes(),b.Bytes()){return nil,invalid}
 	return append(json.RawMessage(nil),b.Bytes()...),nil
 }
+
+func validTokenCount(n *int64) bool { return n == nil || *n >= 0 }

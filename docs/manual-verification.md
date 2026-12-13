@@ -57,12 +57,12 @@ Catat SHA dan versi Docker. Jalankan dari checkout bersih tanpa grant produksi p
 
 ## T06 · Subscription Gateway
 
-Hanya jalankan setelah entrypoint dan image T06 terintegrasi serta gate otomatis lulus. Kandidat kode awal `f6e0d2694347a3c264e34d7c23c03bdfe98f1df3` belum runnable sebagai service. Catat SHA aktual checkout yang diuji; jangan masukkan secret.
+Catat SHA aktual checkout yang diuji. Jangan masukkan secret. Jalankan M01 dengan fake CLI sebelum live; M02 hanya dengan izin terpisah setelah semua gate otomatis lulus.
 
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| T06 | T06-M01 | Image gateway dan isolasi worker | Setelah integrasi, jalankan Docker Compose smoke T06 dengan fake CLI, periksa probe port 1589 melalui jaringan internal, lifecycle job dan cancel, mount/network/env worker yang sudah disamarkan. | Fake CLI bekerja dalam satu gateway; worker tidak mendapat credential atau direct provider access; child cleanup terbukti; tidak ada fallback key. | | PENDING MANUAL VERIFICATION |
-| T06 | T06-M02 | Official Codex login dan inference | Hanya setelah izin live terpisah: owner login ChatGPT pada profil khusus gateway melalui official Codex CLI; periksa login status, lakukan satu smoke job non-sensitif dengan model yang diizinkan, cek structured output. | Login resmi dan entitlement terverifikasi, satu job selesai dengan output valid; tidak ada kredensial dalam response/log/worker. | | PENDING MANUAL VERIFICATION |
+| T06 | T06-M01 | Image gateway dan isolasi worker | Jalankan `python scripts/check_t06.py` dan `python scripts/check_t01.py` dari checkout bersih, daemon Docker lokal. Periksa hasil isolation worker dan probe port 1589. | Fake CLI bekerja dalam satu gateway; worker tidak mendapat credential atau direct provider access; child cleanup terbukti; tidak ada fallback key. | | PENDING MANUAL VERIFICATION |
+| T06 | T06-M02 | Official Codex login dan inference | Hanya setelah izin live terpisah: ikuti [setup live T06](subscription-gateway.md#setup-live-t06-izin-terpisah), verifikasi egress resmi, owner login sendiri; kirim satu smoke job non-sensitif dari Broker tepercaya dengan token service dan model yang diizinkan, cek structured output. | Login resmi dan entitlement terverifikasi, satu job selesai dengan output valid; tidak ada kredensial dalam response/log/worker. | | PENDING MANUAL VERIFICATION |
 
 ## Cara mencatat hasil
 

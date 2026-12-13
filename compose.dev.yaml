@@ -62,6 +62,8 @@ services:
       dockerfile: docker/go.Dockerfile
       args: {SERVICE: subscription-gateway}
       target: dev
+    tmpfs: !override
+      - /tmp:rw,exec,nosuid,nodev,mode=1777,size=512m
     volumes:
       - *health-source
       - <<: *source
