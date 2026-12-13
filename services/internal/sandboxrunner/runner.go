@@ -70,7 +70,7 @@ func (r Runner) Run(ctx context.Context, domain, tool, input string) (result str
 	if err = runGuest(ctx, module, domain, tool, input, &output); err != nil {
 		return "", err
 	}
-	path := filepath.Join(parent, "result.json")
+	path := filepath.Join(tree, "result.json")
 	if err = os.WriteFile(path, output.Bytes(), 0600); err != nil {
 		return "", err
 	}

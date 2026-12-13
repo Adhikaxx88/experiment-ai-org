@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
 	"time"
 
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
@@ -79,12 +80,13 @@ SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inp
 			return o, err
 		}
 		if v.operation == "sandbox.format-go" || v.operation == "sandbox.quote" {
-			domain, tool := "coding", "format-go"
-			if v.operation == "sandbox.quote" {
-				domain, tool = "simulated-business", "quote"
+			for _, pack := range sandbox.Manifests() {
+				if v.operation == "sandbox."+pack.Tool {
+					o.output, err = s.Sandbox.Run(ctx, pack.DomainID, pack.Tool, content)
+					return o, err
+				}
 			}
-			o.output, err = s.Sandbox.Run(ctx, domain, tool, content)
-			return o, err
+			return o, errors.New("sandbox capability absent from manifest")
 		}
 		if v.operation == "kb.read" {
 			o.output = content
