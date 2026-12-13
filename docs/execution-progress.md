@@ -1,6 +1,20 @@
 # Execution progress T10–T24
 
-## Dependency recovery before T10
+## Current task
+
+| Field | State |
+| --- | --- |
+| Current task | T10 Runtime Broker |
+| Dependency status | T03, T07, T08 and T09 merged. T07 corrective PR [#22](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/22) merged to develop at efddf85b93e221ca5ac12ff1658cc066b02fc45b. |
+| Automated test evidence | [CI 49074791838](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49074791838) succeeded for gateway, identity and regression at 3ef4bccd3df2b6e1ff99059e456eef4213ee304e. Merge has zero changed files against tested candidate. |
+| Branch | feature/T10-runtime-broker |
+| Status | Design and reuse recorded. Implementation in progress. |
+| PR / T10 head / merge | PR pending. Resolve branch head. Merge pending. |
+| Manual verification | See [manual verification](manual-verification.md). |
+| Next | T11 after T10 automated gates and merge. |
+| Resume | Inspect the current branch, its PR and latest develop. Use [T10 design](../services/internal/broker/DESIGN.md). |
+
+## Historical T07 recovery checkpoint
 
 | Field | Current evidence |
 | --- | --- |
