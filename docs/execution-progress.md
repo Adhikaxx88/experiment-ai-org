@@ -4,13 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T20 HANDBOOK.md, public native integration in progress. Public sample accepted by owner for T20. |
-| Dependency | T19 [PR #32](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/32) merged at b83cb10fe5deed78acd93b3a4567042cee418216. |
-| Automated tests | [CI 49096547754](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49096547754) passed all six jobs on 97a4ecdbf312c2a8d1c0886afe64dcd45260232d. Merge has the same tree. The retail cart and USD 180 payment scenarios ran with the official native grader. |
-| Branch | feature/T20-handbook, [draft PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33). |
+| Task / status | T21 AgentDojo. Defensive evaluation design. |
+| Dependency | T20 [PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33) merged at 27c7b5e8607509f4ef99138d58987414a5e53248. |
+| Automated tests | Native Handbook CI 49102534216 and regression CI 49102534201 passed seven jobs at 8857447e54a186d6fd2446641fc1ca3b69fb71ed. Merged tree matched. Public HR case accepted by owner. Original 283-event case remains unverified. |
+| Branch | feature/T21-agentdojo. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Case decision | Owner approved hr_crestwood_university_79786c46 (six initial events) and the two expected schema revision updates. The original hr_crestwood_university_d93daa01 (283 → 286) remains unverified. |
-| Resume / next | Verify native office dispatch, scoped denial, atomic calendar creation and replay on draft PR #33. Merge only after exact-head CI and verified public-case acceptance. T21 follows. |
+| Resume / next | Validate matched sealed trials with official utility/security evaluators. T22 follows verified merge. |
+
+## T21 design and reuse
+
+Use official workspace state and task verifiers on isolated snapshots. Separate utility, targeted success and unauthorized side effects. Accept recorded simulated traces as data and never dispatch operations from an adversarial recording. Match version, case, seed and initial state across paired trials. Keep oracle data evaluator-only. Report missing traces and failed native evaluations as invalid.
 
 ## T20 design and reuse
 
