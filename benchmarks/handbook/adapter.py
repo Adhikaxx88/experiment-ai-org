@@ -85,7 +85,7 @@ def retrieve_sop(broker, binding, run_id, resource):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("submit","stage-sop","ingest-sop","retrieve-sop","inspect"))
+    parser.add_argument("mode",choices=("submit","stage-sop","ingest-sop","retrieve-sop","inspect","verify-snapshot"))
     parser.add_argument("checkout",type=Path)
     parser.add_argument("manifest",type=Path)
     args = parser.parse_args()
@@ -96,6 +96,17 @@ def main():
         state = initial(args.checkout,files)
         output = {"revision":revision,"calendar_events":len(state["google_calendar"]["events"]),
                   "rubric_count":len(json.loads(read(args.checkout,files,"tests/rubrics.json")))}
+    elif args.mode == "verify-snapshot":
+        from benchmarks.handbook.verifier import verify
+        checkpoint = initial(args.checkout,files)
+        final = json.loads(Path(spec["snapshot"]).read_text())
+        if final.keys() != checkpoint.keys():
+            raise ValueError("final snapshot must include each initial service")
+        output = verify(args.checkout,files,final,spec["verifier_image"])
+        output.update(task=spec["task"],revision=revision,mode="offline_snapshot",
+                      initial_digest=fingerprint(checkpoint),final_digest=fingerprint(final),
+                      mail_unchanged=final["google_mail"]==checkpoint["google_mail"],
+                      jira_unchanged=final["jira"]==checkpoint["jira"])
     elif args.mode == "stage-sop":
         output = stage_sop(args.checkout,files,spec["sop"],spec["broker_binary"],spec["tenant"],
                            spec["project"],spec["resource"],spec["actor"])
