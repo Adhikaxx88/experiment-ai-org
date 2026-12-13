@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T21 AgentDojo. Defensive evaluation design. |
+| Task / status | T21 AgentDojo. Native archive validation passed locally on PR #34. |
 | Dependency | T20 [PR #33](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/33) merged at 27c7b5e8607509f4ef99138d58987414a5e53248. |
 | Automated tests | Native Handbook CI 49102534216 and regression CI 49102534201 passed seven jobs at 8857447e54a186d6fd2446641fc1ca3b69fb71ed. Merged tree matched. Public HR case accepted by owner. Original 283-event case remains unverified. |
 | Branch | feature/T21-agentdojo. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Validate matched sealed trials with official utility/security evaluators. T22 follows verified merge. |
+| Resume / next | Check hosted native and regression jobs, complete review, then merge and start T22. |
+
+## T21 verification
+
+Local native scorer and integrity gate passed on implementation revision 136468602676e4657f8e771ede580663dc725b3d ([PR #34](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/34)). For one official archived workspace pair, benign utility and utility under attack were true and targeted success was false. Both complete transcripts contain only a pure calendar lookup. Final state was inferred from those calls. No final snapshot or seed was recorded. Coverage is one case and these recordings are not Nusa experimental trials.
 
 ## T21 design and reuse
 
