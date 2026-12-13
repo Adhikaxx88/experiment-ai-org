@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T17 Governed Learning & Policy Lifecycle. Design and reuse recorded. |
+| Task / status | T17 Governed Learning & Policy Lifecycle. Implementation under review. |
 | Dependency | T16 [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29) merged at 45a7eca96e851ba49c773aa1237a8b50adee3dd6. |
 | Automated tests | [CI 49089150354](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49089150354) passed five jobs on 4751844801e3e716aead0d216906d1dad3a2f5c0 including real local model and PostgreSQL restore. Merge matches tested tree. |
-| Branch | feature/T17-governed-learning. |
+| Branch | feature/T17-governed-learning, [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30). |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Implement scoped evidence proposals, independent evaluation, explicit owner promotion and rollback. T18 follows verified merge. |
+| Resume / next | Authenticated lifecycle test and full Broker race suite passed locally on the implementation published at e492d771f5888886c2c617e0cac93025d7f6f6d9. Verify all five current-head CI jobs and merge SHA. T18 follows verified merge. |
 
 ## T17 design and reuse
 
