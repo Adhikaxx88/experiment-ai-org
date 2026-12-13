@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 jobs:
+  handbook:
+    uses: ./.github/workflows/t20-handbook.yml
+  agentdojo:
+    uses: ./.github/workflows/t21-agentdojo.yml
   purchase-and-restore:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,6 +41,7 @@ jobs:
           npm --prefix frontend run build
           python -m pip install uv==0.9.22 playwright
           uv sync --locked --no-dev
+          python -m unittest benchmarks.evaluation.test_records benchmarks.experiments.test_controlled
           python -m playwright install --with-deps chromium
       - uses: actions/setup-go@v5
         with:
