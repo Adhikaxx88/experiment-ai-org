@@ -7,9 +7,9 @@
 | Task / status | T18 MARBLE / MultiAgentBench. Official harness pinned at eae9f15e5b9f1e808f8ff61800b129d5538c1b47. |
 | Dependency | T17 [PR #30](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/30) merged at fb49fa139075628a36344bf8ceccbe246e979d14. |
 | Automated tests | [CI 49091156138](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49091156138) passed all five jobs on 2732862318762e881f6f243837adf58199aa19d7. The merge has the same tree. |
-| Branch | feature/T18-marble, [draft PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31), implementation through f6a8a3db1cf5ccbff67bb51e3af1172213b6e653. |
+| Branch | feature/T18-marble, [draft PR #31](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/31), implementation through cd97186d8458f4788eb5785398f0c0c13947802c. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Native scorer fixture tests passed on both official scenarios. Real disposable Go API and PostgreSQL verified idempotent case submission, readback and cross-project denial. Offline fixture metrics are excluded from experiment results. Next verify sealed trace provenance and Broker judge readback end to end; review six exact-head jobs before merge. T19 follows verified merge. |
+| Resume / next | Native scorer fixture tests passed on both official scenarios. Real disposable Go API and PostgreSQL verified idempotent case submission, readback and cross-project denial. Offline fixture metrics are excluded from experiment results. The evaluator rebuilds its trace from scoped plan, communication and quality-release receipts. A real Python-to-Go Broker round-trip passed with a disposable fake model, including receipt readback and changed-prompt rejection. Seeded reset and cleanup passed. Verify six current-head jobs, then check the merged tree before T19. T19 follows verified merge. |
 
 ## T18 design and reuse
 
