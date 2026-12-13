@@ -102,4 +102,4 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T11 | T11-M01 | Sandbox pada Docker Desktop pemilik | Pada checkout bersih catat SHA, jalankan `py -3.13 scripts/check_t10.py`. | Kedua domain selesai melalui Broker, penolakan grant dan batas guest lulus, workspace uji dibersihkan. | Belum dijalankan pada perangkat pemilik. | PENDING MANUAL VERIFICATION | — |
+| T11 | T11-M01 | Sandbox pada Docker Desktop pemilik | Pada checkout bersih catat SHA, jalankan `py -3.13 scripts/check_t10.py`. | Kedua domain selesai melalui Broker, penolakan grant dan batas guest lulus, workspace uji dibersihkan. |  | PENDING MANUAL VERIFICATION |  |
