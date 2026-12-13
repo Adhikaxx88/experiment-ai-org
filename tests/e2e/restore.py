@@ -31,7 +31,7 @@ def verify(root, captured):
         restored = dict(admin,PGDATABASE=db)
         run("pg_restore","--exit-on-error","--no-owner","--dbname",db,str(backup),env=restored)
         sql = lambda query: run("psql","-XAtq","-v","ON_ERROR_STOP=1","-c",query,env=restored)
-        order = sql(f"SELECT item,color,quantity,amount_cents FROM public.broker_simulated_orders JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
+        order = sql(f"SELECT o.item,o.color,o.quantity,o.amount_cents FROM public.broker_simulated_orders o JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
         assert order == "chair|black|20|80000"
         assert sql(f"SELECT count(*) FROM public.receipts WHERE run_id='{run_id}'") == "1"
         artifact, digest = sql(f"SELECT artifact_id,encode(checksum,'hex') FROM public.evidence_refs WHERE run_id='{run_id}'").split("|")
