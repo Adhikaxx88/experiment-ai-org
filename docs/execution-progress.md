@@ -1,0 +1,24 @@
+# Execution progress T10–T24
+
+## Dependency recovery before T10
+
+| Field | Current evidence |
+| --- | --- |
+| Current task | T07 quota provisioning and restart reconciliation, dependency of T10 |
+| Status | In progress. Design and reuse recorded before implementation. |
+| Branch | feature/T07-quota-recovery |
+| Base develop SHA | 961be0934c318e245c6f55a2fd56d1bb38d10f0c |
+| Head SHA | Resolve the branch ref to obtain the current candidate SHA. |
+| PR / merge SHA | Pending |
+| Automated results | Prior T09 run 49070714733 succeeded for regression, gateway and identity. Corrective candidate not tested yet. |
+| Pending manual | See docs/manual-verification.md including T06-M02 and T09-M01. |
+| Blockers | Gateway journal records no quota claim scope or lease binding for restart. Run and agent budget provisioning must be reachable from a trusted control-plane entry point. |
+| Next task | T10 after current-head corrective CI, compatibility review and merge. |
+
+### Design and reuse
+
+Reuse the PostgreSQL ledger, its immutable limits and pre-dispatch lease checks. Provision explicit limits for the run and agent using a trusted operator entry point. Keep configuration authority separate from the gateway bearer. Preserve scope, request identity and lease binding in the private gateway journal. A restart must never redispatch an accepted job. A lost result remains uncertain and only trusted reconciliation evidence can resolve it. Preserve older journal entries and keep incomplete legacy claims fail-closed. Test provisioning through the production entry point, quota response after restart, replay, changed claims and legacy compatibility.
+
+### Resume
+
+Inspect this branch, its PR, develop and Actions before writing. Compare head and tested SHA. Confirm all dependency checks and pending manual items. Continue in order from T10 through T24. Release to main requires separate owner approval.
