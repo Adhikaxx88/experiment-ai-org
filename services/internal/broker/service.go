@@ -340,7 +340,7 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 
 func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
 	var hasOutput bool
-	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
 		return "", err
 	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
@@ -349,7 +349,7 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 	}
 	defer tx.Rollback()
 	v, err := input(ctx, tx, project, action, versions.Tool)
-	if err != nil || (v.operation != "model.plan" && v.operation != "message.ack") {
+	if err != nil {
 		return "", identity.ErrDenied
 	}
 	remaining, err := budget(ctx, tx, project, action.RunID)
@@ -373,6 +373,14 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
  WHERE a.action_id=$1 AND m.project_id=$2 AND m.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND q.actor=m.receiver
  AND (src.is_hub OR dst.is_hub) AND m.expires_at>clock_timestamp()
  AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id IN(a.action_id,m.action_id))`
+	}
+	switch v.operation {
+	case "sandbox.quote", "sandbox.format-go", "quality.verify", "quality.release":
+		selectOutput := map[string]string{"sandbox.quote": "SELECT action_id,content AS value FROM public.quality_artifacts", "sandbox.format-go": "SELECT action_id,content AS value FROM public.quality_artifacts", "quality.verify": "SELECT action_id,json_build_object('verdict',outcome,'reason',reason,'sha256',sha256,'candidate',candidate)::text AS value FROM public.quality_verdicts", "quality.release": "SELECT action_id,sha256 AS value FROM public.quality_releases"}[v.operation]
+		query = "SELECT a.value FROM (" + selectOutput + ") a JOIN public.broker_dispatch d USING(action_id) WHERE a.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED' AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=a.action_id)"
+	case "model.plan", "message.ack":
+	default:
+		return "", identity.ErrDenied
 	}
 	err = tx.QueryRowContext(ctx, query, id, project, action.RunID, v.id).Scan(&out)
 	if err != nil {
