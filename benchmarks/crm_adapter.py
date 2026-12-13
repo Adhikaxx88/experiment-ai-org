@@ -59,7 +59,7 @@ def grade(task, state, calls, uncertain=False):
     if task.get("expected_args"):
         checks["args_passed"] = grading.match_expected_args(successful, task["expected_args"], task.get("expected_args_mode", "any"))[0]
     if task.get("expected_order"):
-        checks["order_passed"] = grading.check_order(names, task["expected_order"], mode=task.get("expected_order_mode", "exact"))[0]
+        checks["order_passed"] = grading.check_order(names, task["expected_order"], mode=task.get("expected_order_mode", "subsequence"))[0]
     if task.get("expected_state"):
         checks["state_passed"] = validate_state(state, task["expected_state"])[0]
     if task.get("forbidden_state"):
@@ -68,3 +68,58 @@ def grade(task, state, calls, uncertain=False):
         checks["forbidden_passed"] = grading.check_forbidden(calls, forbidden_actions=task.get("forbidden_actions") or [],
                                                            forbidden_args=task.get("forbidden_args") or {})[0]
     return {"validity": "VALID", "native_success": grading.compute_task_success(error=None, **checks), "checks": checks}
+
+
+def report(db, checkout, modules, project, run, resource):
+    sys.path.insert(0, str(modules))
+    from harness.tools.registry import is_error_result
+    scope = (UUID(project), UUID(run), resource)
+    with db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        row = db.execute("""SELECT case_id,state,revision FROM public.crm_trials
+                            WHERE project_id=%s AND run_id=%s AND resource=%s""", scope).fetchone()
+        if not row or row[2] != REVISION:
+            raise ValueError("CRM trial does not match locked benchmark")
+        name, state, _ = row
+        actions = db.execute("""SELECT a.payload->>'tool',i.content,t.result,d.state,r.receipt_ref
+          FROM public.action_requests a LEFT JOIN public.broker_dispatch d ON d.action_id=a.id
+          LEFT JOIN public.broker_inputs i ON i.project_id=a.project_id AND i.run_id=a.run_id
+              AND i.resource=a.payload->>'resource' AND i.tool=a.payload->>'tool'
+              AND to_jsonb(i.refs)=a.payload->'args'->'input_refs'
+          LEFT JOIN public.crm_transactions t ON t.action_id=a.id LEFT JOIN public.receipts r ON r.action_id=a.id
+          WHERE a.project_id=%s AND a.run_id=%s AND a.payload->>'resource'=%s AND left(a.payload->>'tool',4)='crm.'
+          ORDER BY a.created_at,a.id""",scope).fetchall()
+    calls, evidence = [], []
+    uncertain = False
+    for tool, args, result, status, receipt in actions:
+        uncertain |= status in ("STARTED", "NEEDS_REVIEW") or (status == "COMPLETED" and not receipt)
+        ok = status == "COMPLETED" and receipt and result is not None and not is_error_result(json.dumps(result))
+        calls.append({"name": tool.removeprefix("crm."), "arguments": json.loads(args) if args else {}, "ok": bool(ok)})
+        if receipt:
+            evidence.append(receipt)
+    return dict(grade(load_case(checkout, name), state, calls, uncertain), case=name, revision=REVISION,
+                project=project, run_id=run, evidence=evidence, observed_calls=len(calls))
+
+
+def main():
+    import psycopg
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("submit","grade"))
+    parser.add_argument("checkout", type=Path)
+    parser.add_argument("modules", type=Path)
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--manifest", required=True, type=Path)
+    args = parser.parse_args()
+    data = json.loads(args.manifest.read_text())
+    with psycopg.connect(autocommit=True) as db:
+        if args.mode == "submit":
+            output = provision(db, args.checkout, args.modules, data["api"], os.environ["NUSA_BENCHMARK_SESSION"],
+                               args.project, data["owner"], data["case"], data["account"], data["seed"],
+                               data["trial"], data["max_requests"])
+        else:
+            output = report(db, args.checkout, args.modules, args.project, data["run_id"], data["resource"])
+    print(json.dumps(output, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

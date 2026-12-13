@@ -363,7 +363,7 @@ func (s Service) expire(ctx context.Context, project, run, id c.UUID) (bool, err
 
 func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assertion identity.Secret, grant c.UUID, versions registry.Versions, action c.ActionRequest, id c.UUID) (string, error) {
 	var hasOutput bool
-	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
+	if err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM public.planner_outputs WHERE action_id=$1) OR EXISTS(SELECT FROM public.message_acknowledgements WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_artifacts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_verdicts WHERE action_id=$1) OR EXISTS(SELECT FROM public.quality_releases WHERE action_id=$1) OR EXISTS(SELECT FROM public.crm_transactions WHERE action_id=$1)", id).Scan(&hasOutput); err != nil || !hasOutput {
 		return "", err
 	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})

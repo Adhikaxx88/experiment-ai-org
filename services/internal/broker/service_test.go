@@ -96,6 +96,9 @@ func setupOperation(t *testing.T, amount int64, operation string) fixture {
 	tool := c.Key("create_order")
 	if operation != "order.create" {
 		tool = c.Key(operation)
+		if operation == "crm.native" {
+			tool = "crm.add_to_cart"
+		}
 	}
 	t.Helper()
 	nonce := os.Getenv("NUSA_T10_TEST_NONCE")
@@ -520,6 +523,8 @@ func TestStalePolicyStopsDispatch(t *testing.T) {
 
 func fixtureContent(operation string) string {
 	switch operation {
+	case "crm.native":
+		return `{"customer_id":"CUST-501","product_id":"PROD-1003","quantity":1}`
 	case "sandbox.quote":
 		return `{"units":20,"unit_price_cents":4000}`
 	case "sandbox.format-go":
