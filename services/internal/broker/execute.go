@@ -1,0 +1,136 @@
+package broker
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/evidence"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/providers"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/registry"
+)
+
+type observation struct {
+	output   string
+	readback evidence.ReadBack
+}
+
+func (s Service) perform(ctx context.Context, snap registry.Snapshot, v asset, claim *quota.Claim, receipt c.UUID) (Result, error) {
+	p := evidence.Principal{Project: snap.Scope.Project, Actor: snap.Scope.Actor}
+	a := evidence.Action{Run: snap.Action.RunID, ID: snap.ActionID}
+	obs, err := s.executeAdapter(ctx, snap, v)
+	// Accounting and evidence are independent of a disconnected worker.
+	final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	defer cancel()
+	if errors.Is(err, quota.ErrExhausted) {
+		_, updateErr := s.DB.ExecContext(final, "UPDATE public.broker_dispatch SET state='QUOTA_EXHAUSTED' WHERE action_id=$1", a.ID)
+		if updateErr != nil {
+			return Result{Action: a.ID, State: "NEEDS_REVIEW"}, updateErr
+		}
+		return Result{Action: a.ID, State: "QUOTA_EXHAUSTED"}, quota.ErrExhausted
+	}
+	if err != nil {
+		_, _ = s.DB.ExecContext(final, "UPDATE public.broker_dispatch SET state='NEEDS_REVIEW' WHERE action_id=$1", a.ID)
+		// Without proof of cleanup or effect, keep dispatched quota charged and active.
+		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, err
+	}
+	return s.finish(final, p, a, receipt, claim, obs)
+}
+
+func (s Service) finish(final context.Context, p evidence.Principal, a evidence.Action, receipt c.UUID, claim *quota.Claim, obs observation) (Result, error) {
+	var err error
+	if err = s.Evidence.Receipt(final, p, a, receipt, "ACK"); err != nil {
+		return Result{Action: a.ID, State: "NEEDS_REVIEW"}, err
+	}
+	if err = s.Evidence.Outcome(final, p, a, receipt, obs.readback); err != nil {
+		return Result{Action: a.ID, State: "NEEDS_REVIEW", Receipt: receipt}, err
+	}
+	if claim != nil {
+		q := quota.Ledger{DB: s.DB}
+		if err = q.Finish(final, quota.Receipt{Claim: *claim, Outcome: "completed", Known: true, EvidenceRef: string(receipt)}); err != nil {
+			return Result{Action: a.ID, State: "NEEDS_REVIEW", Receipt: receipt}, err
+		}
+	}
+	_, err = s.DB.ExecContext(final, "UPDATE public.broker_dispatch SET state='COMPLETED' WHERE action_id=$1", a.ID)
+	if err != nil {
+		return Result{Action: a.ID, State: "NEEDS_REVIEW", Receipt: receipt}, err
+	}
+	return Result{Action: a.ID, State: "COMPLETED", Receipt: receipt, Output: obs.output}, nil
+}
+
+func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v asset) (observation, error) {
+	var o observation
+	o.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back", RecordID: v.id}
+	switch v.operation {
+	case "order.create":
+		_, err := s.DB.ExecContext(ctx, `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
+SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`, snap.ActionID, v.id)
+		if err != nil {
+			return o, err
+		}
+		return s.readOrder(ctx, snap.ActionID, v.id)
+	case "kb.read", "model.generate":
+		var content string
+		err := s.DB.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", v.id, snap.Scope.Project, snap.Action.RunID).Scan(&content)
+		if err != nil {
+			return o, err
+		}
+		if v.operation == "kb.read" {
+			o.output = content
+			return o, nil
+		}
+		job, err := s.Gateway.Submit(ctx, providers.Request{RequestID: string(snap.ActionID), RunID: string(snap.Action.RunID), ProjectID: string(snap.Scope.Project), AgentID: string(snap.Scope.Actor), Provider: "codex", Purpose: "model", Model: string(snap.ModelAlias), Prompt: content, TimeoutSeconds: 60})
+		if err != nil {
+			var problem *providers.Problem
+			if errors.As(err, &problem) && problem.HTTP == 429 && problem.Code == "quota_exhausted" {
+				return o, quota.ErrExhausted
+			}
+			return o, err
+		}
+		_, err = s.DB.ExecContext(ctx, "UPDATE public.broker_dispatch SET external_ref=$2 WHERE action_id=$1", snap.ActionID, job.ID)
+		if err != nil {
+			return o, err
+		}
+		poll, cancel := context.WithTimeout(ctx, 65*time.Second)
+		defer cancel()
+		tick := time.NewTicker(200 * time.Millisecond)
+		defer tick.Stop()
+		for job.Status == "running" || job.Status == "cancelling" {
+			select {
+			case <-poll.Done():
+				return o, poll.Err()
+			case <-tick.C:
+			}
+			job, err = s.Gateway.Get(poll, job.ID)
+			if err != nil {
+				return o, err
+			}
+		}
+		if job.Status != "completed" || job.RequestID != string(snap.ActionID) || job.RunID != string(snap.Action.RunID) || job.Model != string(snap.ModelAlias) || job.Output == nil {
+			return o, errors.New("gateway outcome requires review")
+		}
+		o.output = job.Output.OutputText
+		o.readback.RecordID = snap.ActionID
+		return o, nil
+	default:
+		return o, sql.ErrNoRows
+	}
+}
+
+func (s Service) readOrder(ctx context.Context, id, input c.UUID) (observation, error) {
+	var o observation
+	o.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back"}
+	var err error
+	var matches bool
+	err = s.DB.QueryRowContext(ctx, `SELECT t.order_id,t.quantity,t.amount_cents,
+(t.quantity=i.quantity AND t.amount_cents=i.quantity::bigint*i.unit_cents AND t.item=i.item AND t.color=i.color)
+FROM public.broker_simulated_orders t JOIN public.broker_dispatch d USING(action_id) JOIN public.broker_inputs i ON i.id=d.input_id
+WHERE t.action_id=$1 AND i.id=$2`, id, input).Scan(&o.readback.RecordID, &o.readback.Quantity, &o.readback.AmountCents, &matches)
+	if err == nil && !matches {
+		err = errors.New("simulated order did not match approved quote")
+	}
+	return o, err
+}

@@ -9,9 +9,12 @@ class IAMFixture(QuotaFixture):
             super().upgrade("0008")
             assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0008"
             self.sql("INSERT INTO public.projects(id,name) VALUES('19000000-0000-4000-a000-000000000099','pre-iam-sentinel')")
+        if revision == "head":
+            super().upgrade("0009")
+            assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0009"
         super().upgrade(revision)
         if revision == "head":
-            assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0009"
+            assert self.sql("SELECT version_num FROM public.alembic_version").strip() == "0010"
             assert self.sql("SELECT name FROM public.projects WHERE id='19000000-0000-4000-a000-000000000099'").strip() == "pre-iam-sentinel"
             assert self.sql("SELECT count(*) FROM public.iam_projects").strip() == "0"
 

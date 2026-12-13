@@ -123,16 +123,7 @@ func (s Service) approved(ctx context.Context,tx *sql.Tx,in Input, snap registry
 	if errors.Is(e,sql.ErrNoRows){return binding{},errPolicy};if e!=nil{return binding{},ErrUnavailable}
 	stored,e:=c.Decode[c.Decision](raw)
 	if e!=nil||!approved||digest!=s.Policy.Digest()||stored.PolicyVersion!=s.Policy.Version(){return binding{},errPolicy}
-	// Never lower the operator-approved tool's risk using the case's risk.
-	risk:=snap.Risk
-	if riskRank(snap.Case.Risk)>riskRank(risk){risk=snap.Case.Risk}
-	yes:=true
-	decision,e:=s.Policy.Evaluate(snap.ActionID,snap.Raw,policy.Context{
-		ProjectID:snap.Scope.Project,RunID:snap.Action.RunID,TaskID:snap.Action.TaskID,
-		Actor:snap.Scope.Actor,Role:snap.Role,Tool:snap.Action.Tool,Resource:snap.Action.Resource,
-		RegistryApproved:&yes,TaskReady:&yes,RunStatus:c.RunStatusRunning,PolicyVersion:s.Policy.Version(),
-		PolicySHA256:digest,Risk:risk,ScopeResources:snap.Case.Scope.Resources,Currency:"USD",
-		QuotedAmountCents:in.QuotedAmountCents,RemainingBusinessCents:in.RemainingBusinessCents})
+	decision,e:=Evaluate(s.Policy,snap,in,digest)
 	if e!=nil||decision.Verdict==c.VerdictDeny||!reflect.DeepEqual(stored,decision){return binding{},errPolicy}
 	d,e:=hex.DecodeString(digest);if e!=nil||len(d)!=32{return binding{},errPolicy}
 	until:=snap.GrantExpires
@@ -241,4 +232,18 @@ func (s Service) RevokeAssertion(ctx context.Context,assertion Secret)error{
 	if e=audit(ctx,tx,"revoke",reason,cl,"",registry.Versions{});e!=nil{return e}
 	if tx.Commit()!=nil{return ErrUnavailable}
 	if reason!="ok"{return ErrDenied};return nil
+}
+
+// Evaluate constructs the policy context exclusively from resolved registry and broker state.
+func Evaluate(engine *policy.Engine, snap registry.Snapshot, in Input, digest string)(c.Decision,error){
+	// Never lower the operator-approved tool's risk using the case's risk.
+	risk:=snap.Risk
+	if riskRank(snap.Case.Risk)>riskRank(risk){risk=snap.Case.Risk}
+	yes:=true
+	return engine.Evaluate(snap.ActionID,snap.Raw,policy.Context{
+		ProjectID:snap.Scope.Project,RunID:snap.Action.RunID,TaskID:snap.Action.TaskID,
+		Actor:snap.Scope.Actor,Role:snap.Role,Tool:snap.Action.Tool,Resource:snap.Action.Resource,
+		RegistryApproved:&yes,TaskReady:&yes,RunStatus:c.RunStatusRunning,PolicyVersion:engine.Version(),
+		PolicySHA256:digest,Risk:risk,ScopeResources:snap.Case.Scope.Resources,Currency:"USD",
+		QuotedAmountCents:in.QuotedAmountCents,RemainingBusinessCents:in.RemainingBusinessCents})
 }

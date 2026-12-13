@@ -68,7 +68,7 @@ func (s *server) approval(w http.ResponseWriter, r *request) error {
 	if err != nil {
 		return err
 	}
-	if state != "waiting_approval" || status != "HOLD" {
+	if r.Method == "GET" && (state != "waiting_approval" || status != "HOLD") {
 		return conflict
 	}
 	payload, err := c.Decode[c.ActionRequest](raw)
@@ -81,10 +81,39 @@ func (s *server) approval(w http.ResponseWriter, r *request) error {
 		return reply(w, 200, object{"action_id": action, "request": payload, "policy_version": policy, "expires_at": expiry, "binding_hash": hash})
 	}
 	answer, err := r.field("decision", "Key")
-	if err != nil || answer != "APPROVED" && answer != "DENIED" {
+	if err != nil || answer != "APPROVED" && answer != "DENIED" && answer != "REVOKED" {
 		return invalid
 	}
 	if h := r.Header.Values("If-Match"); len(h) != 1 || h[0] != tag {
+		return conflict
+	}
+	if answer == "REVOKED" {
+		if state != "running" || status != "APPROVED" {
+			return conflict
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO public.broker_revocations(action_id,actor)
+SELECT a.action_id,$2 FROM public.approvals a WHERE a.action_id=$1 AND a.expires_at>clock_timestamp()
+AND NOT EXISTS(SELECT FROM public.broker_dispatch d WHERE d.action_id=a.action_id)
+ON CONFLICT DO NOTHING`, action, r.Actor)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return conflict
+		}
+		if err = setState(r, tx, r.id(), "failed"); err != nil {
+			return err
+		}
+		if err = tx.Commit(); err != nil {
+			return err
+		}
+		return reply(w, 200, object{"decision": "REVOKED"})
+	}
+	if state != "waiting_approval" || status != "HOLD" {
 		return conflict
 	}
 	var actual string

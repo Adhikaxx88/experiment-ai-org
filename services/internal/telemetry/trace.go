@@ -94,3 +94,6 @@ type recorder struct {
 }
 
 func (r *recorder) WriteHeader(code int) { r.status = code; r.ResponseWriter.WriteHeader(code) }
+
+// Unwrap lets ResponseController apply a bounded deadline to long model calls.
+func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }

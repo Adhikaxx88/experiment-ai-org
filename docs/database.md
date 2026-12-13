@@ -150,3 +150,7 @@ Migration 0008 menambah gateway_t09.call_quota_runs, call_quota_agents, call_quo
 | iam_events | Authorization evidence append-only, trace ID, scope terverifikasi, versi, hasil dan reason code. Tidak menyimpan secret, prompt atau argumen mentah. |
 
 Seluruh caller DB adalah service/operator tepercaya. IAM tidak menyediakan role DB kepada worker. Migrasi tidak didowngrade langsung; nonaktifkan issuer, rekonsiliasi revocation, lalu restore backup 0008 yang diverifikasi bersama versi aplikasi yang sesuai melalui koordinasi Foundation. Pendaftaran manusia/agent dan policy/credential produksi belum diaktifkan; T10 menangani dispatch.
+
+## T10 · Admission dan read-back
+
+Migrasi 0010 menambahkan binding operasi per versi tool, input immutable per project dan run, penanda dispatch per action, revocation approval dan state order simulasi. Transaksi admission mengunci run, memeriksa ulang grant, policy, quote dan sisa anggaran, lalu menulis marker T03 bersama reservasi bisnis dan dispatch kuota tool. Gateway memakai ledger T07 untuk model. Receipt mengikat action dan pembacaan hasil aktual. Audit serta backup perlu mencakup tabel `broker_*` dan volume evidence privat. [Operasi dan rekonsiliasi](api-contracts.md#t10--runtime-broker-privat).
