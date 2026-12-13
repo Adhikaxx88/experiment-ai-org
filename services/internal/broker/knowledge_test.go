@@ -90,4 +90,5 @@ func TestKnowledgeAcceptance(t *testing.T) {
 	if code != 200 || out.Output != "[]" {
 		t.Fatalf("expired retrieval %d %s", code, out.Output)
 	}
+	put("restore_source", desk, "office furniture chairs for the meeting room", 2)
 }
