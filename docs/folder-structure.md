@@ -36,3 +36,5 @@ Slide 00.1 · [Keputusan per modul](migration.md) · [Pemilik dan dependency](ro
 - T06–T11 melengkapi gateway, Broker dan runner dengan provider, kuota, policy, identity, registry, approval dan adapter.
 - T12–T17 melengkapi routing, graph komunikasi, domain pack, checkpoint, release, recovery, KB dan learning. Folder Python lama tetap dibutuhkan oleh fixture sampai paritas teruji.
 - T18–T24 memisahkan adapter, domain, evaluasi, eksperimen dan tes end-to-end. Tidak ada service aktif yang diwakili folder kosong.
+
+- Kandidat T06: `services/cmd/subscription-gateway/` entrypoint, `services/internal/providers/` HTTP jobs, Codex-only adapter, reservation journal, typed client dan tes; `docker/subscription-gateway.Dockerfile`, `compose.codex.yaml` opt-in dan `scripts/check_t06.py` fake Docker acceptance. Tidak ada runtime fallback ke bridge lama.

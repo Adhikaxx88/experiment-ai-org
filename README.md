@@ -60,6 +60,6 @@ Baca [AGENTS.md](AGENTS.md) serta [roadmap](docs/roadmap.md). Gunakan satu workt
 
 **[Indeks dokumentasi](docs/README.md)** · [Struktur folder](docs/folder-structure.md) · [Panduan pengembangan](docs/development-guide.md) · [Migrasi T00](docs/migration.md)
 
-### T06 — kandidat dalam pengembangan
+### T06 — kandidat integrasi
 
-Draft package Codex-only di `services/internal/providers/` telah lulus pengujian fake CLI terisolasi; belum menjadi gateway aktif. Integrasi entrypoint, Docker, regression Go 1.26 dan contract gate masih BLOCKED. Lihat [status gateway](docs/subscription-gateway.md) dan [checklist](docs/manual-verification.md). Tidak ada live provider call atau perubahan release.
+Follow-up T06 memasang satu HTTP gateway Go privat port 1589 dengan CLI Codex resmi terpin, auth service, journal replay, structured output dan client internal. Default tanpa credential dan tanpa provider access. [Setup opt-in dan batas](docs/subscription-gateway.md), [kontrak](docs/api-contracts.md#draft-kontrak-internal-t06) dan [checklist](docs/manual-verification.md). Jalankan `python scripts/check_t06.py` dengan Docker lokal untuk fake CLI acceptance tanpa network; full regression dan live smoke belum dibuktikan pada kandidat follow-up. Tidak ada live call atau perubahan release.

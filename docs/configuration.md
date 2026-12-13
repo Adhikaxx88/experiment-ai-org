@@ -93,6 +93,18 @@ Buka URL web pada tabel port. Halaman utama memakai [sesi lokal T04](api-contrac
 4. Approver memakai grant terpisah. Cocokkan seluruh payload, versi dan expiry sebelum memilih Approve atau Deny. Hanya keputusan dengan binding yang sama diterima. Owner dan auditor berizin dapat membaca timeline, receipt dan hasil verifikasi. Download JSON meminta ulang artefak lewat API. Hanya ringkasan publik yang boleh muncul saat gagal.
 5. Preview di `/preview` hanya memakai simulasi lokal untuk run. Navigasi KB, governance, pengaturan provider dan runner benchmark menyatakan bagian yang belum tersedia. Detail benchmark yang sudah disimpan terlihat pada run terkait.
 
-## Draft T06 — konfigurasi belum aktif
+## T06 · Subscription Gateway
 
-Target tetap satu gateway Go port 1589, private Codex home dan service bearer token hanya di gateway/trusted broker, operator model registry, official pinned CLI, default disabled tanpa konfigurasi. Kandidat package belum dihubungkan ke entrypoint atau Compose; tidak ada perubahan `.env.example`, network, mount atau Docker runtime. Worker credential isolation dan tidak adanya direct provider access perlu dibuktikan pada integrasi. Jangan menyalin kredensial ke worker atau memakai API key fallback. Lihat [status kandidat](subscription-gateway.md) dan [verifikasi manual](manual-verification.md).
+Default Compose `NUSA_CODEX_ENABLED=0` tanpa token, volume auth, atau egress. Gateway melayani probe; protected route 503. Port tetap 1589 internal. Development memakai binary Go yang dapat reload, tanpa CLI live. [Image default](../docker/subscription-gateway.Dockerfile) mematok CLI 0.172.0. [Overlay opt-in](../compose.codex.yaml) hanya dipakai setelah izin penggunaan live dan egress allowlist diverifikasi.
+
+| Variabel opt-in | Makna |
+| --- | --- |
+| `NUSA_CODEX_ENABLED` | 1 hanya pada overlay live atau fake acceptance terisolasi |
+| `NUSA_CODEX_MODELS` | JSON object alias model ke slug yang disetujui operator; bukan bukti entitlement |
+| `NUSA_GATEWAY_TOKEN_PATH` | File bearer service di luar repo; Compose memasang read-only sebagai `NUSA_GATEWAY_TOKEN_FILE` |
+| `NUSA_CODEX_EGRESS_NETWORK` | Network eksternal khusus gateway, wajib punya kontrol egress independen |
+| `NUSA_CODEX_HOME` | Direktori auth khusus `/gateway-private/codex-home` |
+| `NUSA_GATEWAY_STATE_DIR` | Direktori journal privat `/gateway-private/jobs`, jangan dihapus untuk retry |
+| `NUSA_CODEX_BINARY` | Default /usr/local/bin/codex; override fake binary hanya dari operator untuk test offline |
+
+Volume gateway_private hanya pada gateway di overlay live, tidak dipasang worker atau Broker. Service token hanya gateway/Broker; credential ChatGPT tetap di profil privat gateway. Broker tidak mendapat jalur egress. Tidak ada API key provider. Jangan expose port gateway ke host atau worker. `GET /ready` menunjukkan mode konfigurasi, bukan login aktual. Lihat [setup T06](subscription-gateway.md#setup-live-t06-izin-terpisah) dan [manual verification](manual-verification.md).

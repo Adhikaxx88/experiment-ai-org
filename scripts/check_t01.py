@@ -37,6 +37,7 @@ DEV_BINDS = {
     **{name: {f"services/cmd/{name}": f"/src/cmd/{name}",
               "services/internal/health": "/src/internal/health"} for name in GO_SERVICES},
 }
+DEV_BINDS["subscription-gateway"]["services/internal/providers"] = "/src/internal/providers"
 
 
 def check(ok, message):
@@ -135,6 +136,13 @@ def validate(config, dev=False):
     for name, expected in endpoints.items():
         for key, value in expected.items():
             check(services[name]["environment"].get(key) == value, f"Incorrect {name} {key}")
+    gateway = services["subscription-gateway"]
+    check(gateway["environment"].get("NUSA_CODEX_ENABLED") == "0"
+          and set(gateway["environment"]) == {"PORT", "NUSA_CODEX_ENABLED", *({"HOME", "GOPROXY", "GOTOOLCHAIN", "GOCACHE", "GOMAXPROCS", "SERVICE"} & set(gateway["environment"]))}
+          and not gateway.get("secrets"), "Default gateway must be offline and unconfigured")
+    expected_dockerfile = "docker/go.Dockerfile" if dev else "docker/subscription-gateway.Dockerfile"
+    check(gateway["build"].get("dockerfile") == expected_dockerfile,
+          "Unexpected gateway build image")
     worker_env = {"PORT": str(internal["worker"]), "BROKER_ADDRESS": f"broker:{internal['broker']}"}
     check(services["worker"].get("environment") == worker_env
           and not any(services["worker"].get(k) for k in

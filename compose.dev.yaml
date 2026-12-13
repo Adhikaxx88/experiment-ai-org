@@ -58,11 +58,20 @@ services:
 
   subscription-gateway:
     <<: *go-dev
+    build:
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: subscription-gateway}
+      target: dev
+    tmpfs: !override
+      - /tmp:rw,exec,nosuid,nodev,mode=1777,size=512m
     volumes:
       - *health-source
       - <<: *source
         source: ./services/cmd/subscription-gateway
         target: /src/cmd/subscription-gateway
+      - <<: *source
+        source: ./services/internal/providers
+        target: /src/internal/providers
 
   sandbox-runner:
     <<: *go-dev

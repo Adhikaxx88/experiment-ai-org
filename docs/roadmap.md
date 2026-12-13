@@ -190,4 +190,4 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 
 [Workflow dan bukti PR](development-guide.md) · [Gate rilis](deployment.md). Batas rilis tidak mencakup blockchain, formal verification, benchmark buatan sendiri atau scorecard gabungan. Akses CLI, sandbox yang didukung, alias dan kuota aktual, data produksi, retensi serta ukuran uji awal memerlukan keputusan pemilik.
 
-**Catatan T06 (13 Des 2026, draft):** kandidat core dan fake CLI lulus dalam modul terisolasi. Full checkout, Go 1.26, integrasi entrypoint/Compose dan regression belum tersedia; merge ditahan. [Bukti dan batas](subscription-gateway.md#kandidat-t06--blocked-untuk-integrasi). Tidak memulai T07.
+**Catatan T06 (13 Des 2026, follow-up):** entrypoint Go, image port 1589, konfigurasi offline/live, restart replay journal, client internal, gate evaluator dan fake Docker smoke ditambahkan. Full regression, build dan Docker acceptance belum diverifikasi pada kandidat baru. Status tetap BLOCKED sampai gate lulus. [Bukti dan batas](subscription-gateway.md#kandidat-t06--blocked-untuk-integrasi). Tidak memulai T07.
