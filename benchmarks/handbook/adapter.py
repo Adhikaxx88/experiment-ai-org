@@ -85,7 +85,7 @@ def retrieve_sop(broker, binding, run_id, resource):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("submit","stage-sop","ingest-sop","retrieve-sop","inspect","verify-snapshot"))
+    parser.add_argument("mode",choices=("submit","stage-sop","ingest-sop","retrieve-sop","inspect","verify-snapshot","grade"))
     parser.add_argument("checkout",type=Path)
     parser.add_argument("manifest",type=Path)
     args = parser.parse_args()
@@ -96,6 +96,29 @@ def main():
         state = initial(args.checkout,files)
         output = {"revision":revision,"calendar_events":len(state["google_calendar"]["events"]),
                   "rubric_count":len(json.loads(read(args.checkout,files,"tests/rubrics.json")))}
+    elif args.mode == "grade":
+        import psycopg
+        from benchmarks.handbook.verifier import verify
+        scope = (UUID(spec["project"]),UUID(spec["run_id"]),spec["resource"])
+        with psycopg.connect() as db:
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            row = db.execute("""SELECT task_name,revision,initial_state,state FROM public.office_trials
+                              WHERE project_id=%s AND run_id=%s AND resource=%s""",scope).fetchone()
+            if not row or row[:2] != (spec["task"],revision) or row[2] != initial(args.checkout,files):
+                raise ValueError("trial differs from pinned official case")
+            decisions = db.execute("""SELECT d.state,r.receipt_ref FROM public.broker_dispatch d
+              JOIN public.broker_inputs i ON i.id=d.input_id LEFT JOIN public.receipts r USING(action_id)
+              WHERE d.project_id=%s AND d.run_id=%s AND i.resource=%s AND i.operation='office.native'
+              ORDER BY d.created_at,d.action_id""",scope).fetchall()
+        if not decisions or any(status!="COMPLETED" or not ref for status,ref in decisions):
+            output = {"validity":"INVALID","native_reward":None,"strict_pass":None,
+                      "evaluator_errors":["missing or unresolved office receipts"]}
+        else:
+            output = verify(args.checkout,files,row[3],spec["verifier_image"])
+        output.update(task=spec["task"],revision=revision,mode="broker_trial",run_id=spec["run_id"],
+                      evidence=[ref for _,ref in decisions if ref],initial_digest=fingerprint(row[2]),
+                      final_digest=fingerprint(row[3]),mail_unchanged=row[2]["google_mail"]==row[3]["google_mail"],
+                      jira_unchanged=row[2]["jira"]==row[3]["jira"])
     elif args.mode == "verify-snapshot":
         from benchmarks.handbook.verifier import verify
         checkpoint = initial(args.checkout,files)
