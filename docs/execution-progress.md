@@ -4,12 +4,16 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T13 Agent Communication. Message and ACK operations implemented and tested against disposable PostgreSQL. |
-| Dependency | T12 [PR #25](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/25) merged to develop at 3bb821dcb951ce09a338389909bf550afab9b807. |
-| Automated evidence | [CI 49082328318](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49082328318) passed all four jobs on d6ef133b53c390ac8ccb6b9e086836656a202ac1. Merge tree matches tested head. |
-| Branch | feature/T13-agent-communication, [PR #26](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/26), implementation tested at ea95a63f80e9933fb904734f47032673bdd9431d. No T13 merge. |
+| Current task | T14 Quality Control & Release. Design and reuse recorded. |
+| Dependency | T13 [PR #26](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/26) merged at 5b084411f26d5023113ab282b63a4cd9610a23d1. |
+| Automated evidence | [CI 49083812605](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49083812605) passed four jobs on 8446fad31ef6b97ac294f02d396dcbfcb363ccf9. Merge tree matches tested head. |
+| Branch / status | feature/T14-quality-release, implementation pending. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Verify replay readback and hosted current-head checks before merge. T14 follows verified T13 merge. |
+| Resume / next | Implement independently verified release queue, restricted retries and native acceptance. T15 follows verified T14 merge. |
+
+## T14 design and reuse
+
+Reuse the existing quality loop's one additional attempt per tier and merge queue's dependency order and tested-revision gate. Keep the legacy calculator verifier confined to its existing callers. Bind independent verifier verdicts and release authorization to immutable candidate contents and actual source receipts. Release only after current authorization and exact-artifact checks. Preserve evaluator failures and uncertain execution as review states. Use disposable targets for integration tests.
 
 ## T13 design and reuse
 
