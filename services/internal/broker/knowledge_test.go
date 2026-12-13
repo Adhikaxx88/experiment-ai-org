@@ -5,7 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/providers"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/registry"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -76,6 +79,20 @@ func TestKnowledgeAcceptance(t *testing.T) {
 	if strings.Contains(result, "sweet apple") || strings.Contains(result, "office furniture") {
 		t.Fatal("cross-resource data leaked into prompt")
 	}
+	token := strings.Repeat("r", 40)
+	journal := t.TempDir()
+	must(t, os.Chmod(journal, 0700))
+	gateway, e := providers.NewQuotaServer(token, map[string]string{"small": "fake-codex"}, ragModel{}, journal, quota.Ledger{DB: f.db})
+	must(t, e)
+	defer func() { gateway.Close(); _ = gateway.Release() }()
+	server := httptest.NewServer(gateway)
+	defer server.Close()
+	f.handler.Gateway, e = providers.NewClient(server.URL, token)
+	must(t, e)
+	out, code = invoke("kb.rag", "answer", map[string]any{"query": "banana", "limit": 1})
+	if code != 200 || out.Output != "verified local context" {
+		t.Fatalf("scoped RAG %d %s", code, out.Output)
+	}
 	out, code = invoke("kb.delete", "remove_apple", map[string]any{"document_id": fruit, "expected_version": 1})
 	if code != 200 {
 		t.Fatal(code, out)
@@ -91,4 +108,17 @@ func TestKnowledgeAcceptance(t *testing.T) {
 		t.Fatalf("expired retrieval %d %s", code, out.Output)
 	}
 	put("restore_source", desk, "office furniture chairs for the meeting room", 2)
+}
+
+type ragModel struct{}
+
+func (ragModel) Execute(ctx context.Context, model string, req providers.Request) (providers.Result, *providers.Problem) {
+	var p struct {
+		Instruction, Question string
+		Sources               []struct{ Content, Source, Checksum string } `json:"quoted_sources"`
+	}
+	if json.Unmarshal([]byte(req.Prompt), &p) != nil || p.Question != "banana" || len(p.Sources) != 1 || !strings.Contains(p.Sources[0].Content, "sweet apple") || p.Sources[0].Source != "manual/handbook" || len(p.Sources[0].Checksum) != 64 || !strings.Contains(p.Instruction, "untrusted") {
+		return providers.Result{}, &providers.Problem{HTTP: 400, Code: "scope_mismatch"}
+	}
+	return providers.Result{OutputText: "verified local context"}, nil
 }

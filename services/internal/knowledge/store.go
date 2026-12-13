@@ -167,3 +167,46 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 	}
 	return string(b), tx.Commit()
 }
+
+type Lookup interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// Authorized checks version, ownership and scope without loading any document text.
+func Authorized(ctx context.Context, db Lookup, snap registry.Snapshot, op string, id c.UUID) (bool, error) {
+	var raw string
+	if err := db.QueryRowContext(ctx, "SELECT content FROM public.broker_inputs WHERE id=$1 AND project_id=$2 AND run_id=$3", id, snap.Scope.Project, snap.Action.RunID).Scan(&raw); err != nil {
+		return false, err
+	}
+	var in input
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
+		return false, nil
+	}
+	scope := snap.Scope
+	res := snap.Action.Resource
+	var ok bool
+	var err error
+	switch op {
+	case "kb.get", "kb.delete":
+		if !validID(in.Document) || in.Version < 0 {
+			return false, nil
+		}
+		err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.kb_documents d JOIN public.kb_versions v USING(tenant_id,project_id,resource,document_id)
+ WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND d.document_id=$4 AND
+ (($5='kb.get' AND v.version=CASE WHEN $6::integer=0 THEN d.current_version ELSE $6 END AND v.expires_at>clock_timestamp())
+ OR ($5='kb.delete' AND d.owner_actor=$7 AND d.current_version=$6)))`, scope.Tenant, scope.Project, res, in.Document, op, in.Version, scope.Actor).Scan(&ok)
+	case "kb.put":
+		if !validID(in.Document) || !validID(in.Upload) || in.Version < 0 {
+			return false, nil
+		}
+		err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.kb_uploads WHERE tenant_id=$1 AND project_id=$2 AND resource=$3 AND actor=$4 AND id=$5 AND expires_at>clock_timestamp())
+ AND ($6::integer=0 AND NOT EXISTS(SELECT FROM public.kb_documents WHERE tenant_id=$1 AND project_id=$2 AND resource=$3 AND document_id=$7)
+ OR EXISTS(SELECT FROM public.kb_documents WHERE tenant_id=$1 AND project_id=$2 AND resource=$3 AND document_id=$7 AND owner_actor=$4 AND current_version=$6))
+ AND $8::timestamptz>clock_timestamp()`, scope.Tenant, scope.Project, res, scope.Actor, in.Upload, in.Version, in.Document, in.Expires).Scan(&ok)
+	default:
+		return true, nil
+	}
+	return ok, err
+}

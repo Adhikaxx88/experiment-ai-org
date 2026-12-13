@@ -392,6 +392,9 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
 }
 
 func adapterAuthorized(ctx context.Context, db lookup, snap registry.Snapshot, v asset) (bool, error) {
+	if v.operation == "kb.get" || v.operation == "kb.put" || v.operation == "kb.delete" {
+		return knowledge.Authorized(ctx, db, snap, v.operation, v.id)
+	}
 	if v.operation == "quality.verify" || v.operation == "quality.release" {
 		return qualityAuthorized(ctx, db, snap, v)
 	}
