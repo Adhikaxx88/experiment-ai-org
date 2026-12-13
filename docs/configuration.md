@@ -108,3 +108,8 @@ Default Compose `NUSA_CODEX_ENABLED=0` tanpa token, volume auth, atau egress. Ga
 | `NUSA_CODEX_BINARY` | Default /usr/local/bin/codex; override fake binary hanya dari operator untuk test offline |
 
 Volume gateway_private hanya pada gateway di overlay live, tidak dipasang worker atau Broker. Service token hanya gateway/Broker; credential ChatGPT tetap di profil privat gateway. Broker tidak mendapat jalur egress. Tidak ada API key provider. Jangan expose port gateway ke host atau worker. `GET /ready` menunjukkan mode konfigurasi, bukan login aktual. Lihat [setup T06](subscription-gateway.md#setup-live-t06-izin-terpisah) dan [manual verification](manual-verification.md).
+
+
+## Konfigurasi T07
+
+Default tetap offline. Dalam overlay Codex yang diotorisasi, Broker memakai `NUSA_QUOTA_ENABLED=1`, konfigurasi PG role aplikasi dan token service privat; gateway memakai `NUSA_QUOTA_URL` ke Broker. Gateway aktif tanpa quota endpoint gagal startup; outage ledger menolak admission. Jangan expose port internal, beri akses DB ke worker/gateway, atau commit secret. Provisioning limit run/agent hanya melalui control-plane Go ledger tepercaya. Untuk penerimaan gunakan fake CLI dan cluster sementara (lihat [tes T07](testing.md#penerimaan-t07)).

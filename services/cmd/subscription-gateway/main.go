@@ -16,6 +16,7 @@ import (
 
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/health"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/providers"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/telemetry"
 )
 
@@ -77,7 +78,9 @@ func configured() (*providers.Server, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("private CLI home unavailable")
 	}
-	return providers.NewPersistentServer(token, models, providers.Codex{Binary: binary, Home: home}, state)
+	gate,err:=quota.NewRemote(os.Getenv("NUSA_QUOTA_URL"),token)
+	if err!=nil{return nil,errors.New("trusted quota endpoint required")}
+	return providers.NewQuotaServer(token,models,providers.Codex{Binary:binary,Home:home},state,gate)
 }
 
 func run() error {

@@ -64,7 +64,10 @@ func Probe(ctx context.Context, base string) bool {
 }
 
 // A nil check is appropriate only for a standalone service without dependencies.
-func Run(ready Check) {
+func Run(ready Check) { RunWith(ready,nil) }
+
+// RunWith adds the service-authenticated quota boundary to Broker only.
+func RunWith(ready Check, quotaHandler http.Handler) {
 	port := os.Getenv("PORT")
 	if port == "" {
 		log.Fatal("PORT is required")
@@ -75,11 +78,20 @@ func Run(ready Check) {
 		}
 		return
 	}
+	var h http.Handler=handler(ready)
+	if quotaHandler!=nil{
+		mux:=http.NewServeMux()
+		mux.Handle("/internal/v1/quota/",telemetry.HTTP(quotaHandler))
+		mux.Handle("/",h)
+		h=mux
+	}
 	server := http.Server{
 		Addr:              ":" + port,
-		Handler:           handler(ready),
+		Handler:           h,
+		ReadTimeout: 5*time.Second,
+		MaxHeaderBytes: 16384,
 		ReadHeaderTimeout: 3 * time.Second,
-		WriteTimeout:      4 * time.Second,
+		WriteTimeout:      5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 	}
 	log.Fatal(server.ListenAndServe())

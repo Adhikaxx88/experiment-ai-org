@@ -133,3 +133,24 @@ python scripts/verify_docs.py
 ## Penerimaan T06
 
 Jalankan `go -C services test -race -count=1 ./internal/providers ./cmd/subscription-gateway`, `go -C services vet ./...`, `python -B -m unittest tests.subscription_gateway.test_server tests.subscription_gateway.test_integration`, dan `python scripts/check_t01.py --static`. `python scripts/check_t06.py` membangun image asli, menjalankan container tanpa network dengan fake CLI dan token sintetis, menguji auth, job, malformed JSON, replay/restart, cancel, timeout, 429 dan status INVALID. Uji stack default/dev T01 tetap wajib untuk isolasi worker dan trace. Jalankan full regression sebelum merge. Tidak ada panggilan model asli; hasil kandidat follow-up belum tersedia. Lihat [checklist manual](manual-verification.md#t06--subscription-gateway).
+
+
+## Penerimaan T07
+
+Dari root checkout kandidat, jalankan tanpa credential provider:
+
+```sh
+go -C services test -race -count=1 ./...
+go -C services vet ./...
+go -C services build ./...
+python scripts/check_t07.py
+python scripts/check_t06.py
+python scripts/check_t01.py --static
+python scripts/check_t01.py
+python scripts/check_t01.py --dev
+python scripts/verify_docs.py
+```
+
+check_t07.py membuat PostgreSQL sementara di network internal, menjalankan upgrade 0007 ke 0008, memeriksa marker lama, race last-slot (8 settle + 1 held + 2 request), replay dan mismatch, batas model/judge/tool/run/agent, deadline, cancel, lease, unknown usage, rekonsiliasi, restart proses/DB dan backup/restore ledger. check_t06.py memakai harness tersebut untuk menguji gateway dan Broker asli dengan fake CLI, usage scoped dan auth, cancel setelah dispatch, provider 429, malformed result, timeout, exhaustion, replay restart, dan outage Broker tanpa panggilan tambahan. Tidak ada jaringan provider live. Workflow T06 offline acceptance juga menjalankan regression/build. Test integrasi PG dalam go test biasa dapat di-skip karena butuh fixture; hasil go test biasa saja tidak cukup untuk acceptance.
+
+Status saat kandidat ditulis: belum ada hasil CI T07 pada head final. Toolchain lokal tidak mendukung Go 1.26/PostgreSQL/Docker; automated gate tetap terbuka, bukan pengecualian manual. Catat bukti hasil aktual per SHA di PR. [Verifikasi laptop](manual-verification.md#t07--quota-control).

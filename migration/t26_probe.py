@@ -1,4 +1,4 @@
-"""Isolated PostgreSQL acceptance for revision 0007."""
+"""Isolated PostgreSQL acceptance for revision 0008."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -155,6 +155,10 @@ def successful(name, adoption=None):
             db.execute("INSERT INTO run_events(project_id,run_id,seq,event_id,kind) VALUES(%s,%s,1,%s,'prior')",
                        (project, run, event))
             before_0007 = snapshot(db, ["public.cases", "public.runs", "public.projects"])
+    if name != "empty":
+        upgrade("0007")
+        with connect() as db:
+            assert db.execute(SCHEMA_READY).fetchone() == (False,)
     upgrade()
     with connect() as db:
         if name != "empty":
@@ -174,7 +178,7 @@ def successful(name, adoption=None):
         if name == "empty":
             boundary_cases(db)
     park_database(name)
-    print(f"{name}: head 0007, replay and two healthy agent restarts, row and OID parity", flush=True)
+    print(f"{name}: head 0008, replay and two healthy agent restarts, row and OID parity", flush=True)
 
 
 def incompatible():
@@ -460,7 +464,7 @@ def boundary_cases(db):
 
 def main():
     config = Config(str(Path(__file__).with_name("alembic.ini")))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0007"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0008"]
     with connect("litellm", admin=True) as native:
         native.execute('CREATE TABLE "LiteLLM_SpendLogs" (request_id text PRIMARY KEY, spend numeric)')
         native.execute('INSERT INTO "LiteLLM_SpendLogs" VALUES (\'native-only\',.123)')

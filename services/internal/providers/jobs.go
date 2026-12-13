@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
 )
 
 const bodyLimit = 65536
@@ -30,6 +32,9 @@ var bearer = regexp.MustCompile(`^[!-~]{32,256}$`)
 type Request struct {
 	RequestID      string          `json:"request_id"`
 	RunID          string          `json:"run_id"`
+	ProjectID string `json:"project_id,omitempty"`
+	AgentID string `json:"agent_id,omitempty"`
+	Purpose string `json:"purpose,omitempty"`
 	Provider       string          `json:"provider"`
 	Model          string          `json:"model"`
 	Prompt         string          `json:"prompt"`
@@ -74,6 +79,7 @@ type entry struct {
 	hash    [32]byte
 	cancel  context.CancelFunc
 	started time.Time
+	quotaClaim *quota.Claim
 }
 type Server struct {
 	mu       sync.Mutex
@@ -86,6 +92,7 @@ type Server struct {
 	enabled  bool
 	closed   bool
 	journal  *journal
+	quota quota.Gate
 }
 
 // NewServer accepts only an explicitly configured registry. Empty token leaves the
@@ -133,7 +140,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]string{"status": "ok", "execution": mode})
 		return
 	}
-	if r.URL.RawQuery != "" {
+	if r.URL.RawQuery != "" && !(r.Method == "GET" && r.URL.Path == "/v1/usage") {
 		fail(w, 400, "invalid_query")
 		return
 	}
@@ -147,6 +154,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.Method == "GET" && r.URL.Path == "/v1/usage":
+		s.usage(w,r)
 	case r.Method == "GET" && r.URL.Path == "/v1/providers":
 		reply(w, 200, map[string]any{"providers": []string{"codex"}})
 	case r.Method == "GET" && r.URL.Path == "/v1/models":
@@ -244,7 +253,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch k {
-		case "request_id", "run_id", "provider", "model", "prompt", "schema", "timeout_seconds", "max_output_bytes":
+		case "request_id", "run_id", "provider", "model", "prompt", "schema", "timeout_seconds", "max_output_bytes", "project_id", "agent_id", "purpose":
 		default:
 			fail(w, 400, "invalid_request")
 			return
@@ -260,6 +269,9 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	if !identifier.MatchString(req.RequestID) || !identifier.MatchString(req.RunID) || req.Provider != "codex" || !ok || strings.TrimSpace(req.Prompt) == "" {
 		fail(w, 400, "invalid_request")
 		return
+	}
+	if req.Purpose != "" && req.Purpose != "model" && req.Purpose != "judge" {
+		fail(w,400,"invalid_request");return
 	}
 	if req.TimeoutSeconds == 0 {
 		req.TimeoutSeconds = 180
@@ -316,13 +328,21 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "id_unavailable")
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(req.TimeoutSeconds)*time.Second)
-	en := &entry{job: Job{ID: "job_" + hex.EncodeToString(b[:]), RequestID: req.RequestID, RunID: req.RunID, Provider: "codex", Model: req.Model, Status: "running"}, hash: digest, cancel: cancel, started: time.Now()}
+	claim,quotaDeadline,problem:=s.reserveQuota(r.Context(),req,digest)
+	if problem!=nil {s.mu.Unlock();fail(w,problem.HTTP,problem.Code);return}
+	deadline:=time.Now().Add(time.Duration(req.TimeoutSeconds)*time.Second)
+	if !quotaDeadline.IsZero()&&quotaDeadline.Before(deadline){deadline=quotaDeadline}
+	if !deadline.After(time.Now()){
+		s.releaseQuota(claim);s.mu.Unlock();fail(w,409,"quota_deadline");return
+	}
+	ctx,cancel:=context.WithDeadline(context.Background(),deadline)
+	en := &entry{job: Job{ID: "job_" + hex.EncodeToString(b[:]), RequestID: req.RequestID, RunID: req.RunID, Provider: "codex", Model: req.Model, Status: "running"}, hash: digest, cancel: cancel, started: time.Now(), quotaClaim:claim}
 	// Reserve the request durably before starting a CLI process. An uncertain
 	// write disables further dispatch rather than risking replay after restart.
 	if s.journal != nil {
 		if err := s.journal.reserve(en); err != nil {
 			s.closed = true
+			s.releaseQuota(claim)
 			s.mu.Unlock()
 			cancel()
 			fail(w, 503, "job_journal_unavailable")
@@ -338,37 +358,40 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	reply(w, 202, j)
 }
 func (s *Server) execute(ctx context.Context, en *entry, model string, req Request, expected *schema) {
-	result, problem := s.adapter.Execute(ctx, model, req)
-	result.OutputJSON = nil
-	if problem == nil && expected != nil {
-		if validateOutput(expected, result.OutputText) {
-			result.OutputJSON = json.RawMessage(result.OutputText)
-		} else {
-			problem = &Problem{502, "invalid_structured_output"}
-		}
+	var result Result
+	problem:=s.dispatchQuota(ctx,en.quotaClaim,req.TimeoutSeconds)
+	dispatched:=problem==nil
+	if dispatched { result,problem=s.adapter.Execute(ctx,model,req) }
+	result.OutputJSON=nil
+	if problem==nil&&expected!=nil{
+		if validateOutput(expected,result.OutputText){result.OutputJSON=json.RawMessage(result.OutputText)}else{problem=&Problem{502,"invalid_structured_output"}}
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	defer en.cancel()
-	defer func() { s.busy = false }()
-	en.job.DurationMS = time.Since(en.started).Milliseconds()
+	j:=en.job
+	j.DurationMS=time.Since(en.started).Milliseconds()
 	switch {
-	case en.job.Status == "cancelling" || errors.Is(ctx.Err(), context.Canceled):
-		en.job.Status = "cancelled"
-		en.job.Error = &Problem{409, "cancelled"}
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		en.job.Status = "timed_out"
-		en.job.Error = &Problem{504, "codex_timeout"}
-	case problem != nil:
-		en.job.Status = "failed"
-		en.job.Error = problem
-	case !utf8.ValidString(result.OutputText) || strings.TrimSpace(result.OutputText) == "" || len(result.OutputText) > req.MaxOutputBytes:
-		en.job.Status = "failed"
-		en.job.Error = &Problem{502, "invalid_codex_output"}
+	case j.Status=="cancelling"||errors.Is(ctx.Err(),context.Canceled):
+		j.Status="cancelled";j.Error=&Problem{409,"cancelled"}
+	case errors.Is(ctx.Err(),context.DeadlineExceeded):
+		j.Status="timed_out";j.Error=&Problem{504,"codex_timeout"}
+	case problem!=nil:
+		j.Status="failed";j.Error=problem
+	case !utf8.ValidString(result.OutputText)||strings.TrimSpace(result.OutputText)==""||len(result.OutputText)>req.MaxOutputBytes:
+		j.Status="failed";j.Error=&Problem{502,"invalid_codex_output"}
 	default:
-		en.job.Status = "completed"
-		en.job.Output = &result
+		j.Status="completed";j.Output=&result
 	}
+	// Hold the active slot until durable accounting completes. Do not publish
+	// terminal success or permit subsequent admission on an uncertain settle.
+	if dispatched {
+		if p:=s.finishQuota(en.quotaClaim,j,result);p!=nil{
+			j.Status="failed";j.Output=nil;j.Error=p;s.closed=true
+		}
+	}
+	en.job=j
+	en.cancel()
+	s.busy=false
+	s.mu.Unlock()
 }
 func (s *Server) get(w http.ResponseWriter, id string) {
 	s.mu.Lock()

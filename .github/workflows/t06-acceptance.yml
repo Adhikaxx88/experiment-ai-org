@@ -7,6 +7,8 @@ on:
     paths:
       - 'services/**'
       - 'gateway/**'
+      - 'migration/**'
+      - 'backend/schema_ready.sql'
       - 'docker/**'
       - 'compose*.yaml'
       - 'scripts/**'
@@ -24,7 +26,7 @@ concurrency:
 jobs:
   gateway:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,14 +40,14 @@ jobs:
           python-version: '3.12'
       - name: Gateway unit, race and reusable offline tests
         run: |
-          go -C services test -race -count=1 ./internal/providers ./cmd/subscription-gateway
-          go -C services vet ./internal/providers ./cmd/subscription-gateway
+          go -C services test -race -count=1 ./internal/providers ./cmd/subscription-gateway ./internal/quota
+          go -C services vet ./internal/providers ./cmd/subscription-gateway ./internal/quota
           python -B -m unittest tests.subscription_gateway.test_server tests.subscription_gateway.test_integration
-          python -m py_compile scripts/check_t06.py scripts/check_t01.py
+          python -m py_compile scripts/check_t06.py scripts/check_t01.py scripts/check_t07.py
           python scripts/verify_docs.py
       - name: Default and dev Compose static validation
         run: python scripts/check_t01.py --static
-      - name: Fake CLI in actual gateway container
+      - name: Fake CLI, broker and PostgreSQL quota acceptance
         run: python scripts/check_t06.py
       - name: Default stack and worker isolation
         run: python scripts/check_t01.py
