@@ -311,8 +311,12 @@ ON CONFLICT(request_id) DO NOTHING RETURNING `+rowFields,
 // the same lease token cannot successfully claim twice; a lost response is
 // intentionally indeterminate rather than a new execution.
 func (l Ledger) Dispatch(ctx context.Context,c Claim,leaseSeconds int)(Reservation,error){
-	if !validClaim(c)||leaseSeconds<1||leaseSeconds>930{return Reservation{},ErrInvalid}
-	return transaction(ctx,l,func(tx *sql.Tx)(Reservation,error){
+	return transaction(ctx,l,func(tx *sql.Tx)(Reservation,error){return DispatchTx(ctx,tx,c,leaseSeconds)})
+}
+
+// DispatchTx lets the Broker consume the same call lease in the authorization transaction.
+func DispatchTx(ctx context.Context, tx *sql.Tx, c Claim, leaseSeconds int)(Reservation,error){
+	if tx==nil || !validClaim(c)||leaseSeconds<1||leaseSeconds>930{return Reservation{},ErrInvalid}
 		var zero Reservation
 		status,_,err:=lockRun(ctx,tx,c.Scope);if err!=nil{return zero,err}
 		_,active,err:=agentLimits(ctx,tx,c.Scope);if err!=nil{return zero,err}
@@ -328,7 +332,6 @@ WHERE request_id=$1 AND state='held' AND lease_until>clock_timestamp() AND deadl
 RETURNING `+rowFields,c.RequestID,minTime(now.Add(time.Duration(leaseSeconds)*time.Second),v.Deadline)))
 		if errors.Is(err,sql.ErrNoRows){return zero,ErrDeadline}
 		out:=v.Reservation;out.LeaseToken="";return out,err
-	})
 }
 
 func (l Ledger) Release(ctx context.Context,c Claim)error{

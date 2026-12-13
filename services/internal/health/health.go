@@ -68,6 +68,11 @@ func Run(ready Check) { RunWith(ready,nil) }
 
 // RunWith adds the service-authenticated quota boundary to Broker only.
 func RunWith(ready Check, quotaHandler http.Handler) {
+	RunWithActions(ready,quotaHandler,nil)
+}
+
+// RunWithActions keeps the worker endpoint separate from the gateway service-token boundary.
+func RunWithActions(ready Check, quotaHandler, actions http.Handler) {
 	port := os.Getenv("PORT")
 	if port == "" {
 		log.Fatal("PORT is required")
@@ -79,9 +84,10 @@ func RunWith(ready Check, quotaHandler http.Handler) {
 		return
 	}
 	var h http.Handler=handler(ready)
-	if quotaHandler!=nil{
+	if quotaHandler!=nil || actions!=nil {
 		mux:=http.NewServeMux()
-		mux.Handle("/internal/v1/quota/",telemetry.HTTP(quotaHandler))
+		if quotaHandler!=nil { mux.Handle("/internal/v1/quota/",telemetry.HTTP(quotaHandler)) }
+		if actions!=nil { mux.Handle("/internal/v1/actions",telemetry.HTTP(actions)) }
 		mux.Handle("/",h)
 		h=mux
 	}

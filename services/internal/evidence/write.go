@@ -82,11 +82,23 @@ const lockAction = `SELECT r.status,d.verdict,q.task_id,public.audit_label(q.act
  FOR SHARE OF who,q,d`
 
 func (s *Store) record(ctx context.Context, p Principal, a Action, kind, status string, receipt c.UUID, o *ReadBack) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
+	return s.recordTx(ctx,nil,p,a,kind,status,receipt,o)
+}
+
+// StartTx commits the one-shot evidence marker together with the protected action admission.
+func (s *Store) StartTx(ctx context.Context, tx *sql.Tx, p Principal, a Action) error {
+	if tx==nil{return ErrConflict}
+	return s.recordTx(ctx, tx, p, a, "execution.started", "STARTED", "", nil)
+}
+
+func (s *Store) recordTx(ctx context.Context, tx *sql.Tx, p Principal, a Action, kind, status string, receipt c.UUID, o *ReadBack) error {
+	var err error
+	owned := tx == nil
+	if owned {
+		tx, err = s.db.BeginTx(ctx,nil)
+		if err != nil {return err}
+		defer tx.Rollback()
 	}
-	defer tx.Rollback()
 	var state, verdict, agent, trace string
 	var task c.UUID
 	// Check expiry only after acquiring the run lock, even after waiting
@@ -185,9 +197,8 @@ func (s *Store) record(ctx context.Context, p Principal, a Action, kind, status 
 			return err
 		}
 	}
-	if err = tx.Commit(); err != nil {
-		return err
-	}
+	if !owned { return nil }
+	if err = tx.Commit(); err != nil {return err}
 	auditLog.Info(kind, "trace_id", trace, "run_id", a.Run, "task_id", task, "action_id", a.ID, "agent_id", agent, "event_id", event, "status", status)
 	return nil
 }
