@@ -4,12 +4,12 @@
 
 | Field | State |
 | --- | --- |
-| Task / status | T16 Knowledge Base & Data Governance. Design and reuse recorded. |
+| Task / status | T16 Knowledge Base & Data Governance. Native pgvector storage, local embeddings, scoped Broker operations and restore verification implemented. |
 | Dependency | T15 [PR #28](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/28) merged at 3554b6b796775fe7d41f0da8a68e86a7819d93a5. |
 | Automated tests | [CI 49087134833](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49087134833) passed all four jobs on 880e0e16b7a034af3eb276008919c211e610419f. Merge matches tested tree. |
-| Branch / PR | feature/T16-knowledge-base. No merge. |
+| Branch / PR | feature/T16-knowledge-base, [PR #29](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/29), implementation tested at 54698fd9374abd4c6e038a95c98125d0e50ada1d. |
 | Manual | See [manual checklist](manual-verification.md). |
-| Resume / next | Implement authenticated KB operations, versioned ingest, local embeddings, scoped retrieval and restore tests before T17. |
+| Resume / next | Real GloVe 50 model passed fresh native PostgreSQL acceptance through Broker, including scoped fake Gateway RAG. pg_dump/pg_restore matched all four KB tables and nearest active document. Require five current-head CI jobs before T17. |
 
 ## T16 design and reuse
 
