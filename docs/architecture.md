@@ -4,7 +4,7 @@ Slide 01–02 · [Detail komponen](system-design.md) · [Deployment aktual](depl
 
 ## Batas saat ini
 
-Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) melayani UI Preview, pemeriksaan status dan [API Go T04](api-contracts.md). Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
+Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) melayani [workspace live](configuration.md#workspace-t05), Preview terpisah, pemeriksaan status dan [API Go T04](api-contracts.md). Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
 
 ## Target tujuh container
 

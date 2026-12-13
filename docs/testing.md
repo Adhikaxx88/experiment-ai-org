@@ -111,4 +111,21 @@ python services/internal/api/docker_smoke.py --static
 python scripts/verify_docs.py
 ```
 
-[Uji HTTP](../services/internal/api/acceptance.py) membandingkan probe FastAPI dan Go secara bergantian. Validasi 28 operasi terhadap [OpenAPI](../contracts/openapi.yaml), termasuk idempotensi 12 request paralel, sesi, isolasi, heartbeat, approval dan cursor SSE. Mock memakai store dan audit asli tanpa route fixture. API direstart saat WAITING_APPROVAL. Klien Python baru memeriksa lease. Jalankan juga regresi T02 dan T03. Mode --static memakai docker-compose standalone tanpa daemon. Pengujian container dicatat di [T04-M01](manual-verification.md#t04--api-dalam-compose).
+[Uji HTTP](../services/internal/api/acceptance.py) membandingkan probe FastAPI dan Go secara bergantian. Validasi 30 operasi termasuk dua pembacaan T05 terhadap [OpenAPI](../contracts/openapi.yaml), termasuk idempotensi 12 request paralel, sesi, isolasi, heartbeat, approval dan cursor SSE. Mock memakai store dan audit asli tanpa route fixture. API direstart saat WAITING_APPROVAL. Klien Python baru memeriksa lease. Jalankan juga regresi T02 dan T03. Mode --static memakai docker-compose standalone tanpa daemon. Pengujian container dicatat di [T04-M01](manual-verification.md#t04--api-dalam-compose).
+
+## Penerimaan T05
+
+Gunakan prasyarat [T04](#penerimaan-t04) ditambah Node 24 serta Python host dengan Playwright dan Chromium. Jalankan `python -m playwright install chromium` atau isi NUSA_TEST_CHROMIUM dengan path absolut binary Chromium tepercaya. Gunakan checkout baru tanpa override proxy. Perintah berikut dijalankan dari root.
+
+```sh
+npm --prefix frontend ci
+python contracts/generate_client.py --check
+npm --prefix frontend test
+npm --prefix frontend run build
+bash services/internal/api/check.sh
+bash services/internal/api/check.sh browser
+python services/internal/api/docker_smoke.py --web --static
+python scripts/verify_docs.py
+```
+
+[Uji HTTP](../services/internal/api/acceptance.py) memeriksa daftar run, task kosong dan berelasi, mismatch, scope project, pemilik, worker dan pencabutan auditor. [Tes komponen](../frontend/tests/live.test.mjs) mencakup DAG, route, binding dan parser SSE. [Playwright](../frontend/tests/workspace.py) menjalankan Vite, API Go serta cluster PostgreSQL sementara. Grant dan data uji dibuat saat runtime. Tidak ada endpoint seed. Periksa retry POST yang kehilangan respons, DAG, resume otomatis setelah stream berakhir, login ulang, persetujuan dan penolakan, download, pembatasan akses, cancel dan pemisahan Preview. Untuk bukti visual gunakan NUSA_TEST_SHOTS berupa direktori privat kosong di luar repo. Verifikasi image mengikuti [checklist](manual-verification.md#t05--proxy-web).

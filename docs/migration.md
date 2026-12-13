@@ -106,3 +106,11 @@ Desain dan reuse sebelum implementasi, 13 Desember 2026. Basis develop b0d458f s
 - Reuse validasi Case dan transaksi CreateRun T02, batas project dari sesi, state_version, run_leases, status dan metrik PostgreSQL. Kunci run dan case saat claim atau menyelesaikan HOLD. Batasi approval pada human_owner aktif sesuai binding. Gunakan Snapshot dan Artifact T03 serta urutan audit DB untuk SSE.
 - Backend menambah OpenAPI dan sesi lokal sementara. Project memakai tabel yang ada. Draf KB dan policy di ruang privat terpisah dari bukti, tanpa publikasi, embedding atau engine policy. Foundation tetap menguasai skema v1 dan migrasi. Tidak ada perubahan skema, akses worker ke DB, provider atau dispatcher. Uji batas worker dengan klien Python sintetis.
 - Risiko utama berupa replay, kebocoran antarproject dan state usang saat restart. Uji konkurensi, pencabutan sesi, reconnect dan penolakan approval. Rollback dengan menghentikan penulis, merekonsiliasi lease, HOLD dan outbox, mencadangkan DB dan volume bersama lalu revert PR ke develop. Jangan mengulang aksi yang hasilnya belum diketahui.
+
+## Audit T05
+
+Adhika menyetujui desain, reuse dan perbaikan endpoint pada 13 Desember 2026. Frontend Agent mengerjakan satu PR dari develop 7491827 (T02 #11, T03 #12 dan T04 #13). Tree lokal b52c62d identik. Acuan slide 06, 25 dan 26.
+
+1. Tambah pembacaan task per run dan daftar run terbaru di API Go. Gunakan akses T04, Task v1 dari T02 dan relasi PostgreSQL dalam satu snapshot. Tolak data yang tidak konsisten. Jangan kirim kolom hasil internal. Uji kontrak dan isolasi sebelum menyambungkan UI.
+2. Pertahankan shell React, Tailwind, font, tema, Bot dan demo terpisah. Perbaiki proxy Vite dan Nginx. Buat client TypeScript dari OpenAPI. Gunakan sesi T04 hanya dalam memori, cache per tampilan, snapshot terotorisasi dan SSE dengan cursor. Pertahankan ID run di fragment untuk memuat ulang setelah autentikasi.
+3. Gunakan audit T03 untuk timeline, receipt dan verifikasi. Ikat keputusan pada ETag payload. Jangan meniru worker atau memanggil provider. Uji komponen dan Playwright terhadap API serta cluster sementara, lalu regresi dari checkout bersih. Tunda hanya pemeriksaan container lokal.

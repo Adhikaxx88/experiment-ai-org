@@ -16,7 +16,7 @@ export default defineConfig({
         target: env.NUSA_DEV_API_URL || (env.API_ADDRESS
           ? `http://${env.API_ADDRESS}`
           : `http://127.0.0.1:${env.NUSA_API_HOST_PORT || env.NUSA_API_PORT}`),
-        rewrite: (path) => path.replace(/^\/api/, ''),
+        rewrite: (path) => path.startsWith('/api/v1/') ? path : path.replace(/^\/api/, ''),
       },
     },
   },

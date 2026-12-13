@@ -292,6 +292,8 @@ func (s *server) routes() {
 	s.route("POST /api/v1/session", "", false, s.login)
 	s.route("DELETE /api/v1/session", "", false, s.logout)
 	s.route("POST /api/v1/runs", "owner", true, s.create)
+	s.route("GET /api/v1/runs", "owner auditor", false, s.recent)
+	s.route("GET /api/v1/runs/{id}/tasks", "owner auditor", false, s.tasks)
 	s.route("GET /api/v1/cases/{case}", "owner", false, s.getCase)
 	s.route("GET /api/v1/runs/{id}", "owner auditor", false, s.get)
 	s.route("GET /api/v1/runs/{id}/events", "owner auditor", false, s.events)

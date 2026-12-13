@@ -33,4 +33,8 @@ export NUSA_ARTIFACT_DIR=$d/private
 mkdir -m 700 "$NUSA_ARTIFACT_DIR"
 go -C services build -race -o "$d/api" ./cmd/api
 go -C services test -race -c -o "$d/seed" ./internal/api
-python -B services/internal/api/acceptance.py "$d"
+case "${1:-api}" in
+  api) python -B services/internal/api/acceptance.py "$d" ;;
+  browser) python -B frontend/tests/workspace.py "$d" ;;
+  *) echo "Use api or browser" >&2; exit 2 ;;
+esac
