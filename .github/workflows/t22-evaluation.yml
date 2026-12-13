@@ -1,0 +1,14 @@
+name: T22 evaluation export
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'benchmarks/evaluation/**'
+      - 'contracts/evaluation.schema.json'
+      - '.github/workflows/t22-evaluation.yml'
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest benchmarks.evaluation.test_records
