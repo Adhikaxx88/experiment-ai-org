@@ -22,9 +22,7 @@ def upgrade():
         CREATE TABLE public.quality_artifacts (
             action_id uuid PRIMARY KEY REFERENCES public.broker_dispatch(action_id),
             content text NOT NULL CHECK(octet_length(content) <= 262144),
-            sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}
-    raise RuntimeError("Restore a verified backup after reconciling active sandbox tasks.")
-)
+            sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$')
         )
     """)
     op.execute("""
