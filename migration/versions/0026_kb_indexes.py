@@ -16,6 +16,14 @@ def upgrade():
             FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id),
             UNIQUE(project_id,run_id,task_id)
         );
+        CREATE TABLE public.product_merge_batches (
+            project_id uuid NOT NULL, run_id uuid NOT NULL, tenant_id uuid NOT NULL,
+            base_sha text NOT NULL CHECK(base_sha ~ '^[0-9a-f]{40}$'),
+            tested_sha text CHECK(tested_sha ~ '^[0-9a-f]{40}$'),
+            members jsonb NOT NULL, verdict text NOT NULL CHECK(verdict IN ('VERIFIED','REJECTED')),
+            exclusions jsonb NOT NULL, PRIMARY KEY(project_id,run_id),
+            FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
+        );
         CREATE TABLE public.kb_embedding_profiles (
             tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL,
             fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
