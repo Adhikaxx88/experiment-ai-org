@@ -15,7 +15,7 @@ type fakeTransport func(*http.Request) (*http.Response, error)
 
 func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestEmbeddingTransport(t *testing.T) {
-	cfg := `{"project":"b8335bf7-8f60-4a78-bba2-5a14be1906e7","tenant":"b8335bf7-8f60-4a78-bba2-5a14be1906e8","resource":"manual","secret_file":"/run/secrets/kb_openrouter"}`
+	cfg := `{"project":"b8335bf7-8f60-4a78-bba2-5a14be1906e7","tenant":"b8335bf7-8f60-4a78-bba2-5a14be1906e8","resource":"manual"}`
 	p, err := NewOpenRouter(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -23,8 +23,8 @@ func TestEmbeddingTransport(t *testing.T) {
 	if p.matches(p.Tenant, p.Tenant, p.Resource) || p.matches(p.Project, p.Project, p.Resource) || p.matches(p.Tenant, p.Project, "private") {
 		t.Fatal("scope escaped")
 	}
-	p.SecretFile = filepath.Join(t.TempDir(), "synthetic")
-	if err = os.WriteFile(p.SecretFile, []byte("fake-local-fixture"), 0600); err != nil {
+	p.secretFile = filepath.Join(t.TempDir(), "synthetic")
+	if err = os.WriteFile(p.secretFile, []byte("fake-local-fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	vector := make([]float64, Width)
@@ -60,7 +60,7 @@ func TestEmbeddingTransport(t *testing.T) {
 			}
 			return &http.Response{StatusCode: test.status, Body: io.NopCloser(strings.NewReader(test.body)), Header: make(http.Header)}, nil
 		})
-		_, err := p.embed(context.Background(), "dua kursi hitam")
+		_, err := p.upstream(context.Background(), "dua kursi hitam")
 		if (err == nil) != test.ok || calls != 1 {
 			t.Fatal("unexpected verdict or retry")
 		}

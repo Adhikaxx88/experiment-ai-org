@@ -59,9 +59,24 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 	if s.Model != nil {
 		fingerprint = s.Model.fingerprint
 	}
-	if s.Remote != nil && s.Remote.matches(scope.Tenant, scope.Project, res) {
-		fingerprint = s.Remote.fingerprint()
-		embed = func(text string) (string, error) { return s.Remote.embed(ctx, text) }
+	if op == "kb.put" || op == "kb.search" || op == "kb.rag" {
+		if op == "kb.put" {
+			if err = lockIndex(ctx, tx, scope.Tenant, scope.Project, res); err != nil {
+				return "", err
+			}
+		}
+		var active string
+		err = tx.QueryRowContext(ctx, "SELECT fingerprint FROM public.kb_embedding_profiles WHERE tenant_id=$1 AND project_id=$2 AND resource=$3", scope.Tenant, scope.Project, res).Scan(&active)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+		if active != "" && active != fingerprint {
+			if s.Remote == nil || !s.Remote.matches(scope.Tenant, scope.Project, res) || active != s.Remote.fingerprint() {
+				return "", errors.New("active embedding profile unavailable")
+			}
+			fingerprint = active
+			embed = func(text string) (string, error) { return s.remoteEmbedding(ctx, text) }
+		}
 	}
 	var output any
 	switch op {
@@ -132,10 +147,11 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 			return "", err
 		}
 		rows, err := tx.QueryContext(ctx, `WITH authorized AS MATERIALIZED (
- SELECT v.document_id,v.version,v.source,v.checksum,k.content,k.ordinal,k.embedding
+ SELECT v.document_id,v.version,v.source,v.checksum,k.content,k.ordinal,CASE WHEN v.model_checksum=$4 THEN k.embedding ELSE ext.embedding END AS embedding
  FROM public.kb_documents d JOIN public.kb_versions v ON (v.tenant_id,v.project_id,v.resource,v.document_id,v.version)=(d.tenant_id,d.project_id,d.resource,d.document_id,d.current_version)
  JOIN public.kb_version_chunks k ON (k.tenant_id,k.project_id,k.resource,k.document_id,k.version)=(v.tenant_id,v.project_id,v.resource,v.document_id,v.version)
- WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND v.expires_at>clock_timestamp() AND v.model_checksum=$4)
+ LEFT JOIN public.kb_embedding_vectors ext ON (ext.tenant_id,ext.project_id,ext.resource,ext.document_id,ext.version,ext.ordinal,ext.fingerprint)=(k.tenant_id,k.project_id,k.resource,k.document_id,k.version,k.ordinal,$4)
+ WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND v.expires_at>clock_timestamp() AND (v.model_checksum=$4 OR ext.fingerprint=$4))
  SELECT document_id,version,source,checksum,content,ordinal FROM authorized ORDER BY embedding OPERATOR(public.<=>) $5::public.vector,document_id,ordinal LIMIT $6`, scope.Tenant, scope.Project, res, fingerprint, vec, in.Limit)
 		if err != nil {
 			return "", err

@@ -63,11 +63,17 @@ jobs:
           POSTGRES_ADMIN_PASSWORD: disposable-t24-ci
         run: |
           python -m pip install 'psycopg[binary]' alembic sqlalchemy
-          python -m migration.upgrade
+          prior="$RUNNER_TEMP/t24-before-upgrade"
+          git worktree add --detach "$prior" "$NUSA_T24_ROLLBACK_SHA"
+          (cd "$prior" && python -m migration.upgrade)
           export NUSA_T10_TEST_NONCE=$(python -c 'import secrets; print(secrets.token_hex(24))')
           psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t07_test_cluster AS SELECT '$NUSA_T10_TEST_NONCE'::text AS nonce"
           export NUSA_T24_PLANNER_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python"
           export NUSA_T24_UI_DIST="$GITHUB_WORKSPACE/frontend/dist"
           export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
+          (cd "$prior" && go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker && python tests/e2e/restore.py)
+          python -m migration.upgrade
+          export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
+          export NUSA_T24_ROLLBACK_SHA=$(git rev-parse HEAD)
           go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
           python tests/e2e/restore.py

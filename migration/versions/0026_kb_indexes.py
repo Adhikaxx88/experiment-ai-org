@@ -1,0 +1,36 @@
+"""Separate model-specific embedding indexes from durable document content."""
+from alembic import op
+
+revision = "0026"
+down_revision = "0020"
+branch_labels = None
+depends_on = None
+
+
+def upgrade():
+    op.execute("""
+        CREATE TABLE public.kb_embedding_profiles (
+            tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL,
+            fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+            PRIMARY KEY(tenant_id,project_id,resource),
+            FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
+        );
+        CREATE TABLE public.kb_embedding_usage (
+            tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL,
+            utc_day date NOT NULL, requests integer NOT NULL CHECK(requests BETWEEN 1 AND 100),
+            PRIMARY KEY(tenant_id,project_id,resource,utc_day),
+            FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
+        );
+        CREATE TABLE public.kb_embedding_vectors (
+            tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL, document_id uuid NOT NULL,
+            version integer NOT NULL, ordinal integer NOT NULL, fingerprint text NOT NULL CHECK(fingerprint ~ '^[0-9a-f]{64}$'),
+            embedding public.vector(50) NOT NULL,
+            PRIMARY KEY(tenant_id,project_id,resource,document_id,version,ordinal,fingerprint),
+            FOREIGN KEY(tenant_id,project_id,resource,document_id,version,ordinal)
+                REFERENCES public.kb_version_chunks ON DELETE CASCADE
+        )
+    """)
+
+
+def downgrade():
+    raise RuntimeError("Restore a verified schema and embedding snapshot.")

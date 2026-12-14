@@ -60,6 +60,12 @@ COPY benchmarks/handbook/broker_runner.py benchmarks/handbook/calendar_native.py
 ENV NUSA_OFFICE_PYTHON=/usr/bin/python3 NUSA_OFFICE_RUNNER=/opt/office/benchmarks/handbook/broker_runner.py NUSA_OFFICE_MODULES=/opt/office/native
 USER 65532:65532
 
+FROM alpine:3.23 AS kb-embedding-adapter
+RUN apk add --no-cache ca-certificates && install -d -m 0700 -o 65532 -g 65532 /kb-socket
+COPY --from=build /service /service
+USER 65532:65532
+ENTRYPOINT ["/service"]
+
 FROM scratch
 WORKDIR /app
 COPY --from=build /service /service

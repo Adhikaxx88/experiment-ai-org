@@ -17,6 +17,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "kb-index" {
+		if err := indexKB(os.Args[2], os.Args[3]); err != nil {
+			log.Fatal("KB index operation failed: ", err)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "governance-init" {
 		raw, err := os.ReadFile(os.Getenv("NUSA_BROKER_POLICY_FILE"))
 		if err != nil {
