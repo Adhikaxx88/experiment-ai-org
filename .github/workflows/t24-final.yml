@@ -80,4 +80,4 @@ jobs:
           done
           export NUSA_T24_ROLLBACK_SHA=$(git rev-parse HEAD)
           go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
-          python tests/e2e/restore.py
+          python -m tests.e2e.restore

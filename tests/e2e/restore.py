@@ -91,6 +91,10 @@ def verify(root, captured):
         order = sql(f"SELECT o.item,o.color,o.quantity,o.amount_cents FROM public.broker_simulated_orders o JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
         assert order == "chair|black|20|80000"
         assert sql(f"SELECT count(*) FROM public.receipts WHERE run_id='{run_id}'") == "1"
+        import psycopg
+        from worker.release.product_backup import restore as restore_product
+        with psycopg.connect(dbname=db) as recovered_db:
+            restore_product(recovered_db,captured/"product-backup",folder/"restored-product")
         restored_checkpoint = folder / "restored-scheduler.sqlite"
         source_checkpoint = captured / "scheduler.sqlite"
         if not source_checkpoint.is_file():

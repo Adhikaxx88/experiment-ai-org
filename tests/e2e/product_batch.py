@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 import psycopg
+from worker.release.product_backup import capture, restore
 from worker.release.product_batch import prepare, promote
 
 
@@ -127,6 +128,24 @@ def verify():
             restarted.execute("UPDATE public.product_merge_promotions SET state='STARTED' WHERE binding=%s",(binding,))
             assert promote(restarted,root,tenant,project,run) == "PROMOTED"
             assert git("rev-parse","refs/nusa/promoted/"+binding) == tested
+            backup = Path(os.environ.get("NUSA_T24_BACKUP_INPUT",root))/"product-backup"
+            capture(restarted,repo,backup,tenant,project,run)
+            refs = restore(restarted,backup,root/"recovered")
+            assert refs["refs/heads/simulated-target"] == tested
+            manifest = backup/"manifest.json"
+            original = manifest.read_bytes()
+            corrupt = json.loads(original)
+            corrupt["refs"]["refs/heads/simulated-target"] = base
+            try:
+                manifest.write_text(json.dumps(corrupt))
+                try:
+                    restore(restarted,backup,root/"unexpected")
+                except ValueError:
+                    assert not (root/"unexpected").exists()
+                else:
+                    raise AssertionError("changed ref manifest accepted")
+            finally:
+                manifest.write_bytes(original)
 
 
 if __name__ == "__main__":
