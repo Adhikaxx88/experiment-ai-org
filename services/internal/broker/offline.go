@@ -32,6 +32,7 @@ type offlineRequest struct {
 	Run        c.UUID `json:"run_id"`
 	Generation int64  `json:"generation"`
 	Expected   c.UUID `json:"action_id"`
+	Observe    bool   `json:"observe"`
 }
 
 const offlineGoal = "Purchase 20 black chairs for USD 800 total"
@@ -129,6 +130,24 @@ func (s *Service) offlineStep(w http.ResponseWriter, r *http.Request) {
 func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result, error) {
 	var empty Result
 	cfg := s.offline
+	if v.Observe {
+		// Read-only recovery after a lost reply or an expired generation. This path
+		// cannot provision, transition a case, consume quota or dispatch.
+		var status string
+		var action, receipt sql.NullString
+		err := s.DB.QueryRowContext(ctx, `SELECT r.status,q.id,rc.receipt_ref FROM public.runs r
+            LEFT JOIN public.action_requests q ON q.run_id=r.id AND q.project_id=r.project_id AND q.request_key=$3 AND q.actor='buyer'
+            LEFT JOIN public.receipts rc ON rc.action_id=q.id
+            WHERE r.id=$1 AND r.project_id=$2`, v.Run, cfg.Project, planID(v.Run, "purchase")).Scan(&status, &action, &receipt)
+		if err != nil || (v.Expected != "" && string(v.Expected) != action.String) {
+			return empty, identity.ErrDenied
+		}
+		state := map[string]string{"succeeded": "COMPLETED", "failed": "FAILED", "cancelled": "CANCELLED", "needs_review": "NEEDS_REVIEW", "waiting_approval": "WAITING_APPROVAL"}[status]
+		if state == "" {
+			state = "ACTIVE"
+		}
+		return Result{State: state, Action: c.UUID(action.String), Receipt: c.UUID(receipt.String)}, nil
+	}
 	var deadline time.Time
 	err := s.DB.QueryRowContext(ctx, `SELECT r.created_at + interval '1 day' FROM public.runs r JOIN public.run_leases l ON l.run_id=r.id
  WHERE r.project_id=$1 AND r.id=$2 AND l.generation=$3 AND l.holder='offline-worker' AND l.expires_at>clock_timestamp()`, cfg.Project, v.Run, v.Generation).Scan(&deadline)
@@ -141,7 +160,7 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 		return empty, err
 	}
 	finish := func(state c.RunStatus) (Result, error) {
-		e := st.Transition(ctx, cfg.Project, v.Run, run.StateVersion, state)
+		e := st.TransitionLease(ctx, cfg.Project, v.Run, run.StateVersion, state, "offline-worker", v.Generation)
 		return Result{State: string(state)}, e
 	}
 	if run.Status == c.RunStatusStopping {
@@ -150,7 +169,7 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 			return empty, err
 		}
 		if started {
-			return Result{State: "NEEDS_REVIEW"}, nil
+			return finish(c.RunStatusNeedsReview)
 		}
 		return finish(c.RunStatusCancelled)
 	}
@@ -185,7 +204,7 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 			return result, e
 		}
 		if dispatch != "" {
-			return Result{Action: prior, State: "NEEDS_REVIEW"}, nil
+			return finish(c.RunStatusNeedsReview)
 		}
 		if approval == "HOLD" {
 			expired, e := s.expire(ctx, cfg.Project, v.Run, prior)
@@ -198,6 +217,9 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 			return Result{Action: prior, State: "WAITING_APPROVAL"}, nil
 		}
 		if approval != "APPROVED" {
+			if run.Status == c.RunStatusRunning {
+				return finish(c.RunStatusNeedsReview)
+			}
 			return Result{Action: prior, State: "NEEDS_REVIEW"}, nil
 		}
 	}

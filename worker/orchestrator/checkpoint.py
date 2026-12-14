@@ -143,6 +143,30 @@ class Checkpoint:
                           (str(run), str(task_id), str(run))).rowcount != 1:
                 raise ValueError("task is not waiting for approval")
 
+    def reconcile_offline(self, run: UUID, task: UUID, state: str, action_id, receipt):
+        """Mirror the bounded Broker's authoritative read-back, without queueing dispatch."""
+        if state not in {"SUCCEEDED","DENIED","CANCELLED","NEEDS_REVIEW","WAITING_APPROVAL"}:
+            raise ValueError("unsupported reconciliation outcome")
+        action = str(UUID(action_id)) if action_id else None
+        receipt = str(UUID(receipt)) if receipt else None
+        if state == "SUCCEEDED" and not (receipt and action) or state=="WAITING_APPROVAL" and not action:
+            raise ValueError("incomplete Broker evidence")
+        with self.transaction() as db:
+            row = db.execute("SELECT state,receipt FROM jobs WHERE run=? AND id=?",
+                             (str(run),str(task))).fetchone()
+            if not row:
+                raise ValueError("missing task checkpoint")
+            if action:
+                db.execute("INSERT INTO broker_holds VALUES(?,?,?) ON CONFLICT(run,task) DO NOTHING",
+                           (str(run),str(task),action))
+                if db.execute("SELECT action FROM broker_holds WHERE run=? AND task=?",
+                              (str(run),str(task))).fetchone() != (action,):
+                    raise ValueError("changed Broker action identity")
+            if row[0] in {"SUCCEEDED","DENIED","CANCELLED"} and row != (state,receipt):
+                raise ValueError("conflicting terminal evidence")
+            db.execute("UPDATE jobs SET state=?,receipt=?,expires=NULL,token=NULL WHERE run=? AND id=?",
+                       (state,receipt,str(run),str(task)))
+
     def cancelled(self, run: UUID) -> bool:
         with self.transaction() as db:
             row = db.execute("SELECT cancelled FROM plans WHERE run=?", (str(run),)).fetchone()

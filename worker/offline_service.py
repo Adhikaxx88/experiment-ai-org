@@ -8,7 +8,9 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid5
+from worker.orchestrator.checkpoint import Checkpoint
+from worker.orchestrator.task_plan import Agent, Plan
 
 from worker.orchestrator.run_control import RunControl, RunLease, LeaseLost
 from worker.service import HealthHandler, ready
@@ -18,6 +20,7 @@ TERMINAL = {"FAILED", "CANCELLED", "COMPLETED", "NEEDS_REVIEW", "QUOTA_EXHAUSTED
 
 class Runtime:
     def __init__(self, directory):
+        self.checkpoint = Checkpoint(directory/"scheduler.db")
         self.db = sqlite3.connect(directory/"offline.db")
         self.db.execute("""CREATE TABLE IF NOT EXISTS active (
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), run TEXT NOT NULL,
@@ -31,6 +34,9 @@ class Runtime:
             lease = self.control.claim()
             if lease is None:
                 return
+            task = dict(key="purchase",objective=lease.case["goal"],capability="orders",
+                        done_when=["Verify the simulated order against its approved quote"],depends_on=[])
+            self.checkpoint.install(lease.run, Plan(tasks=[task]), (Agent(actor="buyer",model_alias="small",capabilities={"orders"}),), 1)
             with self.db:
                 self.db.execute("INSERT INTO active VALUES(1,?,?,NULL)",(str(lease.run),lease.generation))
             action = None
@@ -39,39 +45,42 @@ class Runtime:
         try:
             status = self.control.heartbeat(lease)
         except LeaseLost:
-            # A new generation can reclaim from PostgreSQL. The Broker resolves the
-            # existing action by run and deterministic request key even after a lost reply.
+            result = self.broker_step(lease,action,observe=True)
+            if result["state"] in TERMINAL:
+                self.record(lease,result)
             with self.db:
                 self.db.execute("DELETE FROM active")
             raise
-        if status in TERMINAL:
-            with self.db:
-                self.db.execute("DELETE FROM active")
-            return
+        result = self.broker_step(lease,action,observe=status in TERMINAL)
+        if result["state"] in TERMINAL:
+            result = self.broker_step(lease,action,observe=True)
+        self.record(lease,result)
+
+    def broker_step(self,lease,action,*,observe):
         conn = http.client.HTTPConnection(self.broker,timeout=10)
         try:
-            data = dict(run_id=str(lease.run),generation=lease.generation,action_id=action or "")
+            data = dict(run_id=str(lease.run),generation=lease.generation,action_id=action or "",observe=observe)
             conn.request("POST","/internal/v1/offline/step",json.dumps(data),
                          {"Content-Type":"application/json","Authorization":"Bearer "+os.environ["NUSA_OFFLINE_TOKEN"]})
             response = conn.getresponse()
             raw = response.read(4097)
             if response.status != 200 or len(raw)>4096:
                 raise RuntimeError("offline control unavailable")
-            result = json.loads(raw)
+            return json.loads(raw)
         finally:
             conn.close()
-        observed = result.get("action_id")
-        if observed:
-            observed = str(UUID(observed))
-            if action and observed != action:
-                raise RuntimeError("Broker action identity changed")
+    def record(self,lease,result):
+        state = {"COMPLETED":"SUCCEEDED","FAILED":"DENIED","CANCELLED":"CANCELLED",
+                 "WAITING_APPROVAL":"WAITING_APPROVAL","NEEDS_REVIEW":"NEEDS_REVIEW"}.get(result["state"])
+        if state is None:
+            raise RuntimeError("unresolved Broker outcome")
+        action = result.get("action_id")
+        self.checkpoint.reconcile_offline(lease.run,uuid5(lease.run,"purchase"),state,action,result.get("receipt_id"))
         with self.db:
-            if result["state"] in TERMINAL:
-                self.db.execute("DELETE FROM active")
-            elif result["state"] == "WAITING_APPROVAL" and observed:
-                self.db.execute("UPDATE active SET action=? WHERE singleton=1",(observed,))
+            if state=="WAITING_APPROVAL":
+                self.db.execute("UPDATE active SET action=? WHERE singleton=1",(action,))
             else:
-                raise RuntimeError("unrecognized runtime state")
+                self.db.execute("DELETE FROM active")
 
 
 last_ok = 0.0

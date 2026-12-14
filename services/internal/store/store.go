@@ -152,10 +152,28 @@ func move(ctx context.Context, tx *sql.Tx, r c.Run, next c.RunStatus) error {
 
 // Transition records a trusted coordinator's result. Only Decide may open a HOLD.
 func (s Store) Transition(ctx context.Context, project, id c.UUID, version int64, next c.RunStatus) error {
+	return s.transition(ctx, project, id, version, next, "", 0)
+}
+
+// TransitionLease requires the same live run generation inside the state transaction.
+func (s Store) TransitionLease(ctx context.Context, project, id c.UUID, version int64, next c.RunStatus, holder c.Key, generation int64) error {
+	if holder == "" || generation < 1 {
+		return ErrScope
+	}
+	return s.transition(ctx, project, id, version, next, holder, generation)
+}
+
+func (s Store) transition(ctx context.Context, project, id c.UUID, version int64, next c.RunStatus, holder c.Key, generation int64) error {
 	_, err := transaction(ctx, s, func(tx *sql.Tx) (bool, error) {
 		r, _, err := snapshot(ctx, tx, project, id, true)
 		if err != nil {
 			return false, err
+		}
+		if holder != "" {
+			var active bool
+			if e := tx.QueryRowContext(ctx, "SELECT true FROM public.run_leases WHERE project_id=$1 AND run_id=$2 AND holder=$3 AND generation=$4 AND expires_at>clock_timestamp() FOR UPDATE", project, id, holder, generation).Scan(&active); e != nil {
+				return false, ErrConflict
+			}
 		}
 		if version != r.StateVersion || next == c.RunStatusWaitingApproval {
 			return false, ErrConflict

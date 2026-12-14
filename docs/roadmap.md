@@ -200,3 +200,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 **Catatan T09 (13 Des 2026):** kandidat IAM dan migration 0009 pada feature/T09-identity-access, basis develop d369ffd. T08 #20 merged, CI 49065408421 SUCCESS dan compare head ke merge nol file; PR #19 hanya dokumentasi setelah T08. Desain/reuse tercatat sebelum coding pada 09cefd8. Status T09 BLOCKED untuk merge sampai acceptance PostgreSQL T09, regression, security review dan compatibility gate terbukti pada kandidat final. [Desain](../services/internal/identity/DESIGN.md) · [Governance](ai-governance.md#implementasi-t09) · [Penerimaan](testing.md#penerimaan-t09). Tidak ada dispatch atau T10.
 
 **T10 · Runtime Broker.** [PR #23](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/23) memasang admission dan dispatch privat pada Broker, dengan approval dari sesi API, quota dan read-back. Lihat [progres](execution-progress.md), [desain](../services/internal/broker/DESIGN.md), [kontrak](api-contracts.md#t10--runtime-broker-privat) dan [penerimaan](testing.md#penerimaan-t10). Tes lokal PostgreSQL membuktikan satu pesanan untuk satu approval. Merge membutuhkan seluruh gate pada head PR.
+
+## T25 · Runtime Worker offline
+
+Perbaikan pasca-T24 ini menyediakan jalur otomatis untuk satu kasus pengadaan simulasi. Status pengujian dan batas implementasi ada di [progress T25](execution-progress.md#current-task). [Profil dan cara menjalankan](deployment.md#t25-offline-worker).

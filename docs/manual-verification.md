@@ -158,3 +158,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T24 | T24-M01 | Penerimaan release candidate | Dari checkout bersih kandidat, ikuti runbook T24 di deployment.md. Periksa evidence pembelian, isolasi worker, restore, rollback dan seluruh baris checklist sebelumnya. Catat hasil dan SHA. | Pembelian simulasi hanya berjalan setelah approval, satu receipt dapat diaudit dan evidence hasil restore cocok. Owner memutuskan release setelah seluruh required gate terpenuhi. | | PENDING MANUAL VERIFICATION | |
+
+## T25 · Worker offline
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T25 | T25-M01 | Docker Desktop dan persetujuan lokal | Dari profil T25 di deployment.md, kirim kasus pengadaan, hentikan Worker saat HOLD, setujui dari sesi approver dan mulai kembali Worker. Periksa receipt dan artefak. | Tepat satu order simulasi dan receipt; workspace menampilkan read-back 20 kursi hitam dengan USD 800. | | PENDING MANUAL VERIFICATION | |

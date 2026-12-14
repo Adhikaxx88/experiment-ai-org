@@ -33,6 +33,16 @@ def exercise():
             cfg=json.loads(compose("config","--format","json"))
             assert set(cfg["services"]["worker"]["networks"])=={"dispatch"}
             assert set(cfg["services"]["worker-control"]["networks"])=={"dispatch","control_uplink"}
+            # Probe both DNS names and addresses despite network namespaces.
+            restricted={"api":1379,"postgres":5432,"subscription-gateway":1589,"sandbox-runner":1673,"web":3179}
+            for name,port in restricted.items():
+                cid=compose("ps","-q",name)
+                networks=json.loads(subprocess.check_output(["docker","inspect","--format","{{json .NetworkSettings.Networks}}",cid],text=True))
+                addresses=[n["IPAddress"] for n in networks.values() if n["IPAddress"]]
+                assert addresses
+                compose("exec","-T","worker","python","-c",
+                        "import socket,sys\nfor addr in sys.argv[2:]:\n try: socket.create_connection((addr,int(sys.argv[1])),0.5)\n except OSError: continue\n raise SystemExit('worker reached restricted service')",
+                        str(port),name,*addresses)
             with sync_playwright() as pw:
                 browser=pw.chromium.launch()
                 try:

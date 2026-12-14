@@ -47,3 +47,17 @@ T01 memakai image hasil build. Bukti uji lokal tersedia di [checklist manual](ma
 3. Run the T24 procurement workflow. The built workspace submits the goal. A simulated planner response feeds the real planner and scheduler. The buyer obtains a bound decision through the Broker and waits. A human-role API session approves. A restarted scheduler resumes and the same workspace retrieves the verified read-back. Check quantity 20, black chairs, USD 800 and one purchase receipt.
 4. Preserve the candidate revision, database dump and private evidence volume together. The disposable restore drill creates a fresh Git checkout and database, reads the persisted order and unique receipt and verifies the restored artifact against the database checksum. For rollback, stop dispatch, restore the earlier matching application revision, schema snapshot and artifact set to a separate environment, verify audit/receipt consistency, then switch traffic only after operator approval. Reconcile uncertain outcomes before any retry.
 5. Record actual smoke and experiment coverage using [evaluation](evaluation.md). Finish the central manual checklist, validate security and restore evidence and obtain explicit final owner approval before publishing to main. Retain develop as the candidate while any required check is open.
+
+## T25 offline worker
+
+Gunakan project Compose baru dengan volume kosong. Dari root repo jalankan:
+
+```sh
+python scripts/init_env.py
+python scripts/init_t25.py .env.t25
+docker compose -p nusa-t25 --env-file .env --env-file .env.t25 -f compose.yaml -f compose.broker.yaml -f compose.offline-worker.yaml up --build --wait
+```
+
+Buka workspace pada port web lokal dari konfigurasi (default 3179). Gunakan grant `NUSA_DEMO_OWNER` dari file privat .env.t25. Untuk profil ini goal yang didukung persis `Purchase 20 black chairs for USD 800 total`, domain `business`, risk `consequential`, resource `store.approved.simulation`, input `quote` dan business limit `80000` sen. Isi success criteria dan submit. Dalam sesi browser terpisah gunakan grant `NUSA_DEMO_APPROVER` untuk meninjau payload dan memutuskan. Run menerima satu task buyer dengan tool order simulasi. File konfigurasi berisi kredensial disposable dan dibuat sekali.
+
+Worker memakai API claim dan heartbeat untuk lease run; heartbeat action Broker merupakan jalur berbeda. Worker memulihkan task dan binding dari volume privat dan hasil resmi dari Broker. Hanya profil ini mengaktifkan katalog pembelian terbatas. Runner sandbox terpisah menyediakan health check; eksekusi WASI pada jalur sandbox berlangsung di Broker. Profil pengadaan tidak menjalankan WASI atau model live. Planner umum, quality/release, benchmark dan KB belum terhubung secara otomatis oleh perubahan ini. [Penerimaan dan batas bukti](testing.md#t25-offline-worker).
