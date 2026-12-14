@@ -1,10 +1,15 @@
 package broker
 
 import (
+	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/api"
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/store"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +24,35 @@ func TestProductQueueAdmission(t *testing.T) {
 }
 
 func testQualityDestination(t *testing.T, destination string, expectedEntries int) {
-	f := setupOperation(t, 0, "quality")
+	var workerAPI http.Handler
+	var workerToken string
+	var f fixture
+	if expectedEntries == 0 {
+		f = setupOperation(t, 0, "quality")
+	} else {
+		f = setupCase(t, 0, "quality", func(db *sql.DB, service *Service, cs c.Case) c.UUID {
+			project := cs.Scope.Project
+			run, err := (store.Store{DB: db}).CreateRun(context.Background(), store.Principal{Project: project, Actor: "owner"}, "create", "product", wire(t, cs))
+			must(t, err)
+			key := strings.Repeat("d", 64)
+			digest := fmt.Sprintf("%x", sha256.Sum256([]byte(key)))
+			t.Setenv("NUSA_API_GRANTS", string(wire(t, []map[string]any{{"project": project, "actor": "scheduler", "role": "worker", "sha256": digest}})))
+			workerAPI, err = api.New(db, service.Evidence, func(context.Context) bool { return true })
+			must(t, err)
+			login := request(workerAPI, "POST", "/api/v1/session", key, nil, nil)
+			if login.Code != 201 {
+				t.Fatal("worker login", login.Code)
+			}
+			var session struct{ Token string }
+			must(t, json.Unmarshal(login.Body.Bytes(), &session))
+			workerToken = session.Token
+			claim := request(workerAPI, "POST", "/api/v1/claims", workerToken, nil, nil)
+			if claim.Code != 200 {
+				t.Fatal("worker claim", claim.Code)
+			}
+			return run
+		})
+	}
 	prepareSandbox(t, f)
 	run := f.action.RunID
 	origin := f.submit(t)
@@ -45,7 +78,7 @@ func testQualityDestination(t *testing.T, destination string, expectedEntries in
 	check := func(req fixture) Result {
 		resp := req.submit(t)
 		if resp.Code != 200 {
-			t.Fatal(resp.Code, resp.Body.String())
+			t.Fatal(req.action.IdempotencyKey, resp.Code, resp.Body.String())
 		}
 		var result Result
 		must(t, json.Unmarshal(resp.Body.Bytes(), &result))
@@ -90,5 +123,30 @@ func testQualityDestination(t *testing.T, destination string, expectedEntries in
 	}
 	if count != 1 {
 		t.Fatal(count)
+	}
+	if expectedEntries > 0 {
+		parent := f.action.TaskID
+		path := "/api/v1/runs/" + string(run) + "/release-completion/" + string(done.Action)
+		for _, test := range []struct {
+			generation, receipt string
+			code                int
+		}{
+			{"2", string(done.Receipt), 409}, {"1", string(parent), 409}, {"1", string(done.Receipt), 200}, {"1", string(done.Receipt), 200},
+		} {
+			out := request(workerAPI, "POST", path, workerToken, nil, map[string]string{"Lease-Generation": test.generation, "Release-Receipt": test.receipt, "Task-ID": string(parent)})
+			if out.Code != test.code {
+				t.Fatalf("leased completion got %d want %d: %s", out.Code, test.code, out.Body.String())
+			}
+		}
+		child := planID(run, "dependent")
+		task := c.Task{SchemaVersion: "1.0", TaskID: child, RunID: run, Objective: "Verify dependent quote", DoneWhen: []c.Text{"verified"}, DependsOn: []c.UUID{parent}, Capability: "orders", Workspace: "private", AttemptLimit: 1}
+		must(t, (store.Store{DB: f.db}).AddTask(context.Background(), f.project, wire(t, task)))
+		f.action.TaskID = child
+		helper.action.TaskID = child
+		f.action.IdempotencyKey = "dependent_quote"
+		next := check(bind(f, "sandbox.quote", "dependent_quote", map[string]any{"units": 2, "unit_price_cents": 100}))
+		nextDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(next.Output)))
+		proof := check(bind(helper, "quality.verify", "dependent_verify", map[string]any{"candidate": next.Action, "sha256": nextDigest}))
+		check(bind(f, "quality.release", "dependent_publish", map[string]any{"verification": proof.Action, "sha256": nextDigest, "destination": "product.dependent"}))
 	}
 }

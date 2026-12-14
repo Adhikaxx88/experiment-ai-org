@@ -305,6 +305,7 @@ func (s *server) routes() {
 	s.route("POST /api/v1/runs/{id}/cancel", "owner", false, s.cancel)
 	s.route("POST /api/v1/claims", "worker", false, s.claim)
 	s.route("POST /api/v1/runs/{id}/heartbeat", "worker", false, s.heartbeat)
+	s.route("POST /api/v1/runs/{id}/release-completion/{action}", "worker", false, s.completeReleasedTask)
 	s.route("GET /api/v1/runs/{id}/product-batch", "approver", false, s.productBatch)
 	s.route("POST /api/v1/runs/{id}/product-batch", "approver", true, s.productBatch)
 	s.route("GET /api/v1/approvals", "approver", false, s.pending)

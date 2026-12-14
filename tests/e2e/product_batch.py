@@ -99,7 +99,7 @@ def verify():
         with db.transaction(force_rollback=True):
             assert prepare(db,conflict_root,tenant,project,run) == ("REJECTED",None)
             exclusions, = db.execute("SELECT exclusions FROM public.product_merge_batches WHERE run_id=%s",(run,)).fetchone()
-            assert list(exclusions.values()) == ["destination_conflict"]
+            assert sorted(exclusions.values()) == ["destination_conflict","excluded_dependency"]
         verdict,tested = prepare(db,root,tenant,project,run)
         assert verdict == "VERIFIED" and tested != base
         assert git("rev-parse","refs/heads/simulated-target") == base

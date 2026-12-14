@@ -59,3 +59,11 @@ class RunControl:
         if code != 200:
             raise LeaseLost("generation rejected or heartbeat unavailable")
         return body["status"]
+
+    def complete_release(self, lease, task, action, receipt):
+        status, result = self._request(
+            f"/api/v1/runs/{lease.run}/release-completion/{UUID(action)}",
+            {"Lease-Generation": str(lease.generation), "Task-ID": str(UUID(task)),
+             "Release-Receipt": str(UUID(receipt))})
+        if status != 200 or result != {"state":"SUCCEEDED","task_id":task,"receipt_id":receipt}:
+            raise LeaseLost("product release completion requires reconciliation")

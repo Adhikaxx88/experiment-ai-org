@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import http.client
 import json
 from uuid import UUID
+from typing import Callable
 from threading import Event, Thread
 from contextlib import contextmanager
 
@@ -16,10 +17,18 @@ class BoundAction:
     headers: dict[str, str] = field(repr=False)
     action: dict = field(repr=False)
 
+    release_completion: Callable | None = field(default=None, repr=False)
+
+    before_dispatch: Callable | None = field(default=None, repr=False)
+
     def supervised(self, checkpoint: Checkpoint, run: UUID, lease: Lease):
         with report_liveness(self.address, self.headers, {
                 "run_id": str(run), "task_id": lease.task_id, "idempotency_key": lease.task_id},
                 lambda: checkpoint.cancelled(run)):
+            if self.before_dispatch:
+                self.before_dispatch()
+                if not checkpoint.live_dispatch(run, lease):
+                    return 'NEEDS_REVIEW', None
             return self.send(run, lease)
 
     def send(self, run: UUID, lease: Lease) -> tuple[str, str | None]:
@@ -43,7 +52,10 @@ class BoundAction:
             if response.status == 202 and body.get("state") == "WAITING_APPROVAL":
                 return "WAITING_APPROVAL", str(UUID(body["action_id"]))
             if response.status == 200 and body.get("state") == "COMPLETED":
-                return "SUCCEEDED", str(UUID(body["receipt_id"]))
+                receipt = str(UUID(body["receipt_id"]))
+                if self.release_completion:
+                    self.release_completion(lease.task_id, str(UUID(body["action_id"])), receipt)
+                return "SUCCEEDED", receipt
             return "NEEDS_REVIEW", None
         finally:
             conn.close()

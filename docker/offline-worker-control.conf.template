@@ -20,6 +20,16 @@ server {
         if ($args != "") { return 400; }
         proxy_pass http://api:${NUSA_API_PORT};
     }
+    location ~ "^/api/v1/runs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/release-completion/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" {
+        if ($request_method != POST) { return 405; }
+        if ($args != "") { return 400; }
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Lease-Generation $http_lease_generation;
+        proxy_set_header Task-ID $http_task_id;
+        proxy_set_header Release-Receipt $http_release_receipt;
+        proxy_pass http://api:${NUSA_API_PORT};
+    }
     location / { return 404; }
 }
 }

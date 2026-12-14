@@ -389,7 +389,7 @@ func (s Service) readCompletedOutput(ctx context.Context, project c.UUID, assert
  WHERE o.action_id=$1 AND d.project_id=$2 AND d.run_id=$3 AND d.input_id=$4 AND d.state='COMPLETED'
  AND NOT EXISTS(SELECT FROM public.broker_revocations WHERE action_id=o.action_id)`
 	if v.operation == "message.ack" {
-		query = `SELECT json_build_object('message_id',m.message_id,'sender',m.sender,'receiver',m.receiver,'task_id',m.task_id,'kind',m.kind,'context',m.context_text,'evidence_action',m.evidence_action,'expires_at',m.expires_at)
+		query = `SELECT json_build_object('message_id',m.message_id,'sender',m.sender,'receiver',m.receiver,'task_id',m.task_id,'kind',m.kind,'context',m.context_text,'evidence_action',m.evidence_action,'evidence_receipt',(SELECT r.receipt_ref FROM public.receipts r WHERE r.project_id=m.project_id AND r.run_id=m.run_id AND r.action_id=m.evidence_action),'expires_at',m.expires_at)
  FROM public.message_acknowledgements a JOIN public.agent_messages m USING(message_id) JOIN public.broker_dispatch d ON d.action_id=a.action_id JOIN public.action_requests q ON q.id=a.action_id
  JOIN public.communication_members src ON (src.project_id,src.run_id,src.actor)=(m.project_id,m.run_id,m.sender)
  JOIN public.communication_members dst ON (dst.project_id,dst.run_id,dst.actor)=(m.project_id,m.run_id,m.receiver)
