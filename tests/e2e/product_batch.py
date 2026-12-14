@@ -67,7 +67,10 @@ def verify():
         nonce, = db.execute("SELECT nonce FROM public.t07_test_cluster").fetchone()
         assert len(nonce) >= 24 and nonce == os.environ["NUSA_T10_TEST_NONCE"]
         tenant,project,run = db.execute(
-            "SELECT tenant_id,project_id,run_id FROM public.product_merge_entries").fetchone()
+            """SELECT e.tenant_id,e.project_id,e.run_id FROM public.product_merge_entries e
+               WHERE NOT EXISTS (SELECT FROM public.product_merge_batches b
+                                 WHERE b.project_id=e.project_id AND b.run_id=e.run_id)
+               ORDER BY e.run_id LIMIT 1""").fetchone()
         root = Path(folder)
         repo = root / str(tenant) / str(project)
         repo.parent.mkdir()
