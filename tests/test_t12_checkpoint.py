@@ -55,3 +55,14 @@ class DurableScheduleTests(unittest.TestCase):
         resumed.cancel(self.run)
         self.assertFalse(resumed.dispatch(self.run, retried))
         self.assertIsNone(resumed.claim(self.run))
+
+    def test_hold_binding_survives_restart_and_rejects_stale_write(self):
+        lease = self.db.claim(self.run)
+        self.assertTrue(self.db.dispatch(self.run, lease))
+        action = str(uuid4())
+        self.db.finish(self.run, lease, "WAITING_APPROVAL", action_id=action)
+        reopened = Checkpoint(self.path)
+        self.assertEqual(reopened.waiting(self.run), [(lease.task_id, action)])
+        with self.assertRaises(ValueError):
+            reopened.finish(self.run, lease, "WAITING_APPROVAL", action_id=str(uuid4()))
+        self.assertEqual(reopened.waiting(self.run), [(lease.task_id, action)])

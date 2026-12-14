@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS jobs (
  run TEXT NOT NULL REFERENCES plans(run), id TEXT NOT NULL, key TEXT NOT NULL, assignment TEXT NOT NULL,
  state TEXT NOT NULL DEFAULT 'READY', token TEXT, expires INTEGER, attempts INTEGER NOT NULL DEFAULT 0,
  receipt TEXT, PRIMARY KEY(run,id), UNIQUE(run,key));
+CREATE TABLE IF NOT EXISTS broker_holds (
+ run TEXT NOT NULL, task TEXT NOT NULL, action TEXT NOT NULL UNIQUE,
+ PRIMARY KEY(run,task), FOREIGN KEY(run,task) REFERENCES jobs(run,id));
 CREATE TABLE IF NOT EXISTS dependencies (
  run TEXT NOT NULL, child TEXT NOT NULL, parent TEXT NOT NULL,
  PRIMARY KEY(run,child,parent), FOREIGN KEY(run,child) REFERENCES jobs(run,key),
@@ -106,17 +109,30 @@ class Checkpoint:
                 (SELECT 1 FROM plans WHERE run=? AND NOT cancelled)""",
                 (str(run), lease.task_id, lease.token, str(run))).rowcount == 1
 
-    def finish(self, run: UUID, lease: Lease, state: str, receipt: str | None = None):
+    def finish(self, run: UUID, lease: Lease, state: str, receipt: str | None = None, *, action_id: str | None = None):
         if state not in {"SUCCEEDED", "DENIED", "WAITING_APPROVAL", "QUOTA_EXHAUSTED", "NEEDS_REVIEW"}:
             raise ValueError("unknown execution state")
         if state == "SUCCEEDED":
             UUID(receipt or "")
         with self.transaction() as db:
+            if state == "WAITING_APPROVAL":
+                action = str(UUID(action_id or ""))
+                db.execute("INSERT INTO broker_holds(run,task,action) VALUES(?,?,?) ON CONFLICT(run,task) DO NOTHING",
+                           (str(run), lease.task_id, action))
+                if db.execute("SELECT action FROM broker_holds WHERE run=? AND task=?",
+                              (str(run), lease.task_id)).fetchone() != (action,):
+                    raise ValueError("Broker action changed for waiting task")
             updated = db.execute("""UPDATE jobs SET state=?,receipt=?,token=NULL,expires=NULL
                 WHERE run=? AND id=? AND token=? AND state='DISPATCHING' AND expires>unixepoch()""",
                 (state, receipt, str(run), lease.task_id, lease.token)).rowcount
             if not updated:
                 raise ValueError("stale task lease")
+
+    def waiting(self, run: UUID):
+        with self.transaction() as db:
+            return db.execute("""SELECT j.id,h.action FROM jobs j LEFT JOIN broker_holds h
+                              ON h.run=j.run AND h.task=j.id WHERE j.run=? AND j.state='WAITING_APPROVAL'
+                              ORDER BY j.id""", (str(run),)).fetchall()
 
     def resume_approval(self, run: UUID, task_id: UUID):
         """Re-submit the same idempotent action; Broker rechecks the actual approval."""
