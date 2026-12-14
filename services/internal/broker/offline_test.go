@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestOfflineRunControl(t *testing.T) {
@@ -42,6 +43,9 @@ func TestOfflineRunControl(t *testing.T) {
 	t.Setenv("NUSA_ARTIFACT_DIR", dir)
 	path, err := filepath.Abs("../../../policies/procurement-sim-v1.yaml")
 	must(t, err)
+	if supplied := os.Getenv("NUSA_T25_TEST_POLICY"); supplied != "" {
+		path = supplied
+	}
 	t.Setenv("NUSA_BROKER_POLICY_FILE", path)
 	t.Setenv("NUSA_CODEX_MODELS", `{"small":"fake-codex"}`)
 	t.Setenv("NUSA_OFFLINE_CONFIG", string(wire(t, cfg)))
@@ -110,11 +114,25 @@ func TestOfflineRunControl(t *testing.T) {
 	f := fixture{db: db, api: h, owner: tokens["approver"], action: c.ActionRequest{RunID: lease.Run}}
 	f.expectCounts(t, 0, 0)
 	f.approve(t, first.Action)
-	if res := step(1, first.Action); res.State != "COMPLETED" {
+	// Let the real clock expire this run lease. Neither the test nor an operator
+	// rewrites a run, approval, or generation to simulate the takeover.
+	var until time.Time
+	must(t, db.QueryRow("SELECT expires_at FROM public.run_leases WHERE run_id=$1", lease.Run).Scan(&until))
+	time.Sleep(time.Until(until) + 100*time.Millisecond)
+	var takeover struct{ Generation int64 }
+	must(t, json.Unmarshal(call(h, "/api/v1/claims", tokens["worker"], nil, nil, 200), &takeover))
+	if takeover.Generation != 2 {
+		t.Fatal("missing generation increment")
+	}
+	if _, e := s.advanceOffline(context.Background(), offlineRequest{Run: lease.Run, Generation: 1, Expected: first.Action}); e == nil {
+		t.Fatal("old consumer executed after takeover")
+	}
+	f.expectCounts(t, 0, 0)
+	if res := step(2, first.Action); res.State != "COMPLETED" {
 		t.Fatal(res)
 	}
 	f.expectCounts(t, 1, 1)
-	if res := step(1, first.Action); res.State != "COMPLETED" {
+	if res := step(2, first.Action); res.State != "COMPLETED" {
 		t.Fatal(res)
 	}
 	f.expectCounts(t, 1, 1)

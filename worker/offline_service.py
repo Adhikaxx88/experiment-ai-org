@@ -13,7 +13,7 @@ from worker.orchestrator.checkpoint import Checkpoint
 from worker.orchestrator.task_plan import Agent, Plan
 
 from worker.orchestrator.run_control import RunControl, RunLease, LeaseLost
-from worker.service import HealthHandler, ready
+from worker.service import HealthHandler
 
 TERMINAL = {"FAILED", "CANCELLED", "COMPLETED", "NEEDS_REVIEW", "QUOTA_EXHAUSTED", "DENY"}
 
@@ -35,7 +35,7 @@ class Runtime:
             if lease is None:
                 return
             task = dict(key="purchase",objective=lease.case["goal"],capability="orders",
-                        done_when=["Verify the simulated order against its approved quote"],depends_on=[])
+                        done_when=lease.case["success_criteria"],depends_on=[])
             self.checkpoint.install(lease.run, Plan(tasks=[task]), (Agent(actor="buyer",model_alias="small",capabilities={"orders"}),), 1)
             with self.db:
                 self.db.execute("INSERT INTO active VALUES(1,?,?,NULL)",(str(lease.run),lease.generation))
@@ -69,6 +69,7 @@ class Runtime:
             return json.loads(raw)
         finally:
             conn.close()
+
     def record(self,lease,result):
         state = {"COMPLETED":"SUCCEEDED","FAILED":"DENIED","CANCELLED":"CANCELLED",
                  "WAITING_APPROVAL":"WAITING_APPROVAL","NEEDS_REVIEW":"NEEDS_REVIEW"}.get(result["state"])

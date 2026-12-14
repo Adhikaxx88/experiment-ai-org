@@ -57,6 +57,8 @@ def main():
     with QuotaFixture() as fixture:
         docker("run", "--rm", "--network", fixture.database, *fixture.pg,
                "-e", "NUSA_T10_TEST_NONCE=" + fixture.nonce,
+               "-e", "NUSA_T25_TEST_POLICY=/t25-policy.json",
+               "-v", str(ROOT / "policies/procurement-sim-v1.yaml") + ":/t25-policy.json:ro",
                "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "-e", "CGO_ENABLED=1",
                "--entrypoint", "go", fixture.go, "test", "-race", "-count=1",
                "-timeout=180s", "-v", "./internal/broker", "./internal/sandboxrunner", "./internal/sandbox")

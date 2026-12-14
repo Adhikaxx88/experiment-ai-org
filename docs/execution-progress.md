@@ -4,6 +4,8 @@
 
 T25 offline Worker runtime, branch `feature/T25-offline-worker-runtime`, base `0c8197b655934a4fd3ee8adbb793ce5ab2a46590`. Design: keep PostgreSQL authoritative for run generation and approval. Reuse the Broker's action ID, task idempotency key and existing SQLite lease transaction to checkpoint a HOLD atomically. Keep the Worker on its existing private network. A private control service must fence claims before dispatch and reconcile unknown outcomes. Completion requires a cold Compose browser test with restart, deny, cancel and concurrency. Planner, quality/release, benchmarks and KB remain outside this change.
 
+T25 [draft PR #39](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/39). On `d3f17678b42f205c3e8dfc2ed09f2bceb3ff6acc` the [clean Compose run](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49186573993) passed all three UI decisions. Subsequent changes add fenced terminal transitions, persisted scheduler outcomes, read-only reconciliation and explicit network probes. The isolated PostgreSQL test passed the real 30-second generation takeover, rejected the previous holder after approval and verified one receipt. Final-head CI and any remaining acceptance are tracked on the PR. The T24 release remains blocked.
+
 ## T24 implementation
 
 T24 integration and release acceptance on feature/T24-final-acceptance. T23 [PR #36](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/36) merged at 1a4b61ba68701cdda076391d755654d825162700 after seven jobs passed on 7aee833146983514d137b85b9a92e7e262b07eae in runs 49107445170 and 49107445150. Merge tree matched. Live experimental trials remain zero.

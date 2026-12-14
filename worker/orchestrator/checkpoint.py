@@ -149,7 +149,7 @@ class Checkpoint:
             raise ValueError("unsupported reconciliation outcome")
         action = str(UUID(action_id)) if action_id else None
         receipt = str(UUID(receipt)) if receipt else None
-        if state == "SUCCEEDED" and not (receipt and action) or state=="WAITING_APPROVAL" and not action:
+        if (state == "SUCCEEDED" and not (receipt and action)) or (state == "WAITING_APPROVAL" and not action):
             raise ValueError("incomplete Broker evidence")
         with self.transaction() as db:
             row = db.execute("SELECT state,receipt FROM jobs WHERE run=? AND id=?",

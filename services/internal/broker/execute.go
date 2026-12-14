@@ -76,6 +76,8 @@ func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v a
 	o.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back", RecordID: v.id}
 	switch v.operation {
 	case "order.create":
+		const insertOrder = `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
+SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`
 		if s.offline != nil && s.offline.Project == snap.Scope.Project {
 			gen, ok := ctx.Value(offlineGeneration{}).(int64)
 			if !ok {
@@ -93,8 +95,7 @@ func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v a
 			if err != nil {
 				return o, err
 			}
-			_, err = tx.ExecContext(ctx, `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
-                SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`, snap.ActionID, v.id)
+			_, err = tx.ExecContext(ctx, insertOrder, snap.ActionID, v.id)
 			if err != nil {
 				return o, err
 			}
@@ -103,8 +104,7 @@ func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v a
 			}
 			return s.readOrder(ctx, snap.ActionID, v.id)
 		}
-		_, err := s.DB.ExecContext(ctx, `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
-SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`, snap.ActionID, v.id)
+		_, err := s.DB.ExecContext(ctx, insertOrder, snap.ActionID, v.id)
 		if err != nil {
 			return o, err
 		}

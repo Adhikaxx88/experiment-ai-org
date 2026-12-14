@@ -268,8 +268,19 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 		return empty, err
 	}
 	res, err := s.Execute(context.WithValue(ctx, offlineGeneration{}, v.Generation), secret, grant, registry.Versions{Agent: 1, Tool: 1, Resource: 1, Model: 1}, raw)
-	if err == nil && res.State == "COMPLETED" {
-		_, err = finish(c.RunStatusCompleted)
+	switch res.State {
+	case "COMPLETED":
+		if err == nil {
+			_, err = finish(c.RunStatusCompleted)
+		}
+	case "DENY", "QUOTA_EXHAUSTED":
+		if _, e := finish(c.RunStatusFailed); e != nil {
+			return res, e
+		}
+	case "NEEDS_REVIEW":
+		if _, e := finish(c.RunStatusNeedsReview); e != nil {
+			return res, e
+		}
 	}
 	return res, err
 }
