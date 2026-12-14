@@ -1,0 +1,47 @@
+# Apply after compose.yaml and compose.broker.yaml in a fresh isolated project.
+services:
+  api:
+    networks: [edge, database, control_uplink]
+    environment:
+      NUSA_API_GRANTS: ${NUSA_API_GRANTS:?Generate the offline configuration}
+      NUSA_OFFLINE_PROJECT: ${NUSA_OFFLINE_PROJECT:?Generate the offline configuration}
+  worker-control:
+    image: nginx:stable-alpine
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        envsubst '$$NUSA_API_PORT' < /control.conf > /tmp/nginx.conf
+        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+    volumes:
+      - ./docker/offline-worker-control.conf.template:/control.conf:ro
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    environment:
+      NUSA_API_PORT: ${NUSA_API_PORT:?Set API port}
+    networks: [dispatch, control_uplink]
+    depends_on:
+      api:
+        condition: service_healthy
+  broker:
+    environment:
+      NUSA_OFFLINE_CONFIG: ${NUSA_OFFLINE_CONFIG:?Generate the offline configuration}
+  worker:
+    build:
+      target: orchestrator
+    entrypoint: ["python","-m","worker.offline_service"]
+    environment:
+      CONTROL_ADDRESS: worker-control:8080
+      NUSA_WORKER_GRANT: ${NUSA_WORKER_GRANT:?Generate worker grant}
+      NUSA_OFFLINE_TOKEN: ${NUSA_OFFLINE_TOKEN:?Generate worker token}
+    depends_on:
+      worker-control:
+        condition: service_started
+    volumes:
+      - offline_checkpoints:/checkpoints
+networks:
+  control_uplink: {internal: true}
+volumes:
+  offline_checkpoints:

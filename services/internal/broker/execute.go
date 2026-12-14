@@ -13,6 +13,7 @@ import (
 
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/evidence"
+	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/identity"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/providers"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/quota"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/registry"
@@ -75,6 +76,33 @@ func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v a
 	o.readback = evidence.ReadBack{Status: "VERIFIED", Source: "read_back", RecordID: v.id}
 	switch v.operation {
 	case "order.create":
+		if s.offline != nil && s.offline.Project == snap.Scope.Project {
+			gen, ok := ctx.Value(offlineGeneration{}).(int64)
+			if !ok {
+				return o, identity.ErrDenied
+			}
+			tx, err := s.DB.BeginTx(ctx, nil)
+			if err != nil {
+				return o, err
+			}
+			defer tx.Rollback()
+			var active bool
+			err = tx.QueryRowContext(ctx, `SELECT true FROM public.runs r JOIN public.run_leases l ON l.run_id=r.id
+                WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND l.holder='offline-worker' AND l.generation=$3
+                AND l.expires_at>clock_timestamp() FOR UPDATE OF r,l`, snap.Scope.Project, snap.Action.RunID, gen).Scan(&active)
+			if err != nil {
+				return o, err
+			}
+			_, err = tx.ExecContext(ctx, `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
+                SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`, snap.ActionID, v.id)
+			if err != nil {
+				return o, err
+			}
+			if err = tx.Commit(); err != nil {
+				return o, err
+			}
+			return s.readOrder(ctx, snap.ActionID, v.id)
+		}
 		_, err := s.DB.ExecContext(ctx, `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
 SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`, snap.ActionID, v.id)
 		if err != nil {

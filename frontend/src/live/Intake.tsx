@@ -60,7 +60,7 @@ export function Intake({ api, user, open }: {
         </div>
       </section>
       {error && <p role="alert">{error}</p>}
-      <div className="row"><p>Submitting queues a case. Agent execution is not connected yet.</p>
+      <div className="row"><p>Submitting queues the case for an authorized worker.</p>
         <button className="solid">{pending ? 'Submitting…' : 'Submit case →'}</button></div>
     </fieldset>
   </form>
