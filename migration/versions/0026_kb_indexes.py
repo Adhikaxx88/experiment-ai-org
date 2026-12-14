@@ -9,6 +9,13 @@ depends_on = None
 
 def upgrade():
     op.execute("""
+        CREATE TABLE public.product_merge_entries (
+            release_id uuid PRIMARY KEY REFERENCES public.quality_releases(action_id),
+            tenant_id uuid NOT NULL, project_id uuid NOT NULL, run_id uuid NOT NULL,
+            task_id uuid NOT NULL, dependencies uuid[] NOT NULL,
+            FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id),
+            UNIQUE(project_id,run_id,task_id)
+        );
         CREATE TABLE public.kb_embedding_profiles (
             tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL,
             fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),

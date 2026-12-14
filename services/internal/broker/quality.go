@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	c "github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/contracts"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/registry"
 	"github.com/Adhikaxx88/Nusa-AI-Organization/services/internal/sandbox"
@@ -74,6 +75,16 @@ func (s Service) quality(ctx context.Context, snap registry.Snapshot, op, conten
  RETURNING sha256`, snap.ActionID, in.Destination, in.Verification, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, in.Digest).Scan(&obs.output)
 		if err != nil {
 			return obs, errors.Join(errors.New("release held"), err)
+		}
+		if strings.HasPrefix(string(in.Destination), "product.") {
+			_, err = tx.ExecContext(ctx, `INSERT INTO public.product_merge_entries
+				(release_id,tenant_id,project_id,run_id,task_id,dependencies)
+				VALUES($1,$2,$3,$4,$5,ARRAY(SELECT depends_on_subtask_id
+				FROM public.subtask_dependencies WHERE run_id=$4 AND subtask_id=$5
+				ORDER BY depends_on_subtask_id))`, snap.ActionID, snap.Scope.Tenant, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID)
+			if err != nil {
+				return obs, err
+			}
 		}
 	}
 	obs.readback.Status = "VERIFIED"

@@ -11,6 +11,14 @@ import (
 )
 
 func TestQualityRelease(t *testing.T) {
+	testQualityDestination(t, "simulation.result", 0)
+}
+
+func TestProductQueueAdmission(t *testing.T) {
+	testQualityDestination(t, "product.result", 1)
+}
+
+func testQualityDestination(t *testing.T, destination string, expectedEntries int) {
 	f := setupOperation(t, 0, "quality")
 	prepareSandbox(t, f)
 	run := f.action.RunID
@@ -51,7 +59,7 @@ func TestQualityRelease(t *testing.T) {
 	if !strings.Contains(verified.Output, "VERIFIED") {
 		t.Fatal(verified)
 	}
-	release := bind(f, "quality.release", "publish", map[string]any{"verification": verified.Action, "sha256": digest, "destination": "simulation.result"})
+	release := bind(f, "quality.release", "publish", map[string]any{"verification": verified.Action, "sha256": digest, "destination": destination})
 	done := check(release)
 	if done.Output != digest || done.Receipt == "" {
 		t.Fatal(done)
@@ -71,6 +79,15 @@ func TestQualityRelease(t *testing.T) {
 	}
 	var count int
 	must(t, f.db.QueryRow("SELECT count(*) FROM public.quality_releases WHERE run_id=$1", run).Scan(&count))
+	var queued int
+	must(t, f.db.QueryRow(`SELECT count(*) FROM public.product_merge_entries e
+		JOIN public.quality_releases r ON r.action_id=e.release_id
+		JOIN public.receipts receipt ON receipt.action_id=e.release_id
+		WHERE e.project_id=$1 AND e.run_id=$2 AND receipt.receipt_ref=$3 AND r.sha256=$4`,
+		f.project, run, done.Receipt, digest).Scan(&queued))
+	if queued != expectedEntries {
+		t.Fatalf("expected %d queued releases, got %d", expectedEntries, queued)
+	}
 	if count != 1 {
 		t.Fatal(count)
 	}
