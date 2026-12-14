@@ -1,0 +1,11 @@
+# Adds local-only word-vector inference to the governed Broker.
+services:
+  broker:
+    volumes:
+      - type: bind
+        source: ${NUSA_KB_MODEL_PATH:?Set verified local GloVe model file}
+        target: /models/vectors.gz
+        read_only: true
+    environment:
+      NUSA_KB_MODEL: /models/vectors.gz
+      NUSA_KB_MODEL_SHA256: 5c55f98957aa9fed8d2ac5fb1dcff57af3b23c5a3ee7af3f7945f8d49198eb24

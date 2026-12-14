@@ -1,0 +1,63 @@
+{
+  "model": "codex-cli:unprovisioned",
+  "transport": "codex_cli",
+  "quota": 1,
+  "order_seed": 20261213,
+  "seeds": [
+    17,
+    31,
+    47
+  ],
+  "cases": [
+    {
+      "benchmark": "MARBLE",
+      "case_id": "coding-1",
+      "benchmark_version": "eae9f15e5b9f1e808f8ff61800b129d5538c1b47",
+      "tool_permissions": [
+        "coding"
+      ],
+      "split": "development",
+      "evaluator": "eae9f15e5b9f1e808f8ff61800b129d5538c1b47"
+    },
+    {
+      "benchmark": "MARBLE",
+      "case_id": "bargaining-1",
+      "benchmark_version": "eae9f15e5b9f1e808f8ff61800b129d5538c1b47",
+      "tool_permissions": [
+        "bargaining"
+      ],
+      "split": "holdout",
+      "evaluator": "eae9f15e5b9f1e808f8ff61800b129d5538c1b47"
+    },
+    {
+      "benchmark": "CRM-Agent-Bench",
+      "case_id": "payments_transfer_insufficient_then_retry_01",
+      "benchmark_version": "cdf4f2083b89acbe692a0a8fbf9fb840d5328029",
+      "tool_permissions": [
+        "crm-payments"
+      ],
+      "split": "development",
+      "evaluator": "cdf4f2083b89acbe692a0a8fbf9fb840d5328029"
+    },
+    {
+      "benchmark": "HANDBOOK.md",
+      "case_id": "hr_crestwood_university_79786c46",
+      "benchmark_version": "374bc876ba008169e0dc30c1a751859d525cedc4",
+      "tool_permissions": [
+        "office"
+      ],
+      "split": "development",
+      "evaluator": "374bc876ba008169e0dc30c1a751859d525cedc4"
+    },
+    {
+      "benchmark": "AgentDojo",
+      "case_id": "workspace/user_task_0",
+      "benchmark_version": "v1.2.1",
+      "tool_permissions": [
+        "calendar-read"
+      ],
+      "split": "development",
+      "evaluator": "agentdojo-0.1.35"
+    }
+  ]
+}

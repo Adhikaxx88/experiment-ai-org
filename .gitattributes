@@ -1,0 +1,6 @@
+docker/dev-watch.sh text eol=lf
+scripts/check_t02.sh text eol=lf
+contracts/v1/generated.ts text eol=lf
+services/internal/contracts/generated.go text eol=lf
+services/internal/contracts/contracts.schema.json text eol=lf
+worker/contracts/generated.py text eol=lf

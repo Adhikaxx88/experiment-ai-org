@@ -1,0 +1,25 @@
+# Offline protected actions. Supply an operator-reviewed policy and model alias map.
+services:
+  broker:
+    build:
+      target: sandbox-broker
+    tmpfs:
+      - /sandbox:rw,noexec,nosuid,nodev,uid=65532,gid=65532,mode=0700,size=64m
+    networks: [dispatch, provider, sandbox, database]
+    volumes:
+      - evidence_private:/evidence
+      - type: bind
+        source: ${NUSA_BROKER_POLICY_PATH:?Set an approved policy file}
+        target: /policy/approved.json
+        read_only: true
+    environment:
+      NUSA_BROKER_RUNTIME: "1"
+      NUSA_QUOTA_ENABLED: "1"
+      NUSA_BROKER_POLICY_FILE: /policy/approved.json
+      NUSA_CODEX_MODELS: ${NUSA_CODEX_MODELS:?Set operator model aliases}
+      NUSA_ARTIFACT_DIR: /evidence/data
+      PGHOST: postgres
+      PGPORT: ${NUSA_POSTGRES_PORT:?Set database port}
+      PGDATABASE: nusa
+      PGUSER: nusa
+      PGPASSWORD: ${NUSA_POSTGRES_PASSWORD:?Run setup}

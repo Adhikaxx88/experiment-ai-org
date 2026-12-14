@@ -1,0 +1,1515 @@
+openapi: 3.1.0
+info:
+  title: Nusa local API
+  version: 1.0.0
+  description: Project fixed by session. KB and policy are private drafts only. No provider calls.
+security:
+- session: []
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        '200':
+          description: health
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      security: []
+  /ready:
+    get:
+      operationId: ready
+      responses:
+        '200':
+          description: ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeError'
+      security: []
+  /api/v1/session:
+    post:
+      operationId: login
+      responses:
+        '201':
+          description: login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      security:
+      - localGrant: []
+    delete:
+      operationId: logout
+      responses:
+        '204':
+          description: logout
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+  /api/v1/runs:
+    get:
+      operationId: recentRuns
+      responses:
+        '200':
+          description: recentRuns
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentRuns'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: createRun
+      responses:
+        '202':
+          description: createRun
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          $ref: '#/components/schemas/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Case'
+  /api/v1/cases/{case}:
+    get:
+      operationId: getCase
+      responses:
+        '200':
+          description: getCase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: case
+        required: true
+        schema:
+          $ref: '#/components/schemas/Key'
+  /api/v1/runs/{id}:
+    get:
+      operationId: getRun
+      responses:
+        '200':
+          description: getRun
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/runs/{id}/tasks:
+    get:
+      operationId: listTasks
+      responses:
+        '200':
+          description: listTasks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/benchmarks/{id}:
+    get:
+      operationId: getBenchmark
+      responses:
+        '200':
+          description: getBenchmark
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/runs/{id}/events:
+    get:
+      operationId: events
+      responses:
+        '200':
+          description: Ordered Event frames with DB seq as id. Run snapshots use run.status without id. Reconnect
+            after 20s with Last-Event-ID.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: header
+        name: Last-Event-ID
+        required: false
+        schema:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+  /api/v1/runs/{id}/artifacts/{artifact}:
+    get:
+      operationId: artifact
+      responses:
+        '200':
+          description: artifact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: path
+        name: artifact
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/runs/{id}/cancel:
+    post:
+      operationId: cancel
+      responses:
+        '202':
+          description: cancel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cancellation'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/claims:
+    post:
+      operationId: claim
+      responses:
+        '200':
+          description: claim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+  /api/v1/runs/{id}/heartbeat:
+    post:
+      operationId: heartbeat
+      responses:
+        '200':
+          description: heartbeat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Heartbeat'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: header
+        name: Lease-Generation
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+  /api/v1/approvals:
+    get:
+      operationId: pending
+      responses:
+        '200':
+          description: pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pending'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+  /api/v1/runs/{id}/approvals/{action}:
+    get:
+      operationId: approval
+      responses:
+        '200':
+          description: approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: Quoted binding_hash
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: path
+        name: action
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+    post:
+      operationId: resolve
+      responses:
+        '200':
+          description: resolve
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resolution'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: path
+        name: action
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+          pattern: ^"[a-f0-9]{64}"$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resolution'
+  /api/v1/project:
+    get:
+      operationId: getProject
+      responses:
+        '200':
+          description: getProject
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+    post:
+      operationId: createProject
+      responses:
+        '201':
+          description: createProject
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Name'
+    put:
+      operationId: updateProject
+      responses:
+        '200':
+          description: updateProject
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Name'
+    delete:
+      operationId: deleteProject
+      responses:
+        '204':
+          description: deleteProject
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+  /api/v1/kb/{doc}:
+    get:
+      operationId: getKB
+      responses:
+        '200':
+          description: getKB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+    post:
+      operationId: createKB
+      responses:
+        '201':
+          description: createKB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+    put:
+      operationId: updateKB
+      responses:
+        '200':
+          description: updateKB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+    delete:
+      operationId: deleteKB
+      responses:
+        '204':
+          description: deleteKB
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+  /api/v1/policies/{doc}:
+    get:
+      operationId: getPolicy
+      responses:
+        '200':
+          description: getPolicy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+    post:
+      operationId: createPolicy
+      responses:
+        '201':
+          description: createPolicy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+    put:
+      operationId: updatePolicy
+      responses:
+        '200':
+          description: updatePolicy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+    delete:
+      operationId: deletePolicy
+      responses:
+        '204':
+          description: deletePolicy
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '429':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - in: path
+        name: doc
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+components:
+  securitySchemes:
+    localGrant:
+      type: http
+      scheme: bearer
+      description: Local random grant
+    session:
+      type: http
+      scheme: bearer
+      description: 30-minute opaque session
+  responses:
+    Failure:
+      description: Structured request error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Version:
+      type: string
+      enum:
+      - '1.0'
+    UUID:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      not:
+        pattern: '[\r\n]'
+    Key:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$
+      not:
+        pattern: '[\r\n]'
+    Text:
+      type: string
+      minLength: 1
+      maxLength: 4096
+    Risk:
+      type: string
+      enum:
+      - routine
+      - exploratory
+      - consequential
+      - strategic
+    RunStatus:
+      type: string
+      enum:
+      - QUEUED
+      - RUNNING
+      - COMPLETED
+      - FAILED
+      - CANCELLED
+      - WAITING_APPROVAL
+      - STOPPING
+      - NEEDS_REVIEW
+    Verdict:
+      type: string
+      enum:
+      - ALLOW
+      - DENY
+      - REQUIRE_APPROVAL
+    Scope:
+      type: object
+      properties:
+        project:
+          $ref: '#/components/schemas/UUID'
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Key'
+          minItems: 1
+          maxItems: 128
+      required:
+      - project
+      - resources
+      additionalProperties: false
+    Limits:
+      type: object
+      properties:
+        business_cents:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        max_requests:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+      required:
+      - business_cents
+      - max_requests
+      additionalProperties: false
+    Case:
+      type: object
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        case_id:
+          $ref: '#/components/schemas/Key'
+        goal:
+          $ref: '#/components/schemas/Text'
+        domain:
+          $ref: '#/components/schemas/Key'
+        owner:
+          $ref: '#/components/schemas/Key'
+        scope:
+          $ref: '#/components/schemas/Scope'
+        risk:
+          $ref: '#/components/schemas/Risk'
+        input_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Key'
+          minItems: 0
+          maxItems: 128
+        limits:
+          $ref: '#/components/schemas/Limits'
+        success_criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+          minItems: 1
+          maxItems: 128
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Key'
+          minItems: 1
+          maxItems: 128
+      required:
+      - schema_version
+      - case_id
+      - goal
+      - domain
+      - owner
+      - scope
+      - risk
+      - input_refs
+      - limits
+      - success_criteria
+      - evidence
+      additionalProperties: false
+    Run:
+      type: object
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        case_id:
+          $ref: '#/components/schemas/Key'
+        project_id:
+          $ref: '#/components/schemas/UUID'
+        config_version:
+          $ref: '#/components/schemas/Key'
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        limits:
+          $ref: '#/components/schemas/Limits'
+        state_version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+      - schema_version
+      - run_id
+      - case_id
+      - project_id
+      - config_version
+      - status
+      - limits
+      - state_version
+      additionalProperties: false
+    Task:
+      type: object
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        task_id:
+          $ref: '#/components/schemas/UUID'
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        objective:
+          $ref: '#/components/schemas/Text'
+        done_when:
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+          minItems: 1
+          maxItems: 128
+        depends_on:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+          minItems: 0
+          maxItems: 128
+        capability:
+          $ref: '#/components/schemas/Key'
+        workspace:
+          $ref: '#/components/schemas/Key'
+        attempt_limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - schema_version
+      - task_id
+      - run_id
+      - objective
+      - done_when
+      - depends_on
+      - capability
+      - workspace
+      - attempt_limit
+      additionalProperties: false
+    Arguments:
+      type: object
+      properties:
+        input_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Key'
+          minItems: 1
+          maxItems: 128
+        amount_cents:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+      - input_refs
+      - amount_cents
+      additionalProperties: false
+    ActionRequest:
+      type: object
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        task_id:
+          $ref: '#/components/schemas/UUID'
+        actor:
+          $ref: '#/components/schemas/Key'
+        tool:
+          $ref: '#/components/schemas/Key'
+        resource:
+          $ref: '#/components/schemas/Key'
+        args:
+          $ref: '#/components/schemas/Arguments'
+        idempotency_key:
+          $ref: '#/components/schemas/Key'
+      required:
+      - schema_version
+      - run_id
+      - task_id
+      - actor
+      - tool
+      - resource
+      - args
+      - idempotency_key
+      additionalProperties: false
+    Decision:
+      type: object
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        action_id:
+          $ref: '#/components/schemas/UUID'
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        reason:
+          $ref: '#/components/schemas/Text'
+        policy_version:
+          $ref: '#/components/schemas/Key'
+        obligations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Key'
+          minItems: 0
+          maxItems: 128
+      required:
+      - schema_version
+      - action_id
+      - verdict
+      - reason
+      - policy_version
+      - obligations
+      additionalProperties: false
+    Digest:
+      type: string
+      pattern: ^[a-f0-9]{64}$
+    Timestamp:
+      type: string
+      format: date-time
+    Generation:
+      type: integer
+      minimum: 1
+    Session:
+      type: object
+      additionalProperties: false
+      required:
+      - token
+      - expires_at
+      - actor
+      - project
+      - role
+      properties:
+        token:
+          $ref: '#/components/schemas/Digest'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        actor:
+          $ref: '#/components/schemas/Key'
+        project:
+          $ref: '#/components/schemas/UUID'
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - auditor
+          - worker
+          - approver
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+    ProbeError:
+      type: object
+      additionalProperties: false
+      required:
+      - detail
+      properties:
+        detail:
+          type: string
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - trace_id
+          properties:
+            code:
+              type: string
+              enum:
+              - INVALID
+              - UNAUTHENTICATED
+              - FORBIDDEN
+              - CONFLICT
+              - RATE_LIMIT
+              - UNAVAILABLE
+            trace_id:
+              type: string
+              pattern: ^[a-f0-9]{32}$
+    Accepted:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      properties:
+        run_id:
+          $ref: '#/components/schemas/UUID'
+    Cancellation:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - STOPPING
+          - CANCELLED
+    Claim:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      - case
+      - generation
+      - expires_at
+      properties:
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        case:
+          $ref: '#/components/schemas/Case'
+        generation:
+          $ref: '#/components/schemas/Generation'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    Heartbeat:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - expires_at
+      properties:
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    Pending:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - run_id
+        - action_id
+        - expires_at
+        properties:
+          run_id:
+            $ref: '#/components/schemas/UUID'
+          action_id:
+            $ref: '#/components/schemas/UUID'
+          expires_at:
+            $ref: '#/components/schemas/Timestamp'
+    Approval:
+      type: object
+      additionalProperties: false
+      required:
+      - action_id
+      - request
+      - policy_version
+      - expires_at
+      - binding_hash
+      properties:
+        action_id:
+          $ref: '#/components/schemas/UUID'
+        request:
+          $ref: '#/components/schemas/ActionRequest'
+        policy_version:
+          $ref: '#/components/schemas/Key'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        binding_hash:
+          $ref: '#/components/schemas/Digest'
+    Resolution:
+      type: object
+      additionalProperties: false
+      required:
+      - decision
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - DENIED
+          - REVOKED
+    Project:
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - name
+      properties:
+        project_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+    Name:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      properties:
+        name:
+          $ref: '#/components/schemas/Key'
+    Draft:
+      type: object
+      additionalProperties: false
+      required:
+      - content
+      properties:
+        content:
+          $ref: '#/components/schemas/Text'
+    Artifact:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - source
+      - record_id
+      - quantity
+      - amount_cents
+      properties:
+        status:
+          type: string
+          enum:
+          - VERIFIED
+          - MISMATCH
+          - UNKNOWN
+          - EVALUATOR_ERROR
+        source:
+          type: string
+          enum:
+          - read_back
+          - evaluator
+        record_id:
+          type: string
+        quantity:
+          type: integer
+        amount_cents:
+          type: integer
+    Usage:
+      type: object
+      additionalProperties: false
+      required:
+      - input_tokens
+      - output_tokens
+      - cost_usd
+      properties:
+        input_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        output_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        cost_usd:
+          anyOf:
+          - type: number
+          - type: 'null'
+    TaskList:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [task, status]
+        properties:
+          task:
+            $ref: '#/components/schemas/Task'
+          status:
+            type: string
+            enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED]
+    RecentRuns:
+      type: array
+      maxItems: 50
+      items:
+        type: object
+        additionalProperties: false
+        required: [run_id, case_id, status]
+        properties:
+          run_id:
+            $ref: '#/components/schemas/UUID'
+          case_id:
+            $ref: '#/components/schemas/Key'
+          status:
+            $ref: '#/components/schemas/RunStatus'
+    Snapshot:
+      type: object
+      additionalProperties: false
+      required:
+      - schema_version
+      - run_id
+      - case_id
+      - project_id
+      - config_version
+      - status
+      - limits
+      - state_version
+      - result
+      - usage
+      - benchmark
+      - approvals
+      - artifacts
+      properties:
+        schema_version:
+          $ref: '#/components/schemas/Version'
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        case_id:
+          $ref: '#/components/schemas/Key'
+        project_id:
+          $ref: '#/components/schemas/UUID'
+        config_version:
+          $ref: '#/components/schemas/Key'
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        limits:
+          $ref: '#/components/schemas/Limits'
+        state_version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        result:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - summary
+            properties:
+              summary:
+                anyOf:
+                - type: string
+                - type: 'null'
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/Usage'
+        benchmark:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - suite
+            - dataset_version
+            properties:
+              suite:
+                type: string
+              dataset_version:
+                type: string
+          - type: 'null'
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+    Event:
+      type: object
+      required:
+      - seq
+      - event_id
+      - run_id
+      - kind
+      - status
+      - trace_id
+      - project_id
+      - recorded_at
+      - schema_version
+      properties:
+        seq:
+          $ref: '#/components/schemas/Generation'
+        event_id:
+          $ref: '#/components/schemas/UUID'
+        project_id:
+          $ref: '#/components/schemas/UUID'
+        run_id:
+          $ref: '#/components/schemas/UUID'
+        recorded_at:
+          $ref: '#/components/schemas/Timestamp'
+        schema_version:
+          const: 1
+        trace_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - run.created
+          - action.requested
+          - decision.recorded
+          - approval.resolved
+          - execution.started
+          - receipt.recorded
+          - outcome.recorded
+        status:
+          type: string
+        action_id:
+          $ref: '#/components/schemas/UUID'
+        task_id:
+          $ref: '#/components/schemas/UUID'
+        agent_id:
+          type: string
+        tool:
+          type: string
+        resource:
+          type: string
+        receipt_ref:
+          $ref: '#/components/schemas/UUID'
+        sha256:
+          type: string
+        artifact_id:
+          $ref: '#/components/schemas/UUID'
+        actual:
+          $ref: '#/components/schemas/Artifact'

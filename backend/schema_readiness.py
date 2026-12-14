@@ -1,24 +1,5 @@
-"""The application schema required before the agent can serve requests."""
+"""Shared by Alembic, the legacy FastAPI probes and the Go API."""
 
-SCHEMA_READY = """
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0005']::varchar[]
-  AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
-       WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
-  AND NOT EXISTS (
-      SELECT FROM unnest(ARRAY[
-          'public.runs','public.projects','public.subtasks','public.kb_runs',
-          'public.kb_chunks','public.web_runtime_results','gateway_t09.runs',
-          'gateway_t09.attempts','gateway_t09.coordinator_links','gateway_t09.budget_scopes',
-          'gateway_t09.budget_windows','gateway_t09.budget_run_accounts',
-          'gateway_t09.budget_opening_receipts','gateway_t09.reservations',
-          'gateway_t09.reservation_release_audit','gateway_t09.reservation_writeoff_audit'
-      ]) AS required(name) WHERE to_regclass(required.name) IS NULL
-  )
-  AND EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('public.kb_chunks')
-      AND attname='embedding' AND atttypid=to_regtype('public.vector') AND atttypmod=3 AND NOT attisdropped)
-  AND (SELECT count(*) FROM pg_trigger WHERE tgname='check_reservation_links'
-      AND tgdeferrable AND tginitdeferred AND tgenabled='O'
-      AND tgrelid IN (to_regclass('gateway_t09.reservations'),to_regclass('gateway_t09.attempts'),
-          to_regclass('gateway_t09.reservation_release_audit'),
-          to_regclass('gateway_t09.reservation_writeoff_audit'))) = 4
-"""
+from pathlib import Path
+
+SCHEMA_READY = Path(__file__).with_name("schema_ready.sql").read_text(encoding="utf-8")

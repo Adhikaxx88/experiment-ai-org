@@ -1,0 +1,40 @@
+# Opt in only on a host with an independently enforced provider egress allowlist.
+# Never use this overlay in CI or a shared development stack.
+services:
+  subscription-gateway:
+    environment:
+      NUSA_CODEX_ENABLED: "1"
+      NUSA_CODEX_MODELS: ${NUSA_CODEX_MODELS:?Set an authorized alias catalog}
+      NUSA_GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+      NUSA_CODEX_HOME: /gateway-private/codex-home
+      NUSA_GATEWAY_STATE_DIR: /gateway-private/jobs
+      NUSA_QUOTA_URL: http://broker:${NUSA_BROKER_PORT:?Set ports from .env.example}
+    networks: [provider, codex_egress]
+    volumes:
+      - gateway_private:/gateway-private
+    secrets:
+      - gateway_token
+  broker:
+    networks: [dispatch, provider, sandbox, database]
+    environment:
+      NUSA_QUOTA_ENABLED: "1"
+      NUSA_GATEWAY_TOKEN_FILE: /run/secrets/gateway_token
+      PGHOST: postgres
+      PGPORT: ${NUSA_POSTGRES_PORT:?Set ports from .env.example}
+      PGDATABASE: nusa
+      PGUSER: nusa
+      PGPASSWORD: ${NUSA_POSTGRES_PASSWORD:?Run python scripts/init_env.py}
+    secrets:
+      - gateway_token
+
+networks:
+  codex_egress:
+    external: true
+    name: ${NUSA_CODEX_EGRESS_NETWORK:?Set a preconfigured restricted egress network}
+
+volumes:
+  gateway_private:
+
+secrets:
+  gateway_token:
+    file: ${NUSA_GATEWAY_TOKEN_PATH:?Set private service-token file outside checkout}

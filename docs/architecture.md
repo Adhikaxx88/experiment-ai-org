@@ -4,7 +4,7 @@ Slide 01–02 · [Detail komponen](system-design.md) · [Deployment aktual](depl
 
 ## Batas saat ini
 
-Compose root menjalankan frontend Vite, agent FastAPI, LiteLLM dan PostgreSQL. Dua job awal menyiapkan migrasi dan volume Git. UI Preview menyimulasikan run. Backend hanya mendaftarkan health dan readiness sebagai route aplikasi. Kode worker dan Codex HTTP Bridge terpisah dari alur aplikasi tersebut.
+Compose T01 mendefinisikan tujuh layanan dan satu job migrasi. [Topologi saat ini](../README.md#arsitektur-t01) melayani [workspace live](configuration.md#workspace-t05), Preview terpisah, pemeriksaan status dan [API Go T04](api-contracts.md). Worker memeriksa Broker, yang memeriksa gateway dan runner. API memeriksa skema PostgreSQL. FastAPI, fixture LiteLLM dan Codex HTTP Bridge tetap terpisah.
 
 ## Target tujuh container
 
@@ -38,4 +38,6 @@ flowchart TD
 
 **Urutan startup target.** Postgres sehat, job migrasi selesai, layanan inti siap, lalu web. Migrasi, benchmark Python dan workspace eksekusi hidup sesuai kebutuhan. Grader memiliki akses terpisah ke oracle. Artefak besar berada di volume privat. Status dan bukti kembali melalui API.
 
-**Gap T01–T11.** Stack lokal masih mempublikasikan DB serta LiteLLM di loopback. Empat service Go, pembatasan jaringan target, worker persisten dan integrasi UI live memerlukan implementasi serta pengujian. Tidak ada klaim isolasi produksi pada T00.
+**Batas T03.** [Evidence Store](database.md#audit-t03) tersedia sebagai modul internal Go. Log JSON lokal menyambungkan probe HTTP worker, Broker, gateway dan runner. Hanya API memasang volume privat. [Store Go](../services/internal/store/) menyimpan state dan outbox. T04 mengekspos pembacaan bukti melalui sesi. Belum ada dispatcher bisnis. Worker mendapat skema publik tanpa kredensial database. Lihat [mode default dan dev](configuration.md#mode-default-dan-development) serta [bukti Docker](manual-verification.md). [T04](../services/internal/api/) menyediakan klaim lease dan heartbeat untuk klien Python tepercaya. Worker Compose tetap hanya terhubung ke Broker. Integrasi runtime melalui Broker, CLI dan UI live mengikuti task masing-masing. Diagram target di atas menunjukkan alur produk setelah integrasi.
+
+**Kandidat T06.** Gateway Go port 1589 dihubungkan ke handler jobs, CLI resmi terpin, journal dan typed client internal. Default offline; hanya overlay yang secara eksplisit diizinkan dapat memakai profil khusus dan egress terbatas. Worker tetap tidak mempunyai direct route atau credential. Dispatch policy dan kuota T07/T10 belum terintegrasi. Lihat [gateway](subscription-gateway.md).

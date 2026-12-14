@@ -29,7 +29,7 @@ class Project(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(Text)
-    repo_path: Mapped[str] = mapped_column(Text)
+    repo_path: Mapped[str | None] = mapped_column(Text)
     default_branch: Mapped[str] = mapped_column(String(64), server_default="main")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -37,8 +37,10 @@ class Project(Base):
 class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
+        UniqueConstraint("project_id", "id", name="uq_runs_project_run"),
         CheckConstraint(
-            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', "
+            "'waiting_approval', 'stopping', 'needs_review')",
             name="ck_runs_status",
         ),
         CheckConstraint("mode IN ('single', 'multi')", name="ck_runs_mode"),

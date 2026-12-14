@@ -42,10 +42,10 @@ class LayoutTests(unittest.TestCase):
                 self.assertEqual(config.stat().st_mode & 0o077, 0)
             values = dict(line.split("=", 1) for line in before.decode().splitlines()
                           if "=" in line and not line.startswith("#"))
-            keys = [values[k] for k in ("POSTGRES_PASSWORD", "NUSA_POSTGRES_PASSWORD",
-                                        "LITELLM_MASTER_KEY", "LITELLM_SALT_KEY")]
-            self.assertTrue(len(set(keys)) == 4 and all(len(v) >= 64 for v in keys))
-            self.assertTrue(all(v.startswith("sk-") for v in keys[2:]))
+            passwords = [values[k] for k in ("POSTGRES_PASSWORD", "NUSA_POSTGRES_PASSWORD")]
+            self.assertEqual(len(set(passwords)), 2)
+            self.assertTrue(all(len(v) == 64 for v in passwords))
+            self.assertFalse(any(k.endswith("_KEY") for k in values))
 
     def test_fixture_pins_are_recorded_cherry_picks(self):
         with (ROOT / "archive/fixture-pins.csv").open(encoding="utf-8") as source:

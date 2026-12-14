@@ -4,13 +4,17 @@ Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desa
 
 | Urutan | Bacaan | Pertanyaan yang dijawab |
 | --- | --- | --- |
-| 1 | [Migrasi](migration.md) dan [roadmap](roadmap.md) | Apa yang berubah, apa yang menghalangi T01, kapan task diterima? |
+| 1 | [Migrasi](migration.md) dan [roadmap](roadmap.md) | Apa yang berubah, apa yang masih perlu diuji, kapan task diterima? |
 | 2 | [Arsitektur](architecture.md) dan [struktur folder](folder-structure.md) | Di mana komponen berjalan dan siapa yang memegang kode? |
 | 3 | [Desain sistem](system-design.md) dan [alur](system-flow.md) | Bagaimana case menjadi hasil terverifikasi? |
-| 4 | [Database](database.md) dan [kontrak API](api-contracts.md) | Apa yang persisten dan apa yang ditukar antarlayanan? |
+| 4 | [Database](database.md) dan [kontrak API](api-contracts.md), [OpenAPI](../contracts/openapi.yaml) dan [tes T04](testing.md#penerimaan-t04) dan [workspace T05](configuration.md#workspace-t05) | Bagaimana [kontrak v1](../contracts/v1/contracts.schema.json) dan [audit T03](database.md#audit-t03) menghubungkan keputusan, receipt dan hasil aktual? |
 | 5 | [AI Organization](ai-organization.md), [governance](ai-governance.md) dan [gateway](subscription-gateway.md) | Siapa mengerjakan, mengizinkan dan membatasi tindakan? |
 | 6 | [Benchmark](benchmark.md) dan [pengujian](testing.md) | Bukti apa yang sah untuk evaluasi dan penerimaan? |
-| 7 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana bekerja, menguji, merilis dan memulihkan? |
+| 7 | [Konfigurasi](configuration.md) | Port, alamat, variabel environment, secret dan volume apa yang digunakan? |
+| 8 | [Pengembangan](development-guide.md) dan [deployment](deployment.md) | Bagaimana menjalankan mode default dan dev, merilis dan memulihkan? |
+| 9 | [Verifikasi manual](manual-verification.md) | Tes apa yang masih menunggu pemilik dan apa bukti yang sudah tersedia? |
+
+Lihat [progres eksekusi](execution-progress.md) untuk branch, PR, bukti CI dan titik lanjut T10–T24.
 
 ## Membaca status
 
@@ -20,3 +24,5 @@ Mulai dari [README repo](../README.md) untuk menjalankan checkout. **Sumber desa
 - **Gap** menandai kemampuan yang belum terhubung, belum ada atau belum terverifikasi.
 
 [Arsip](../archive/README.md) menyimpan referensi historis. Nomor T pada probe dan nama file lama berasal dari program kerja sebelumnya.
+
+[Laporan eksperimen A–D dan cakupan aktual](evaluation.md)
