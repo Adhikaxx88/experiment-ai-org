@@ -56,6 +56,13 @@ func Open(db *sql.DB, gateway, token string) (*Service, error) {
 	}
 	runner := sandboxrunner.Runner{Repository: os.Getenv("NUSA_SANDBOX_REPOSITORY"), Revision: os.Getenv("NUSA_SANDBOX_REVISION"), WorkspaceRoot: os.Getenv("NUSA_SANDBOX_WORKSPACE"), GuestFile: os.Getenv("NUSA_SANDBOX_GUEST")}
 	ks := knowledge.Store{DB: db}
+	if config := os.Getenv("NUSA_KB_OPENROUTER_CONFIG"); config != "" {
+		ks.Remote, err = knowledge.NewOpenRouter(config)
+		if err != nil {
+			ev.Close()
+			return nil, err
+		}
+	}
 	if file := os.Getenv("NUSA_KB_MODEL"); file != "" {
 		ks.Model, err = knowledge.Load(file, os.Getenv("NUSA_KB_MODEL_SHA256"))
 		if err != nil {
