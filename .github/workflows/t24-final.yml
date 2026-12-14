@@ -74,7 +74,8 @@ jobs:
           (cd "$prior" && go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker && python tests/e2e/restore.py)
           python -m migration.upgrade
           export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
-          for mode in approved denied stale; do
+          python -m unittest tests.test_product_check
+          for mode in approved denied stale profile; do
             go -C services test -count=1 -run '^TestProductQueueAdmission$' ./internal/broker
             NUSA_BATCH_TEST="$mode" python -m tests.e2e.product_batch
           done

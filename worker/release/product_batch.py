@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 from uuid import UUID
 
 import psycopg
@@ -71,24 +72,39 @@ def prepare(connection, root: Path, tenant: UUID, project: UUID, run: UUID):
                 rejected[str(task)] = "destination_conflict"
                 continue
             git("update-index","--add","--cacheinfo","100644",blob,path)
+        profile_row = connection.execute("""SELECT rule,field,ceiling FROM public.product_check_profiles
+            WHERE tenant_id=%s AND project_id=%s FOR SHARE""",(tenant,project)).fetchone()
+        rule,field,limit = profile_row or ("bytes-v1","",1048576)
+        profile = {"rule":rule,"field":field,"limit":limit}
+        checker = Path(__file__).with_name("batch_check.py").resolve()
+        evidence = {"profile":profile,"checker_sha256":sha256(checker.read_bytes()).hexdigest()}
         tested = None
         verdict = "REJECTED" if rejected else "VERIFIED"
         if not rejected:
             tree = git("write-tree").decode().strip()
+            inputs = []
             for m in members:
                 actual = git("cat-file","blob",tree+":artifacts/"+m["destination"]+".json")
                 if sha256(actual).hexdigest() != m["sha256"]:
                     raise ValueError("combined artifact verification failed")
-                json.loads(actual)
+                inputs.append({**m,"content":actual.decode()})
+            checked = subprocess.run([sys.executable,"-I","-S","-B",str(checker)],
+                input=json.dumps({"profile":profile,"rows":inputs}).encode(),capture_output=True,
+                cwd=folder,env={"PATH":os.defpath},timeout=6,check=True)
+            evidence["result"] = json.loads(checked.stdout)
+            if not evidence["result"]["passed"]:
+                verdict = "REJECTED"
+                rejected.update(evidence["result"]["excluded"])
+        if verdict == "VERIFIED":
             tested = git("-c","user.name=Nusa","-c","user.email=batch@example.invalid",
                          "commit-tree",tree,"-p",base,"-m","Verified batch "+str(run)).decode().strip()
             # Each immutable ref is content-addressed. A retry after a DB rollback
             # may leave an unused object but can never replace a tested batch.
             git("update-ref","refs/nusa/tested/"+tested,tested)
         connection.execute("""INSERT INTO public.product_merge_batches
-            (tenant_id,project_id,run_id,base_sha,tested_sha,members,verdict,exclusions)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
-            (tenant,project,run,base,tested,Jsonb(members),verdict,Jsonb(rejected)))
+            (tenant_id,project_id,run_id,base_sha,tested_sha,members,verdict,exclusions,check_evidence)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (tenant,project,run,base,tested,Jsonb(members),verdict,Jsonb(rejected),Jsonb(evidence)))
         return verdict,tested
 
 
@@ -111,7 +127,7 @@ def promote(connection, root: Path, tenant: UUID, project: UUID, run: UUID):
     def authorize():
         connection.execute("LOCK TABLE public.broker_revocations IN SHARE MODE")
         row = connection.execute("""
-            SELECT b.base_sha,b.tested_sha,b.binding
+            SELECT b.base_sha,b.tested_sha,b.binding,b.check_evidence
             FROM public.product_merge_bindings b JOIN public.product_merge_decisions d
               USING(project_id,run_id,binding)
             JOIN public.iam_humans h ON h.project_id=b.project_id AND h.actor=d.actor
@@ -126,7 +142,16 @@ def promote(connection, root: Path, tenant: UUID, project: UUID, run: UUID):
             FOR SHARE OF d,h,i""",scope).fetchone()
         if not row:
             raise PermissionError("active approval for this exact verified batch is required")
-        return row
+        connection.execute("LOCK TABLE public.product_check_profiles IN SHARE MODE")
+        current = connection.execute("""SELECT rule,field,ceiling FROM public.product_check_profiles
+            WHERE tenant_id=%s AND project_id=%s FOR SHARE""",(tenant,project)).fetchone()
+        rule,field,limit = current or ("bytes-v1","",1048576)
+        evidence = row[3]
+        if (evidence["profile"] != {"rule":rule,"field":field,"limit":limit}
+                or evidence["checker_sha256"] != sha256(Path(__file__).with_name("batch_check.py").read_bytes()).hexdigest()
+                or evidence.get("result",{}).get("passed") is not True):
+            raise PermissionError("verified check profile changed")
+        return row[:3]
 
     with connection.transaction():
         base,tested,binding = authorize()

@@ -100,6 +100,27 @@ def verify():
             assert prepare(db,conflict_root,tenant,project,run) == ("REJECTED",None)
             exclusions, = db.execute("SELECT exclusions FROM public.product_merge_batches WHERE run_id=%s",(run,)).fetchone()
             assert sorted(exclusions.values()) == ["destination_conflict","excluded_dependency"]
+        # Validate two operator profiles on separately provisioned disposable repositories.
+        for name,rule,field,limit in (("artifact-size","bytes-v1","",24),
+                                      ("procurement","sum-v1","total_cents",79999)):
+            scenario_root = root/name
+            scenario_repo = scenario_root/str(tenant)/str(project)
+            scenario_repo.parent.mkdir(parents=True)
+            subprocess.run(["git","clone","-q","--bare",str(repo),str(scenario_repo)],check=True)
+            with db.transaction(force_rollback=True):
+                db.execute("INSERT INTO public.product_check_profiles VALUES(%s,%s,%s,%s,%s)",
+                           (tenant,project,rule,field,limit))
+                assert prepare(db,scenario_root,tenant,project,run) == ("REJECTED",None)
+                details,excluded = db.execute("""SELECT check_evidence,exclusions
+                    FROM public.product_merge_batches WHERE run_id=%s""",(run,)).fetchone()
+                result = details["result"]
+                assert not result["passed"] and len(result["attempts"])>=2
+                if name == "artifact-size":
+                    assert result["unresolved"] and not excluded
+                else:
+                    assert sorted(excluded.values()) == ["excluded_dependency","profile_violation"]
+                assert subprocess.check_output(["git","--git-dir",str(scenario_repo),"rev-parse",
+                    "refs/heads/simulated-target"],text=True).strip() == base
         verdict,tested = prepare(db,root,tenant,project,run)
         assert verdict == "VERIFIED" and tested != base
         assert git("rev-parse","refs/heads/simulated-target") == base
@@ -110,7 +131,10 @@ def verify():
         binding = decide(root,project,run,decision)
         with psycopg.connect("",autocommit=True) as restarted:
             assert prepare(restarted,root,tenant,project,run) == (verdict,tested)
-            if mode == "denied":
+            if mode == "profile":
+                restarted.execute("INSERT INTO public.product_check_profiles VALUES(%s,%s,'bytes-v1','',2)",
+                                  (tenant,project))
+            if mode in ("denied","profile"):
                 try:
                     promote(restarted,root,tenant,project,run)
                 except PermissionError:

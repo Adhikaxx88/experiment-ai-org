@@ -16,17 +16,26 @@ def upgrade():
             FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id),
             UNIQUE(project_id,run_id,task_id)
         );
+        CREATE TABLE public.product_check_profiles (
+            tenant_id uuid NOT NULL, project_id uuid PRIMARY KEY,
+            rule text NOT NULL CHECK(rule IN ('bytes-v1','sum-v1')),
+            field text NOT NULL CHECK(field ~ '^[a-z_]{0,64}$'),
+            ceiling bigint NOT NULL CHECK(ceiling BETWEEN 1 AND 9007199254740992),
+            FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
+        );
         CREATE TABLE public.product_merge_batches (
             project_id uuid NOT NULL, run_id uuid NOT NULL, tenant_id uuid NOT NULL,
             base_sha text NOT NULL CHECK(base_sha ~ '^[0-9a-f]{40}$'),
             tested_sha text CHECK(tested_sha ~ '^[0-9a-f]{40}$'),
             members jsonb NOT NULL, verdict text NOT NULL CHECK(verdict IN ('VERIFIED','REJECTED')),
-            exclusions jsonb NOT NULL, PRIMARY KEY(project_id,run_id),
+            check_evidence jsonb NOT NULL, exclusions jsonb NOT NULL, PRIMARY KEY(project_id,run_id),
             FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
         );
+        CREATE TRIGGER immutable_product_batch BEFORE UPDATE OR DELETE ON public.product_merge_batches
+            FOR EACH ROW EXECUTE FUNCTION public.broker_immutable();
         CREATE VIEW public.product_merge_bindings AS
             SELECT b.*,encode(sha256(convert_to(jsonb_build_array(tenant_id,project_id,run_id,
-                 base_sha,tested_sha,members,'refs/heads/simulated-target')::text,'UTF8')),'hex') AS binding
+                 base_sha,tested_sha,members,check_evidence,'refs/heads/simulated-target')::text,'UTF8')),'hex') AS binding
             FROM public.product_merge_batches b WHERE verdict='VERIFIED';
         CREATE TABLE public.product_merge_decisions (
             project_id uuid NOT NULL, run_id uuid NOT NULL, binding text NOT NULL,

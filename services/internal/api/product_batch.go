@@ -19,17 +19,17 @@ func (s *server) productBatch(w http.ResponseWriter, r *request) error {
 		return err
 	}
 	var binding, base, tested string
-	var members json.RawMessage
-	err = tx.QueryRowContext(r.Context(), `SELECT binding,base_sha,tested_sha,members
+	var members, checks json.RawMessage
+	err = tx.QueryRowContext(r.Context(), `SELECT binding,base_sha,tested_sha,members,check_evidence
 		FROM public.product_merge_bindings WHERE tenant_id=$1 AND project_id=$2 AND run_id=$3`,
-		scope.Tenant, scope.Project, r.id()).Scan(&binding, &base, &tested, &members)
+		scope.Tenant, scope.Project, r.id()).Scan(&binding, &base, &tested, &members, &checks)
 	if err != nil {
 		return err
 	}
 	tag := "\"" + binding + "\""
 	if r.Method == "GET" {
 		w.Header().Set("ETag", tag)
-		return reply(w, 200, object{"members": members, "tested_sha": tested, "base_sha": base, "target": "refs/heads/simulated-target"})
+		return reply(w, 200, object{"checks": checks, "members": members, "tested_sha": tested, "base_sha": base, "target": "refs/heads/simulated-target"})
 	}
 	decision, err := r.field("decision", "Key")
 	if err != nil || (decision != "APPROVED" && decision != "DENIED") {
