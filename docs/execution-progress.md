@@ -98,3 +98,7 @@ Use the T10 Broker to validate a scoped grant before starting a sandbox operatio
 ## T07 corrective result
 
 [PR #22](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/22) menambahkan provisioning operator dan journal receipt untuk rekonsiliasi tanpa redispatch. Perubahan mencakup cmd/broker, providers, fixture kuota dan dokumentasi. Merge efddf85b93e221ca5ac12ff1658cc066b02fc45b. [CI 49074791838](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49074791838).
+
+## T26 implementation checkpoint
+
+Draft [PR #40](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/40) includes the scoped adapter, additive index migration and one-shot planner repair. The disposable PostgreSQL Broker acceptance and index lifecycle tests passed on the implementation published at `6ef81180f5474016a40033738cc78addcfb54fd5`. Four planner tests passed on the implementation at `b1053b59bf190edb1d7cd78137e5a9bb34c9a52a`. No live provider requests or A–D trials were executed. Continue on the existing branch with the governed merge queue, automatic cross-agent handoff, full checkpoint/project restore, native benchmark evidence integration and current-head Compose verification before review.
