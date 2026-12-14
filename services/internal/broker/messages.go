@@ -67,7 +67,7 @@ func (s Service) communicate(ctx context.Context, snap registry.Snapshot, op, ra
  JOIN public.identities si ON (si.project_id,si.actor)=(m.project_id,m.sender) AND si.active
  WHERE m.message_id=$2 AND m.project_id=$3 AND m.run_id=$4 AND m.task_id=$5 AND m.receiver=$6 AND m.expires_at>clock_timestamp() AND (src.is_hub OR dst.is_hub)
  RETURNING message_id)
- SELECT m.message_id,json_build_object('message_id',m.message_id,'sender',m.sender,'receiver',m.receiver,'task_id',m.task_id,'kind',m.kind,'context',m.context_text,'evidence_action',m.evidence_action,'expires_at',m.expires_at)
+ SELECT m.message_id,json_build_object('message_id',m.message_id,'sender',m.sender,'receiver',m.receiver,'task_id',m.task_id,'kind',m.kind,'context',m.context_text,'evidence_action',m.evidence_action,'evidence_receipt',(SELECT r.receipt_ref FROM public.receipts r WHERE r.project_id=m.project_id AND r.run_id=m.run_id AND r.action_id=m.evidence_action),'expires_at',m.expires_at)
  FROM public.agent_messages m JOIN accepted USING(message_id)`, snap.ActionID, ack.Message, snap.Scope.Project, snap.Action.RunID, snap.Action.TaskID, snap.Scope.Actor).Scan(&id, &result)
 		obs.output = string(result)
 	default:

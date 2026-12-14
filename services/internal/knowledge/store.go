@@ -15,8 +15,9 @@ import (
 )
 
 type Store struct {
-	DB    *sql.DB
-	Model *Model
+	DB     *sql.DB
+	Model  *Model
+	Remote *OpenRouter
 }
 type input struct {
 	Document c.UUID    `json:"document_id"`
@@ -53,10 +54,34 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 		return "", err
 	}
 	defer tx.Rollback()
+	embed := func(text string) (string, error) { return s.Model.Embed(text) }
+	fingerprint := ""
+	if s.Model != nil {
+		fingerprint = s.Model.fingerprint
+	}
+	if op == "kb.put" || op == "kb.search" || op == "kb.rag" {
+		if op == "kb.put" {
+			if err = lockIndex(ctx, tx, scope.Tenant, scope.Project, res); err != nil {
+				return "", err
+			}
+		}
+		var active string
+		err = tx.QueryRowContext(ctx, "SELECT fingerprint FROM public.kb_embedding_profiles WHERE tenant_id=$1 AND project_id=$2 AND resource=$3", scope.Tenant, scope.Project, res).Scan(&active)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+		if active != "" && active != fingerprint {
+			if s.Remote == nil || !s.Remote.matches(scope.Tenant, scope.Project, res) || active != s.Remote.fingerprint() {
+				return "", errors.New("active embedding profile unavailable")
+			}
+			fingerprint = active
+			embed = func(text string) (string, error) { return s.remoteEmbedding(ctx, text) }
+		}
+	}
 	var output any
 	switch op {
 	case "kb.put":
-		if s.Model == nil || !validID(in.Document) || !validID(in.Upload) || in.Version < 0 || strings.TrimSpace(in.Source) == "" || len(in.Source) > 1024 {
+		if fingerprint == "" || !validID(in.Document) || !validID(in.Upload) || in.Version < 0 || strings.TrimSpace(in.Source) == "" || len(in.Source) > 1024 {
 			return "", c.ErrInvalid
 		}
 		var content, sum string
@@ -78,7 +103,7 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 			return "", err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO public.kb_versions(tenant_id,project_id,resource,document_id,version,source,checksum,model_checksum,content,expires_at,action_id)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, scope.Tenant, scope.Project, res, in.Document, version, in.Source, sum, s.Model.fingerprint, content, in.Expires, snap.ActionID)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, scope.Tenant, scope.Project, res, in.Document, version, in.Source, sum, fingerprint, content, in.Expires, snap.ActionID)
 		if err != nil {
 			return "", err
 		}
@@ -89,7 +114,7 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 		for i, start := 0, 0; start < len(words); i, start = i+1, start+96 {
 			end := min(start+112, len(words))
 			chunk := strings.Join(words[start:end], " ")
-			vec, err := s.Model.Embed(chunk)
+			vec, err := embed(chunk)
 			if err != nil {
 				return "", err
 			}
@@ -114,19 +139,20 @@ func (s Store) Execute(ctx context.Context, snap registry.Snapshot, op, raw stri
 		}
 		output = h
 	case "kb.search", "kb.rag":
-		if s.Model == nil || len(in.Query) > 4096 || in.Limit < 1 || in.Limit > 10 {
+		if fingerprint == "" || len(in.Query) > 4096 || in.Limit < 1 || in.Limit > 10 {
 			return "", c.ErrInvalid
 		}
-		vec, err := s.Model.Embed(in.Query)
+		vec, err := embed(in.Query)
 		if err != nil {
 			return "", err
 		}
 		rows, err := tx.QueryContext(ctx, `WITH authorized AS MATERIALIZED (
- SELECT v.document_id,v.version,v.source,v.checksum,k.content,k.ordinal,k.embedding
+ SELECT v.document_id,v.version,v.source,v.checksum,k.content,k.ordinal,CASE WHEN v.model_checksum=$4 THEN k.embedding ELSE ext.embedding END AS embedding
  FROM public.kb_documents d JOIN public.kb_versions v ON (v.tenant_id,v.project_id,v.resource,v.document_id,v.version)=(d.tenant_id,d.project_id,d.resource,d.document_id,d.current_version)
  JOIN public.kb_version_chunks k ON (k.tenant_id,k.project_id,k.resource,k.document_id,k.version)=(v.tenant_id,v.project_id,v.resource,v.document_id,v.version)
- WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND v.expires_at>clock_timestamp() AND v.model_checksum=$4)
- SELECT document_id,version,source,checksum,content,ordinal FROM authorized ORDER BY embedding OPERATOR(public.<=>) $5::public.vector,document_id,ordinal LIMIT $6`, scope.Tenant, scope.Project, res, s.Model.fingerprint, vec, in.Limit)
+ LEFT JOIN public.kb_embedding_vectors ext ON (ext.tenant_id,ext.project_id,ext.resource,ext.document_id,ext.version,ext.ordinal,ext.fingerprint)=(k.tenant_id,k.project_id,k.resource,k.document_id,k.version,k.ordinal,$4)
+ WHERE d.tenant_id=$1 AND d.project_id=$2 AND d.resource=$3 AND v.expires_at>clock_timestamp() AND (v.model_checksum=$4 OR ext.fingerprint=$4))
+ SELECT document_id,version,source,checksum,content,ordinal FROM authorized ORDER BY embedding OPERATOR(public.<=>) $5::public.vector,document_id,ordinal LIMIT $6`, scope.Tenant, scope.Project, res, fingerprint, vec, in.Limit)
 		if err != nil {
 			return "", err
 		}

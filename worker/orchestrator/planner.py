@@ -63,7 +63,7 @@ class CasePlanningModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.execute()))])
 
 
-def compile_planner(model_action):
+def compile_planner(model_action, repair_action=None):
     """model_action is a bound Broker action for this run's approved goal input."""
     def propose(state: PlanningState):
         model = CasePlanningModel(execute=lambda: model_action(UUID(state["run_id"])))
@@ -72,9 +72,17 @@ def compile_planner(model_action):
         return {"model_output": reply["messages"][-1].content}
 
     def validate(state: PlanningState):
-        plan = Plan.model_validate_json(state["model_output"])
         agents = tuple(Agent.model_validate(agent) for agent in state["agents"])
-        assignments: tuple[Assignment, ...] = assign(UUID(state["run_id"]), plan, agents)
+        run = UUID(state["run_id"])
+        def assignments_for(output: str) -> tuple[Assignment, ...]:
+            return assign(run, Plan.model_validate_json(output), agents)
+
+        try:
+            assignments = assignments_for(state["model_output"])
+        except ValueError:
+            if repair_action is None:
+                raise
+            assignments = assignments_for(repair_action(run))
         return {"assignments": [item.model_dump(mode="json") for item in assignments]}
 
     graph = StateGraph(PlanningState)

@@ -275,3 +275,11 @@ Simulated benchmark coverage includes MARBLE coding and bargaining adapters, an 
 ## T25 offline worker
 
 `python -m tests.e2e.offline_worker` membuat project Compose dan volume disposable. Playwright mengirim tiga kasus dari workspace, mematikan Worker pada HOLD, memberi approval saat Worker mati, kemudian memeriksa restart, keputusan deny/cancel, order, receipt dan artefak. Tes membaca database untuk memverifikasi hasil aktual. Job ini membutuhkan Docker dan Chromium. `TestOfflineRunControl` menguji kompetisi claim, generation usang dan pemulihan respons HOLD hilang di PostgreSQL terisolasi. Status aktual tercatat di [progress](execution-progress.md#current-task).
+
+## T26 embedding index and planner repair
+
+On a disposable migrated PostgreSQL database with the T10 nonce and pinned T16 model, run `go test -count=1 -run '^TestKnowledgeAcceptance$' ./internal/broker` from `services`, followed in the same database by `NUSA_T26_INDEX_TEST=1 go test -count=1 -run '^TestScopedIndexLifecycle$' ./internal/knowledge`. The latter uses synthetic embedding transport and checks incomplete staging, provider failure, scoped search, switching back to local retrieval and deletion. Its Indonesian query checks data flow only. Indonesian semantic relevance and live provider availability remain unmeasured. The planner regression runs with `python -m unittest tests.test_t12_plan` in the locked worker environment.
+
+The T26 scoped index lifecycle test sets only its disposable scope to 99 requests, verifies the hundredth call reaches the synthetic provider and verifies the next call does not. See [deployment](deployment.md) for staged rollout limits.
+
+The product-batch acceptance provisions separate disposable repositories for an aggregate artifact-size limit and a procurement spending limit. It checks an interaction-only failure, a singleton violation, dependent exclusion and an unchanged target in both repositories. `python -m unittest tests.test_product_check` additionally checks both independent halves and closure inclusion. The hosted `profile` scenario changes the operator profile after approval and requires the target to stay at its base SHA.

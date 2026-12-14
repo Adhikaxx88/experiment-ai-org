@@ -172,7 +172,7 @@ func setupCase(t *testing.T, amount int64, operation string, intake func(*sql.DB
 			ops = []string{"crm.execute_transfer"}
 		}
 		if qualityCase {
-			ops = []string{"quality.verify", "quality.release"}
+			ops = []string{"quality.verify", "quality.release", "message.send", "message.ack"}
 		}
 		if kbCase {
 			ops = []string{"kb.get", "kb.search", "kb.delete", "kb.rag"}
@@ -210,7 +210,9 @@ func setupCase(t *testing.T, amount int64, operation string, intake func(*sql.DB
 	}
 	current, e := st.Run(ctx, project, run)
 	must(t, e)
-	must(t, st.Transition(ctx, project, run, current.StateVersion, c.RunStatusRunning))
+	if current.Status != c.RunStatusRunning {
+		must(t, st.Transition(ctx, project, run, current.StateVersion, c.RunStatusRunning))
+	}
 	must(t, st.AddTask(ctx, project, wire(t, c.Task{SchemaVersion: "1.0", TaskID: task, RunID: run, Objective: "Order approved quote", DoneWhen: []c.Text{"verified"}, DependsOn: []c.UUID{}, Capability: "orders", Workspace: "private", AttemptLimit: 1})))
 	grant := addGrant(t, db, project, run, "buyer", tool, 100000, false, nil, time.Now().Add(time.Hour))
 	exec(t, db, "INSERT INTO public.broker_adapters(project_id,tool,version,operation) VALUES($1,$2,1,$3)", project, tool, operation)

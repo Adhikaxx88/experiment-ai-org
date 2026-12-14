@@ -35,7 +35,8 @@ class BoundJudge:
                WHERE d.project_id=%s AND d.run_id=%s AND d.action_id=%s AND d.receipt_id=%s
                AND d.state='COMPLETED' AND a.actor=%s AND i.content=%s AND i.operation='model.generate'""",
             (self.project, self.run, UUID(result["action_id"]), receipt, self.actor, prompt)).fetchone()
-        if not row:
+        from benchmarks.evaluation.provenance import receipt_provenance
+        if not row or not receipt_provenance(self.db,self.project,self.run,[str(receipt)]):
             raise ValueError("judge receipt readback failed")
         return result["output"], str(receipt)
 
@@ -76,7 +77,12 @@ def sealed_trace(db, checkout, scenario, manifest):
            JOIN public.broker_dispatch d USING(action_id) JOIN public.receipts r USING(action_id)
            WHERE m.project_id=%s AND m.run_id=%s AND d.state='COMPLETED' ORDER BY d.created_at,m.message_id""",
         scope).fetchall()
-    return dict(project=ident["project"], run_id=manifest["run_id"], goal=case["goal"], result=result,
+    from benchmarks.evaluation.provenance import receipt_provenance
+    receipts = [release_receipt, plan_receipt, *[m[3] for m in messages]]
+    proof = receipt_provenance(db,*scope,receipts)
+    if not proof:
+        raise ValueError("trial receipt has no verified Evidence Store outcome")
+    return dict(provenance=proof,project=ident["project"], run_id=manifest["run_id"], goal=case["goal"], result=result,
                 rounds=[dict(summary=case["goal"], profiles=planner, tasks=plan, results=result,
                              communications=json.dumps([m[:3] for m in messages]) if messages else "")],
                 evidence=[release_receipt, plan_receipt, *[m[3] for m in messages]])

@@ -42,11 +42,12 @@ def main():
         with path.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != SHA:
                 raise RuntimeError("wrong local embedding artifact")
-        docker("run", "--rm", "--network", fixture.database, *fixture.pg,
+        go_test = ["run", "--rm", "--network", fixture.database, *fixture.pg,
                "-v", f"{path}:/models/vectors.gz:ro", "-e", "NUSA_KB_MODEL=/models/vectors.gz",
                "-e", "NUSA_KB_MODEL_SHA256=" + SHA, "-e", "NUSA_T10_TEST_NONCE=" + fixture.nonce,
-               "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "--entrypoint", "go", fixture.go,
-               "test", "-count=1", "-run", "^TestKnowledgeAcceptance$", "-v", "./internal/broker")
+               "-e", "GOPROXY=off", "-e", "GOTOOLCHAIN=local", "-e", "NUSA_T26_INDEX_TEST=1",
+               "--entrypoint", "go", fixture.go, "test", "-count=1", "-v", "-run"]
+        docker(*go_test, "^TestKnowledgeAcceptance$", "./internal/broker")
         admin = ["docker", "exec", "-e", "PGPASSWORD=" + fixture.admin, fixture.db]
         def run(*args):
             subprocess.run([*admin, *args], check=True)
@@ -57,6 +58,7 @@ def main():
             return subprocess.check_output([*admin, "psql", "-At", "-v", "ON_ERROR_STOP=1",
                                             "-U", "postgres", "-d", database, "-c", sql], text=True).strip()
         verify_restore(query)
+        docker(*go_test, "^TestScopedIndexLifecycle$", "./internal/knowledge")
         print("KB model, versioned chunks, scoped retrieval, deletion and pg_dump restore passed")
 
 

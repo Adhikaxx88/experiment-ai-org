@@ -1,0 +1,27 @@
+# Optional; add after the Broker and local KB overlays with a separately authorized test scope.
+services:
+  broker:
+    environment:
+      NUSA_KB_OPENROUTER_CONFIG: ${NUSA_KB_OPENROUTER_CONFIG:?Set tenant/project/resource for authorized embedding}
+    volumes:
+      - kb_embedding_socket:/kb-socket:ro
+  kb-embeddings:
+    build:
+      context: .
+      dockerfile: docker/go.Dockerfile
+      args: {SERVICE: kb-embeddings}
+      target: kb-embedding-adapter
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - kb_embedding_socket:/kb-socket
+    secrets: [kb_openrouter]
+    networks: [kb_embedding_egress]
+secrets:
+  kb_openrouter:
+    file: ${NUSA_KB_OPENROUTER_SECRET_FILE:?Select separately authorized secret file}
+networks:
+  kb_embedding_egress: {}
+volumes:
+  kb_embedding_socket:

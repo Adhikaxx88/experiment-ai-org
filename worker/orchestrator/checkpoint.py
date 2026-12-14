@@ -109,6 +109,20 @@ class Checkpoint:
                 (SELECT 1 FROM plans WHERE run=? AND NOT cancelled)""",
                 (str(run), lease.task_id, lease.token, str(run))).rowcount == 1
 
+    def live_dispatch(self, run, lease):
+        with self.transaction() as db:
+            return bool(db.execute("""SELECT 1 FROM jobs j JOIN plans p USING(run)
+                WHERE j.run=? AND j.id=? AND j.token=? AND j.state='DISPATCHING'
+                AND j.expires>unixepoch() AND NOT p.cancelled""",
+                (str(run),lease.task_id,lease.token)).fetchone())
+
+    def upstream_receipts(self, run, child):
+        with self.transaction() as db:
+            return [(key,json.loads(assignment)["actor"],receipt) for key,assignment,receipt in
+                    db.execute("""SELECT parent.key,parent.assignment,parent.receipt FROM dependencies dep
+                        JOIN jobs parent ON parent.run=dep.run AND parent.key=dep.parent
+                        WHERE dep.run=? AND dep.child=? ORDER BY parent.key""",(str(run),child))]
+
     def finish(self, run: UUID, lease: Lease, state: str, receipt: str | None = None, *, action_id: str | None = None):
         if state not in {"SUCCEEDED", "DENIED", "WAITING_APPROVAL", "QUOTA_EXHAUSTED", "NEEDS_REVIEW"}:
             raise ValueError("unknown execution state")

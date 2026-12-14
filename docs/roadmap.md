@@ -204,3 +204,7 @@ Lokasi di bawah adalah tujuan migrasi. Beberapa folder baru akan dibuat ketika m
 ## T25 · Runtime Worker offline
 
 Perbaikan pasca-T24 ini menyediakan jalur otomatis untuk satu kasus pengadaan simulasi. Status pengujian dan batas implementasi ada di [progress T25](execution-progress.md#current-task). [Profil dan cara menjalankan](deployment.md#t25-offline-worker).
+
+## T26 Migration First
+
+[Draft implementation and remaining acceptance](execution-progress.md#t26-implementation-checkpoint) covers scoped KB embeddings, a governed project merge queue, planner and communication integration, recovery and native benchmark provenance. See [deployment](deployment.md#t26-optional-kb-embeddings) for the opt-in adapter.

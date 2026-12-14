@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
+from contextlib import closing
 import secrets
 import socket
 import time
@@ -89,6 +91,22 @@ def verify(root, captured):
         order = sql(f"SELECT o.item,o.color,o.quantity,o.amount_cents FROM public.broker_simulated_orders o JOIN public.broker_dispatch USING(action_id) WHERE run_id='{run_id}'")
         assert order == "chair|black|20|80000"
         assert sql(f"SELECT count(*) FROM public.receipts WHERE run_id='{run_id}'") == "1"
+        import psycopg
+        from worker.release.product_backup import restore as restore_product
+        with psycopg.connect(dbname=db) as recovered_db:
+            restore_product(recovered_db,captured/"product-backup",folder/"restored-product")
+        restored_checkpoint = folder / "restored-scheduler.sqlite"
+        source_checkpoint = captured / "scheduler.sqlite"
+        if not source_checkpoint.is_file():
+            raise RuntimeError("missing captured scheduler checkpoint")
+        shutil.copy2(source_checkpoint,restored_checkpoint)
+        with closing(sqlite3.connect(restored_checkpoint.as_uri()+"?mode=ro",uri=True)) as checkpoint:
+            assert checkpoint.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            jobs = checkpoint.execute("SELECT id,state,receipt FROM jobs WHERE run=?",(run_id,)).fetchall()
+            task,receipt = sql(f"SELECT q.task_id,r.receipt_ref FROM public.action_requests q JOIN public.receipts r ON r.action_id=q.id WHERE q.run_id='{run_id}'").split("|")
+            assert jobs == [(task,"SUCCEEDED",receipt)]
+            holds = checkpoint.execute("SELECT action FROM broker_holds WHERE run=? AND task=?",(run_id,task)).fetchall()
+            assert holds == [(sql(f"SELECT action_id FROM public.receipts WHERE run_id='{run_id}'"),)]
         artifact, digest = sql(f"SELECT artifact_id,encode(checksum,'hex') FROM public.evidence_refs WHERE run_id='{run_id}'").split("|")
         artifact = str(UUID(artifact))
         stored = folder/"backup-artifacts"
