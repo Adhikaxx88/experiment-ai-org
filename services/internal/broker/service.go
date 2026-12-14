@@ -24,6 +24,7 @@ import (
 )
 
 type Service struct {
+	offline  *offlineRuntime
 	KB       knowledge.Store
 	Sandbox  sandboxrunner.Runner
 	DB       *sql.DB

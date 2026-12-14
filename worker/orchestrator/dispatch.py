@@ -41,7 +41,7 @@ class BoundAction:
                 return "NEEDS_REVIEW", None
             body = json.loads(raw)
             if response.status == 202 and body.get("state") == "WAITING_APPROVAL":
-                return "WAITING_APPROVAL", None
+                return "WAITING_APPROVAL", str(UUID(body["action_id"]))
             if response.status == 200 and body.get("state") == "COMPLETED":
                 return "SUCCEEDED", str(UUID(body["receipt_id"]))
             return "NEEDS_REVIEW", None
@@ -68,7 +68,10 @@ def run_wave(checkpoint: Checkpoint, run: UUID, resolve, workers: int) -> int:
                 state, receipt = action.send(run, lease)
         except Exception:
             state, receipt = "NEEDS_REVIEW", None
-        checkpoint.finish(run, lease, state, receipt)
+        if state == "WAITING_APPROVAL":
+            checkpoint.finish(run, lease, state, action_id=receipt)
+        else:
+            checkpoint.finish(run, lease, state, receipt)
 
     leases = []
     for _ in range(workers):

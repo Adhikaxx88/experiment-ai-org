@@ -1,0 +1,25 @@
+pid /tmp/nginx.pid;
+events {}
+http {
+ access_log off;
+ client_body_temp_path /tmp/client;
+ proxy_temp_path /tmp/proxy;
+ fastcgi_temp_path /tmp/fcgi;
+ uwsgi_temp_path /tmp/uwsgi;
+ scgi_temp_path /tmp/scgi;
+server {
+    listen 8080;
+    client_max_body_size 1k;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Host api;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header Lease-Generation $http_lease_generation;
+    location ~ "^/api/v1/(session|claims|runs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/heartbeat)$" {
+        if ($request_method != POST) { return 405; }
+        if ($args != "") { return 400; }
+        proxy_pass http://api:${NUSA_API_PORT};
+    }
+    location / { return 404; }
+}
+}

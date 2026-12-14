@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -210,8 +211,8 @@ func (s *server) claim(w http.ResponseWriter, r *request) error {
  LEFT JOIN public.run_leases l ON l.run_id=r.id
  WHERE r.project_id=$1 AND ((r.status='queued' AND o.delivered_at IS NULL AND o.available_at<=now()
  AND (o.lease_until IS NULL OR o.lease_until<=now()))
- OR (r.status='running' AND l.expires_at<=now()))
- ORDER BY r.created_at,r.id LIMIT 1 FOR UPDATE OF r,cs,o SKIP LOCKED`, r.Project).Scan(&id, &raw, &status)
+ OR ((r.status='running' OR ($2 AND r.status IN ('waiting_approval','stopping'))) AND (l.expires_at<=now() OR ($2 AND l.run_id IS NULL AND r.status='stopping'))))
+ ORDER BY r.created_at,r.id LIMIT 1 FOR UPDATE OF r,cs,o SKIP LOCKED`, r.Project, r.Actor == "offline-worker" && string(r.Project) == os.Getenv("NUSA_OFFLINE_PROJECT")).Scan(&id, &raw, &status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return conflict
 	}

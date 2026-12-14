@@ -63,7 +63,12 @@ func Open(db *sql.DB, gateway, token string) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{KB: ks, Sandbox: runner, DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}, nil
+	service := &Service{KB: ks, Sandbox: runner, DB: db, IAM: identity.Service{DB: db, Catalog: catalog, Policy: engine}, Evidence: ev, Gateway: client}
+	if err := service.openOffline(); err != nil {
+		ev.Close()
+		return nil, err
+	}
+	return service, nil
 }
 
 func single(h http.Header, key string) string {
@@ -77,6 +82,10 @@ func single(h http.Header, key string) string {
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
+	if r.URL.Path == "/internal/v1/offline/step" && s.offline != nil {
+		s.offlineStep(w, r)
+		return
+	}
 	if (r.URL.Path == "/internal/v1/heartbeat" || r.URL.Path == "/internal/v1/cancel-task") && r.URL.RawQuery == "" {
 		s.controlSignal(w, r)
 		return

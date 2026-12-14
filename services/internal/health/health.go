@@ -87,7 +87,7 @@ func RunWithActions(ready Check, quotaHandler, actions http.Handler) {
 	if quotaHandler!=nil || actions!=nil {
 		mux:=http.NewServeMux()
 		if quotaHandler!=nil { mux.Handle("/internal/v1/quota/",telemetry.HTTP(quotaHandler)) }
-		if actions!=nil { mux.Handle("/internal/v1/actions",telemetry.HTTP(actions)); mux.Handle("/internal/v1/heartbeat",telemetry.HTTP(actions)); mux.Handle("/internal/v1/cancel-task",telemetry.HTTP(actions)) }
+		if actions!=nil { mux.Handle("/internal/v1/offline/step",telemetry.HTTP(actions)); mux.Handle("/internal/v1/actions",telemetry.HTTP(actions)); mux.Handle("/internal/v1/heartbeat",telemetry.HTTP(actions)); mux.Handle("/internal/v1/cancel-task",telemetry.HTTP(actions)) }
 		mux.Handle("/",h)
 		h=mux
 	}

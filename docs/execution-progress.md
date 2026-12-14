@@ -2,6 +2,15 @@
 
 ## Current task
 
+T25 offline Worker runtime, branch `feature/T25-offline-worker-runtime`, base `0c8197b655934a4fd3ee8adbb793ce5ab2a46590`. Design: keep PostgreSQL authoritative for run generation and approval. Reuse the Broker's action ID, task idempotency key and existing SQLite lease transaction to checkpoint a HOLD atomically. Keep the Worker on its existing private network. A private control service must fence claims before dispatch and reconcile unknown outcomes. Completion requires a cold Compose browser test with restart, deny, cancel and concurrency. Planner, quality/release, benchmarks and KB remain outside this change.
+
+T25 [PR #39](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/39) targets develop. The implemented offline profile automatically claims a scoped run, persists the task and Broker action binding, and reconciles from PostgreSQL before resuming. On implementation SHA `a5d8de1947f6139ea59ab22d86bf420d16f50170` the [hosted clean Compose test](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49187355328) exercised approve while the Worker was stopped, restart, denied and cancelled cases, receipt and artifact checks, and direct network denial. The [T24 regression](https://github.com/Adhikaxx88/Nusa-AI-Organization/actions/runs/49187355335) passed procurement/restore and the native evaluation jobs. The isolated PostgreSQL race test on the implementation SHA passed a real 30-second lease takeover, rejected the stale holder and recovered the original action after a lost HOLD response.
+
+Review the current-head checks on the PR. Merge requires separate owner authorization. No PostgreSQL migration. Disable the optional Compose overlay to return to the existing worker entry point; retain volumes for reconciliation. T25-M01 and the T24 release gates remain pending. [Run the profile](deployment.md#t25-offline-worker) · [Architecture and boundary](architecture.md#worker-t25).
+
+
+## T24 implementation
+
 T24 integration and release acceptance on feature/T24-final-acceptance. T23 [PR #36](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/36) merged at 1a4b61ba68701cdda076391d755654d825162700 after seven jobs passed on 7aee833146983514d137b85b9a92e7e262b07eae in runs 49107445170 and 49107445150. Merge tree matched. Live experimental trials remain zero.
 
 [PR #37](https://github.com/Adhikaxx88/Nusa-AI-Organization/pull/37) links the actual purchase to a persistent worker checkpoint, public approval, audit and browser evidence. The isolated local run recorded zero effects before approval and verified exactly one order and receipt after replay. The restore drill independently validated the source tree, order, receipt and artifact checksum in clean destinations. Hosted browser gates and the protected merge must be verified on the final PR head. Main release remains blocked by manual acceptance and live benchmark requirements. For the release inventory see [testing](testing.md), [experiment coverage](evaluation.md), [runbook](deployment.md) and [manual checks](manual-verification.md).
