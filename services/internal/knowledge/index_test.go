@@ -96,6 +96,18 @@ func TestScopedIndexLifecycle(t *testing.T) {
 	if out, err = s.Execute(ctx, snap, "kb.search", `{"query":"chair","limit":1}`); err != nil || !strings.Contains(out, string(doc)) || calls.Load() != before {
 		t.Fatal("local rollback failed")
 	}
+	// Move only this disposable scope to the quota boundary.
+	if _, err = db.ExecContext(ctx, `UPDATE public.kb_embedding_usage SET requests=99
+		WHERE tenant_id=$1 AND project_id=$2 AND resource=$3 AND utc_day=(clock_timestamp() AT TIME ZONE 'UTC')::date`, tenant, project, resource); err != nil {
+		t.Fatal(err)
+	}
+	callsBeforeQuota := calls.Load()
+	if _, err = s.remoteEmbedding(ctx, "final permitted query"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.remoteEmbedding(ctx, "over quota"); err == nil || calls.Load() != callsBeforeQuota+1 {
+		t.Fatal("provider called past quota or valid request refused")
+	}
 	if _, err = s.Execute(ctx, snap, "kb.delete", fmt.Sprintf(`{"document_id":%q,"expected_version":%d}`, doc, version)); err != nil {
 		t.Fatal(err)
 	}
