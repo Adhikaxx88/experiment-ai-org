@@ -1,5 +1,8 @@
 """Offline model double with the production planner, checkpoint and protected dispatch."""
 import json
+import os
+import sqlite3
+from contextlib import closing
 import sys
 from pathlib import Path
 from uuid import UUID
@@ -32,6 +35,12 @@ def main(data):
     bound = BoundAction(data["address"],data["headers"],action)
     assert run_wave(checkpoint,run,lambda lease:bound,1)==1
     assert checkpoint.events(run)[-1][2] == ("WAITING_APPROVAL" if data["phase"]=="plan" else "SUCCEEDED")
+
+    folder = os.environ.get("NUSA_T24_BACKUP_INPUT")
+    if folder and data["phase"] == "resume":
+        with closing(sqlite3.connect(checkpoint.path)) as source, closing(
+                sqlite3.connect(Path(folder)/"scheduler.sqlite")) as backup:
+            source.backup(backup)
 
 
 if __name__ == "__main__":
