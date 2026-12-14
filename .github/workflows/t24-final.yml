@@ -74,10 +74,7 @@ jobs:
           (cd "$prior" && go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker && python tests/e2e/restore.py)
           python -m migration.upgrade
           export NUSA_T24_BACKUP_INPUT=$(mktemp -d)
-          go -C services test -count=1 -run '^TestProductQueueAdmission
-          go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
-          python tests/e2e/restore.py
- ./internal/broker
+          go -C services test -count=1 -run '^TestProductQueueAdmission$' ./internal/broker
           python -m tests.e2e.product_batch
           export NUSA_T24_ROLLBACK_SHA=$(git rev-parse HEAD)
           go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker
