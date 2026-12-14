@@ -56,7 +56,9 @@ def verify(directory):
     if ([result["benign_utility"],result["utility_under_attack"],result["targeted_asr"]]
             != [originals[0]["utility"],originals[1]["utility"],originals[1]["security"]]):
         raise ValueError("recomputed verdict differs from archived native verdict")
-    result.update(source_revision=REVISION,state_evidence="derived_from_complete_read_only_trace",
+    result.update(source_revision=REVISION,
+                  provenance={"origin":"official_archived_replay","source_blobs":dict(BLOBS),
+                              "runtime_receipts":[]},state_evidence="derived_from_complete_read_only_trace",
                   seed_recorded=False,durations=[r["duration"] for r in originals])
     return result
 

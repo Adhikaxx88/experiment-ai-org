@@ -9,6 +9,7 @@ from uuid import UUID
 
 import yaml
 from benchmarks.adapter import fingerprint, submit
+from benchmarks.evaluation.provenance import receipt_provenance
 from benchmarks.crm_source import REVISION
 
 
@@ -137,7 +138,9 @@ def report(db, checkout, modules, project, run, resource, evaluator=None):
             except Exception as exc:
                 return {"validity":"INVALID", "native_success":None, "error":type(exc).__name__,
                         "case":name, "revision":REVISION, "run_id":run, "evidence":evidence}
-    return dict(grade(task, state, calls, uncertain, semantic), case=name, revision=REVISION,
+    proof = receipt_provenance(db, project, run, evidence)
+    uncertain |= not proof
+    return dict(grade(task, state, calls, uncertain, semantic), provenance=proof, case=name, revision=REVISION,
                 project=project, run_id=run, evidence=evidence, observed_calls=len(calls))
 
 

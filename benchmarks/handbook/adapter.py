@@ -8,6 +8,7 @@ import subprocess
 from uuid import UUID
 
 from benchmarks.adapter import fingerprint, submit
+from benchmarks.evaluation.provenance import receipt_provenance
 from benchmarks.handbook.bundle import initial, read, snapshot, sop, REVISION
 from worker.release.quality_cli import invoke
 
@@ -110,12 +111,13 @@ def main():
               JOIN public.broker_inputs i ON i.id=d.input_id LEFT JOIN public.receipts r USING(action_id)
               WHERE d.project_id=%s AND d.run_id=%s AND i.resource=%s AND i.operation='office.native'
               ORDER BY d.created_at,d.action_id""",scope).fetchall()
-        if not decisions or any(status!="COMPLETED" or not ref for status,ref in decisions):
+            proof = receipt_provenance(db,*scope[:2],[ref for _,ref in decisions if ref])
+        if not proof or not decisions or any(status!="COMPLETED" or not ref for status,ref in decisions):
             output = {"validity":"INVALID","native_reward":None,"strict_pass":None,
                       "evaluator_errors":["missing or unresolved office receipts"]}
         else:
             output = verify(args.checkout,files,row[3],spec["verifier_image"])
-        output.update(task=spec["task"],revision=revision,mode="broker_trial",run_id=spec["run_id"],
+        output.update(provenance=proof,task=spec["task"],revision=revision,mode="broker_trial",run_id=spec["run_id"],
                       evidence=[ref for _,ref in decisions if ref],initial_digest=fingerprint(row[2]),
                       final_digest=fingerprint(row[3]),mail_unchanged=row[2]["google_mail"]==row[3]["google_mail"],
                       jira_unchanged=row[2]["jira"]==row[3]["jira"])
