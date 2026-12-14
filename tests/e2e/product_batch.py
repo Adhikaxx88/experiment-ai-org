@@ -1,4 +1,10 @@
 """Run after TestProductQueueAdmission against the same disposable database."""
+from hashlib import sha256
+import secrets
+import socket
+import time
+from urllib.error import HTTPError
+from urllib.request import Request,urlopen
 import json
 import os
 from pathlib import Path
@@ -6,7 +12,54 @@ import subprocess
 import tempfile
 
 import psycopg
-from worker.release.product_batch import prepare
+from worker.release.product_batch import prepare, promote
+
+
+def decide(folder, project, run, decision):
+    key = secrets.token_hex(32)
+    grants = json.dumps([dict(project=str(project),actor="owner",role="approver",
+                             sha256=sha256(key.encode()).hexdigest())])
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port = sock.getsockname()[1]
+    binary = folder / "product-api"
+    subprocess.run(["go","build","-buildvcs=false","-o",str(binary),"./cmd/api"],cwd="services",check=True)
+    (folder/"evidence").mkdir(mode=0o700)
+    env = dict(os.environ,PORT=str(port),NUSA_API_GRANTS=grants,NUSA_ARTIFACT_DIR=str(folder/"evidence"))
+    proc = subprocess.Popen([binary,"loopback"],env=env)
+    try:
+        origin = f"http://127.0.0.1:{port}"
+        for _ in range(80):
+            try:
+                with urlopen(origin+"/ready",timeout=1): break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise RuntimeError("API readiness failed")
+        with urlopen(Request(origin+"/api/v1/session",method="POST",
+                             headers={"Authorization":"Bearer "+key}),timeout=5) as response:
+            token = json.load(response)["token"]
+        path = origin+f"/api/v1/runs/{run}/product-batch"
+        headers = {"Authorization":"Bearer "+token}
+        with urlopen(Request(path,headers=headers),timeout=5) as response:
+            tag = response.headers["ETag"]
+            assert json.load(response)["target"] == "refs/heads/simulated-target"
+        def post(binding):
+            req = Request(path,data=json.dumps({"decision":decision}).encode(),
+                          headers={**headers,"If-Match":binding,"Content-Type":"application/json"})
+            with urlopen(req,timeout=5) as response:
+                return json.load(response)
+        try:
+            post('"wrong"')
+        except HTTPError as err:
+            assert err.code == 409
+        else:
+            raise AssertionError("changed binding accepted")
+        assert post(tag)["decision"] == decision
+        return tag.strip('"')
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
 
 
 def verify():
@@ -48,8 +101,29 @@ def verify():
         assert git("rev-parse","refs/heads/simulated-target") == base
         assert "total_cents" in json.loads(git("show",tested+":artifacts/product.result.json"))
         db.commit()
-        with psycopg.connect("") as restarted:
+        mode = os.environ.get("NUSA_BATCH_TEST","approved")
+        decision = "DENIED" if mode == "denied" else "APPROVED"
+        binding = decide(root,project,run,decision)
+        with psycopg.connect("",autocommit=True) as restarted:
             assert prepare(restarted,root,tenant,project,run) == (verdict,tested)
+            if mode == "denied":
+                try:
+                    promote(restarted,root,tenant,project,run)
+                except PermissionError:
+                    assert git("rev-parse","refs/heads/simulated-target") == base
+                    return
+                raise AssertionError("denied batch promoted")
+            if mode == "stale":
+                git("update-ref","refs/heads/simulated-target",conflicting,base)
+                assert promote(restarted,root,tenant,project,run) == "STALE"
+                assert git("rev-parse","refs/heads/simulated-target") == conflicting
+                return
+            assert promote(restarted,root,tenant,project,run) == "PROMOTED"
+            assert git("rev-parse","refs/heads/simulated-target") == tested
+            # Simulate loss of the DB acknowledgement after the atomic Git transaction.
+            restarted.execute("UPDATE public.product_merge_promotions SET state='STARTED' WHERE binding=%s",(binding,))
+            assert promote(restarted,root,tenant,project,run) == "PROMOTED"
+            assert git("rev-parse","refs/nusa/promoted/"+binding) == tested
 
 
 if __name__ == "__main__":

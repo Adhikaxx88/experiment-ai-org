@@ -24,6 +24,22 @@ def upgrade():
             exclusions jsonb NOT NULL, PRIMARY KEY(project_id,run_id),
             FOREIGN KEY(tenant_id,project_id) REFERENCES public.iam_projects(tenant_id,project_id)
         );
+        CREATE VIEW public.product_merge_bindings AS
+            SELECT b.*,encode(sha256(convert_to(jsonb_build_array(tenant_id,project_id,run_id,
+                 base_sha,tested_sha,members,'refs/heads/simulated-target')::text,'UTF8')),'hex') AS binding
+            FROM public.product_merge_batches b WHERE verdict='VERIFIED';
+        CREATE TABLE public.product_merge_decisions (
+            project_id uuid NOT NULL, run_id uuid NOT NULL, binding text NOT NULL,
+            actor text NOT NULL, decision text NOT NULL CHECK(decision IN ('APPROVED','DENIED')),
+            expires_at timestamptz NOT NULL, PRIMARY KEY(project_id,run_id),
+            FOREIGN KEY(project_id,run_id) REFERENCES public.product_merge_batches
+        );
+        CREATE TABLE public.product_merge_promotions (
+            project_id uuid NOT NULL, run_id uuid NOT NULL, binding text NOT NULL,
+            state text NOT NULL CHECK(state IN ('STARTED','PROMOTED','NEEDS_REVIEW','STALE')),
+            PRIMARY KEY(project_id,run_id),
+            FOREIGN KEY(project_id,run_id) REFERENCES public.product_merge_decisions
+        );
         CREATE TABLE public.kb_embedding_profiles (
             tenant_id uuid NOT NULL, project_id uuid NOT NULL, resource text NOT NULL,
             fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),

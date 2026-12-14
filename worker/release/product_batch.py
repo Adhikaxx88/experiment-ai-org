@@ -92,13 +92,84 @@ def prepare(connection, root: Path, tenant: UUID, project: UUID, run: UUID):
         return verdict,tested
 
 
+def promote(connection, root: Path, tenant: UUID, project: UUID, run: UUID):
+    """Commit intent before the CAS. An interrupted intent permits only read-back."""
+    if not connection.autocommit:
+        raise ValueError("promotion requires independent committed transactions")
+    repo = root.resolve() / str(tenant) / str(project)
+    if repo.resolve() != repo or not repo.is_dir():
+        raise ValueError("unprovisioned repository")
+    target = "refs/heads/simulated-target"
+    scope = (tenant, project, run)
+    def git(*args, data=None):
+        return subprocess.run(["git","-c","core.hooksPath=/dev/null","--git-dir",str(repo),*args],
+                              input=data, capture_output=True, timeout=10,
+                              env={"PATH":os.defpath,"GIT_NO_REPLACE_OBJECTS":"1",
+                                   "GIT_CONFIG_NOSYSTEM":"1","GIT_CONFIG_GLOBAL":"/dev/null"})
+    if git("rev-parse","--is-bare-repository").stdout.strip() != b"true":
+        raise ValueError("expected a bare product repository")
+    def authorize():
+        connection.execute("LOCK TABLE public.broker_revocations IN SHARE MODE")
+        row = connection.execute("""
+            SELECT b.base_sha,b.tested_sha,b.binding
+            FROM public.product_merge_bindings b JOIN public.product_merge_decisions d
+              USING(project_id,run_id,binding)
+            JOIN public.iam_humans h ON h.project_id=b.project_id AND h.actor=d.actor
+            JOIN public.identities i ON i.project_id=h.project_id AND i.actor=h.actor
+            WHERE b.tenant_id=%s AND b.project_id=%s AND b.run_id=%s
+              AND d.decision='APPROVED' AND d.expires_at>clock_timestamp()
+              AND h.role='approver' AND h.active AND i.active
+              AND NOT EXISTS(SELECT FROM jsonb_array_elements(b.members) AS m
+                JOIN public.quality_releases r ON r.action_id=(m->>'release')::uuid
+                JOIN public.quality_verdicts v ON v.action_id=r.verification
+                JOIN public.broker_revocations revoked ON revoked.action_id IN(r.action_id,v.action_id,v.candidate))
+            FOR SHARE OF d,h,i""",scope).fetchone()
+        if not row:
+            raise PermissionError("active approval for this exact verified batch is required")
+        return row
+
+    with connection.transaction():
+        base,tested,binding = authorize()
+        created = connection.execute("""INSERT INTO public.product_merge_promotions
+            (project_id,run_id,binding,state) VALUES(%s,%s,%s,'STARTED')
+            ON CONFLICT DO NOTHING RETURNING state""",(project,run,binding)).fetchone()
+    with connection.transaction():
+        state,prior = connection.execute("""SELECT state,binding FROM public.product_merge_promotions
+            WHERE project_id=%s AND run_id=%s FOR UPDATE""",(project,run)).fetchone()
+        if prior != binding:
+            raise PermissionError("changed promotion binding")
+        if state != "STARTED":
+            return state
+        if authorize() != (base,tested,binding):
+            raise PermissionError("changed batch")
+        marker = "refs/nusa/promoted/"+binding
+        seen = git("rev-parse","--verify",marker)
+        current = git("rev-parse","--verify",target).stdout.strip().decode()
+        if seen.returncode == 0 and seen.stdout.strip().decode() == tested and current == tested:
+            state = "PROMOTED"
+        elif not created or seen.returncode == 0:
+            state = "NEEDS_REVIEW"
+        elif current != base:
+            state = "STALE"
+        elif git("merge-base","--is-ancestor",base,tested).returncode != 0:
+            state = "NEEDS_REVIEW"
+        else:
+            commands = f"start\nupdate {target} {tested} {base}\ncreate {marker} {tested}\nprepare\ncommit\n"
+            state = "PROMOTED" if git("update-ref","--stdin",data=commands.encode()).returncode == 0 else "NEEDS_REVIEW"
+        connection.execute("""UPDATE public.product_merge_promotions SET state=%s
+            WHERE project_id=%s AND run_id=%s""",(state,project,run))
+        return state
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("tenant","project","run"):
         parser.add_argument(field,type=UUID)
+    parser.add_argument("--promote",action="store_true")
     scope = parser.parse_args()
-    with psycopg.connect("") as connection:
-        print(prepare(connection,Path(os.environ["NUSA_PRODUCT_REPOSITORIES"]),
+    with psycopg.connect("",autocommit=True) as connection:
+        operation = promote if scope.promote else prepare
+        print(operation(connection,Path(os.environ["NUSA_PRODUCT_REPOSITORIES"]),
                       scope.tenant,scope.project,scope.run))
 
 
