@@ -21,8 +21,8 @@ def run_case(binding: dict, checkpoint: Checkpoint, address: str):
         return {**entry["versions"], "Nusa-Grant": entry["grant"],
                 "Authorization": "Bearer " + os.environ[entry["assertion_env"]]}
 
-    def propose(run_id):
-        entry = binding["planning"]
+    def propose(run_id, slot="planning"):
+        entry = binding[slot]
         action = entry["action"]
         if action["run_id"] != str(run_id):
             raise ValueError("planner action belongs to another run")
@@ -31,7 +31,15 @@ def run_case(binding: dict, checkpoint: Checkpoint, address: str):
             return submit_model_action(address, auth_headers, action)
 
     if not checkpoint.installed(run):
-        state = compile_planner(propose).invoke({
+        repair = None
+        if "planning_repair" in binding:
+            first = binding["planning"]["action"]
+            second = binding["planning_repair"]["action"]
+            if first["idempotency_key"] == second["idempotency_key"]:
+                raise ValueError("repair requires a distinct bound action")
+            def repair(run_id):
+                return propose(run_id, "planning_repair")
+        state = compile_planner(propose, repair).invoke({
             "run_id": str(run), "agents": [a.model_dump(mode="json") for a in agents]})
         plan = Plan.model_validate({"tasks": [a["task"] for a in state["assignments"]]})
         checkpoint.install(run, plan, agents, capacity)

@@ -43,3 +43,21 @@ class TaskPlanTests(unittest.TestCase):
         ]})
         self.assertEqual(calls, [run])
         self.assertEqual([row["task"]["key"] for row in result["assignments"]], ["acoustic", "analysis"])
+
+    def test_one_repair_only_after_completed_invalid_proposal(self):
+        from worker.orchestrator.planner import compile_planner, PlanningBlocked
+
+        run = uuid4()
+        state = {"run_id": str(run), "agents": [
+            {"actor": "specialist", "model_alias": "small", "capabilities": ["metrology"]}]}
+        calls = []
+        def repair(run_id):
+            calls.append(run_id)
+            return Plan(tasks=(self.task("measure"),)).model_dump_json()
+        result = compile_planner(lambda _: "{}", repair).invoke(state)
+        self.assertEqual(result["assignments"][0]["task"]["key"], "measure")
+        def denied(_):
+            raise PlanningBlocked("denied")
+        with self.assertRaises(PlanningBlocked):
+            compile_planner(denied, repair).invoke(state)
+        self.assertEqual(calls, [run])
