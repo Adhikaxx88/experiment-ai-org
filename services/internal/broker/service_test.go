@@ -172,7 +172,7 @@ func setupCase(t *testing.T, amount int64, operation string, intake func(*sql.DB
 			ops = []string{"crm.execute_transfer"}
 		}
 		if qualityCase {
-			ops = []string{"quality.verify", "quality.release"}
+			ops = []string{"quality.verify", "quality.release", "message.send", "message.ack"}
 		}
 		if kbCase {
 			ops = []string{"kb.get", "kb.search", "kb.delete", "kb.rag"}
