@@ -1,30 +1,19 @@
 [project]
-name = "nusa-agent"
+name = "nusa-jmis-harness"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "alembic",
-    "deepagents",
-    "fastapi",
-    "langchain-openai",
-    "langgraph-checkpoint-postgres",
-    "psycopg[binary,pool]",
-    "pydantic",
-    "sqlalchemy[asyncio]>=2,<3",
-    "uvicorn",
+    "langchain==1.6.0",
+    "langchain-openai==1.8.8",
+    "langgraph==1.3.2",
+    "langgraph-checkpoint-sqlite==3.2.0",
+    "PyYAML>=6,<7",
+    "jsonschema>=4,<5",
 ]
 
-[tool.uv.sources]
-deepagents = { git = "https://github.com/Adhikaxx88/deepagents.git", rev = "65d33b2c114d0edd34ed48235e8be6654e691739", subdirectory = "libs/deepagents" }
-
-# The wheel is for the current FastAPI application only. Migrations are a
-# separate Compose job, worker fixtures and the CLI bridge stay out of it.
-[tool.setuptools]
-packages = ["backend"]
-
-# Install only the database tooling for the one-shot migration container.
 [dependency-groups]
-migration = ["alembic", "psycopg[binary]", "sqlalchemy>=2,<3"]
+dev = ["pytest>=8,<10"]
 
-[tool.setuptools.package-data]
-backend = ["schema_ready.sql"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

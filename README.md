@@ -1,65 +1,50 @@
-# Nusa AI Organization
+# Nusa AI Organization · T27 JMIS
 
-Nusa mengoordinasikan pekerjaan beberapa agent dan menyimpan bukti yang menghubungkan permintaan, izin, eksekusi dan hasil. **T04 menyediakan [API Go lokal](docs/api-contracts.md) untuk Case, Run, approval dan SSE dengan [audit persisten](docs/database.md#audit-t03).** Akses memerlukan grant lokal. Lihat [OpenAPI](contracts/openapi.yaml) dan [uji penerimaan](docs/testing.md#penerimaan-t04). Buka [workspace T05](docs/configuration.md#workspace-t05) di halaman utama untuk mengirim case, mengikuti task dan meninjau approval. Demo lokal terpisah di `/preview`. Belum ada eksekusi model, tool bisnis atau benchmark dari stack ini.
+The repository root implements the JMIS v0.3 research harness. No containers, Go API, React UI,
+Postgres, Codex CLI, KB, embeddings, or previous benchmark adapters are used. GitHub Actions
+workflows for the old stack are not part of this tree. Legacy code and CI remain retrievable at
+[the T26 revision](https://github.com/Adhikaxx88/Nusa-AI-Organization/tree/c9fa6897d879396a2fbdeacbaf3c51f2536f2ef5).
 
-## Arsitektur T01
+Read the [T27 status and pilot gates](docs/t27-jmis-experiment.md).
 
-```mermaid
-flowchart TD
-    Browser["Browser"] --> Web["Web · React dan Nginx"]
-    Browser --> API["API · Go"]
-    Web -->|/api/| API
-    API -->|State dan audit| DB[("PostgreSQL dan pgvector")]
-    API -->|Bukti privat| Storage[("Volume evidence_private")]
-    Migration["Job migrasi"] --> DB
-    Worker["Worker · Python"] -->|Readiness| Broker["Broker · Go"]
-    Broker --> Gateway["Subscription Gateway · Go"]
-    Broker --> Runner["Sandbox Runner · Go"]
-```
+## Offline smoke (W04)
 
-Lihat [referensi konfigurasi](docs/configuration.md) untuk alamat, port, jaringan, volume, secret dan health check tujuh layanan serta job migrasi. [Arsitektur target](docs/architecture.md) menjelaskan integrasi tahap berikutnya.
-
-## Mulai dari checkout baru
-
-Siapkan Git, Python 3.10+ untuk skrip setup dan Docker Desktop dengan Linux containers atau Docker Engine dengan Compose v2. Pastikan daemon aktif dan registry image, modul Go, npm serta PyPI dapat diakses saat build. Perintah dijalankan di root checkout. Pada Windows dengan Python 3.13, ganti `python` dengan `py -3.13`. Runtime worker dalam image tetap Python 3.12.
-
-**Uji penerimaan dari checkout bersih.** Perintah ini tidak memerlukan file `.env`. Jalankan [uji penerimaan T01](docs/testing.md#penerimaan-t01) dan simpan hasilnya bersama SHA kandidat. Lihat [hasil dan tes manual yang tersisa](docs/manual-verification.md).
+From the root of a checkout of this branch:
 
 ```sh
-git rev-parse HEAD
-python scripts/check_t01.py
+uv sync --locked
+uv run --locked python -m harness.validate task_set/W04
+uv run --locked pytest -q
+uv run --locked python -m harness.run --workflow W04 --setup gate_all --rep 1 --k 3 --human-cost 5 --run-dir runs/w04-gate-all --offline --plant
 ```
 
-## Menjalankan stack
+W04 here is a **synthetic reconstruction** of the published viewer, not the reviewed Task_Set.
+It preserves the two goods receipts, an omitted receipt in step 3, the discount, and the approve/hold
+contrast. Internal schemas, source records and grading rules are illustrative. Fixture results are
+not research evidence. No payment service or actual payment is involved.
 
-Jalankan `python scripts/init_env.py` satu kali. Baca [inisialisasi dan secret](docs/configuration.md#inisialisasi-dan-secret) untuk volume lama. Pilih satu mode dari root repo.
+## Decisions and scope
 
-| Mode | Command | Kegunaan |
-| --- | --- | --- |
-| Default berorientasi produksi | `python scripts/check_t01.py --start` | Menjalankan image hasil build |
-| Development | `python scripts/check_t01.py --dev --start` | Mengembangkan React, Go dan Python dengan reload otomatis |
+- Six conditions share the same engine. Gate-dependent ties use authored topological order;
+  W04 gates S1/S2, not S3.
+- Draft interpretation: k is a shared **total** attempt ceiling per step. Failed validation retries
+  on the same worker; a panel rejection escalates where supported. Gate end uses one panel,
+  then redoes the earliest flagged step and its transitive dependents with the remaining attempts.
+  These choices must be confirmed and frozen during the pilot.
+- The scorer sees hidden rules and the exception oracle. Workers get their allowed records and
+  accepted dependency outputs. An exception releases the substituted output only to steps that
+  depend on it, as prescribed by the study; never sends the answer key as a tool or prompt.
+- LangGraph uses a SQLite checkpointer. A separate SQLite journal records each completed call and refuses automatic replay after an ambiguous dispatch.
+  Use a private run directory and keep transcripts and outputs out of Git. JSONL is an offline
+  export of the evidence; rerunning the same manifest reuses completed calls.
 
-Buka URL yang dicetak skrip. Lihat [perbedaan konfigurasi](docs/configuration.md#mode-default-dan-development) dan [cara melihat log, menghentikan atau mengganti mode](docs/deployment.md#startup-dan-diagnosis). Mode default masih memerlukan verifikasi rilis sebelum digunakan untuk produksi.
+## Before a 1:1 pilot
 
-## Pengujian dan pengembangan
-
-```sh
-python scripts/check_t01.py --static
-python -B tests/baseline.py
-python -B -m unittest tests.test_foundation
-python scripts/verify_docs.py
-```
-
-Mode statis memerlukan Compose tanpa daemon. Untuk pengembangan lokal gunakan Go 1.26, Node 24 dan uv. Jalankan `go -C services test ./...`, `npm --prefix frontend ci`, `npm --prefix frontend test` dan `npm --prefix frontend run build`. Backend FastAPI tetap tersedia untuk kompatibilitas. Instalasi penuhnya memakai `uv sync --locked --no-dev` serta akses ke revisi Git Deep Agents yang dipatok. Job migrasi hanya memasang grup `migration`. Lihat [matriks tes](docs/testing.md).
-
-[Codex HTTP Bridge](docs/subscription-gateway.md#codex-http-bridge) tetap terpisah dan opsional. Tes offline memakai CLI palsu. [Empat benchmark](docs/benchmark.md) mengikuti T18–T21.
-
-## Berkontribusi
-
-Baca [AGENTS.md](AGENTS.md) serta [roadmap](docs/roadmap.md). Gunakan satu worktree dan branch `feature/Txx-...` dari `develop` per task. Sertakan hasil tes dan rollback dalam PR ke `develop`. Rilis ke `main` memerlukan review dan persetujuan owner.
-
-**[Indeks dokumentasi](docs/README.md)** · [Struktur folder](docs/folder-structure.md) · [Panduan pengembangan](docs/development-guide.md) · [Migrasi T00](docs/migration.md)
-
-### T06 — kandidat integrasi
-
-Follow-up T06 memasang satu HTTP gateway Go privat port 1589 dengan CLI Codex resmi terpin, auth service, journal replay, structured output dan client internal. Default tanpa credential dan tanpa provider access. [Setup opt-in dan batas](docs/subscription-gateway.md), [kontrak](docs/api-contracts.md#draft-kontrak-internal-t06) dan [checklist](docs/manual-verification.md). Jalankan `python scripts/check_t06.py` dengan Docker lokal untuk fake CLI acceptance tanpa network; full regression dan live smoke belum dibuktikan pada kandidat follow-up. Tidak ada live call atau perubahan release.
+Import the authored W01–W05 Task_Set (including original check definitions, records and oracle),
+review/freeze it and replace the smoke fixture. Pin exact OpenRouter models, serving hosts and settings;
+verify reliable telemetry and structured responses and enforce the study's credit/cost cap before any
+live run. The CLI blocks all live runs until a study budget guard is verified. The OpenRouter adapter is exercised with an in-memory mock only. No real keys are loaded during offline tests.
+The LangChain adapter and LangGraph live entry point use the committed uv lock and still need provider contract tests
+and an explicitly authorized live pilot. Remaining work: production-grade budget enforcement,
+partial/error call accounting, per-call normalized JSONL audit, verifier comparison, confirmatory dataset, and preregistered R
+analysis and calibrated H4 simulation. This first PR is not a claim of full 1:1 acceptance.

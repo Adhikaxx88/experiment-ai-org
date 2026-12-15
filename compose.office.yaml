@@ -1,4 +1,0 @@
-services:
-  broker:
-    build:
-      target: office-broker

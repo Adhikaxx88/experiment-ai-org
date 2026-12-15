@@ -1,0 +1,1 @@
+Complete this step as a clerk. Follow only numbered rules; use only supplied inputs. Do not guess. Check drafts with the validation tool if helpful. Return the step output.

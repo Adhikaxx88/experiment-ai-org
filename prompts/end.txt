@@ -1,0 +1,1 @@
+Review every step independently against its stated rules. Reject if any rule fails. Name the earliest flagged step and list unmet rule IDs. Unstated concerns do not decide the verdict.

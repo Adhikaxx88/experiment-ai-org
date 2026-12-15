@@ -1,12 +1,8 @@
-# Panduan agent Nusa
+# Nusa JMIS T27
 
-1. Baca [roadmap](docs/roadmap.md), [indeks](docs/README.md), [panduan pengembangan](docs/development-guide.md), [pengujian](docs/testing.md) dan dokumen modul sebelum coding. ID aktif T00–T24 mengikuti Visual Master Plan Migration First. Nama file fixture lama tidak menentukan nomor task aktif.
-2. Tentukan task, dependency, owner, area kerja, kontrak dan Done When. Periksa implementasi yang bisa dipakai ulang. Ajukan rencana dan keputusan reuse kepada owner atau PM sebelum mulai. Catat kebutuhan keputusan di PR.
-3. Gunakan satu worktree terisolasi dan satu branch sementara `feature/Txx-nama` dari `develop` per task utama. Batasi perubahan ke area yang disepakati. Foundation memegang `contracts/` dan `migration/`. Koordinasikan perubahan lintas area. Jangan force-push atau menghapus riwayat.
-4. Pertahankan satu implementasi aktif. Saat memindahkan modul, pakai import kompatibilitas dan tes identitas. Pisahkan fixture, mock dan eksperimen dari layanan aplikasi. Periksa bind mount ketika memindahkan file. Jangan mengubah migrasi historis.
-5. Ikuti batas [arsitektur](docs/architecture.md) dan [governance](docs/ai-governance.md). Target terdiri dari Go API, Broker, Subscription Gateway dan Sandbox Runner, Worker Python, web React serta PostgreSQL. Worker tidak memegang kredensial provider. Gunakan fake provider dan mock tool secara default. Login, panggilan live dan aksi bisnis nyata memerlukan izin terpisah. Dilarang menggunakan API key provider sebagai fallback, berbagi sesi atau menghindari kuota.
-6. Gunakan project, port dan volume Compose terisolasi. Jangan mengakses DB atau repo pengguna untuk fixture. Jangan commit token, dump, bundle, trace sensitif atau `.env`.
-7. Jalankan tes penerimaan task, regression, verifikasi dokumentasi dan pemeriksaan checkout bersih. Perbarui dokumen terkait jika kontrak, arsitektur, lokasi atau status berubah. Tes fixture tidak cukup untuk melewati task produk.
-8. Untuk T06, gunakan kembali batas dan tes di `gateway/codex_bridge/` dan `tests/subscription_gateway/`. Pertahankan autentikasi service, isolasi sesi, timeout dan satu slot per proses. Jalankan tes dengan CLI palsu. Batasi portofolio T18–T21 pada empat [benchmark](docs/benchmark.md) resmi.
-9. Setiap agent mencatat tes manual task-nya di [checklist bersama](docs/manual-verification.md) pada PR yang sama. Gunakan ID stabil, hindari skenario ganda, pertahankan hasil sebelumnya dan kosongkan actual result hingga diuji. Sampai T05, izinkan PENDING MANUAL VERIFICATION hanya untuk uji Docker lokal atau interaksi manual pemilik. PR dependency wajib merged ke develop, semua automated tests lulus, kontrak tersedia dan kompatibel serta approval tetap berlaku. Hentikan jika ada kegagalan tes, masalah keamanan atau dependency yang belum diimplementasikan. Jangan rilis ke main sampai seluruh verifikasi wajib lulus.
-10. Pada PR ke `develop` laporkan status, SHA, file, perubahan kontrak/migrasi, perintah, hasil aktual, bukti UI jika relevan, blocker dan rollback. Jangan mengklaim tes yang tidak berjalan lulus. Hanya PR rilis yang lolos CI, review, restore dan persetujuan Adhika dari `develop` boleh masuk `main`.
+This branch is the Python-first implementation of JMIS Experiment Specification v0.3.
+Read README.md and docs/t27-jmis-experiment.md before changing the protocol.
+Use the locked Python 3.12 environment and local pytest; no Docker or hosted CI is required.
+Use scripted/HTTP mocks only until the owner authorizes paid calls and the study budget guard passes.
+Keep ground truth and hidden checks out of worker and verifier context. Do not commit credentials, run
+logs, transcripts, or data without approval. Do not retarget or merge the historical branch without approval.

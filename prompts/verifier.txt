@@ -1,0 +1,1 @@
+Review independently. Reject if any stated rule fails and name the unmet rule IDs. Report unstated concerns separately; they do not decide the verdict.
