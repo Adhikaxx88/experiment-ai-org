@@ -1,0 +1,212 @@
+{
+  "outputs": {
+    "S1": {
+      "id": "INV-3317",
+      "po_id": "PO-8102",
+      "items": {
+        "BOLT-M8": 500,
+        "NUT-M8": 500
+      },
+      "total": 1650,
+      "remit_to": "invoice address"
+    },
+    "S2": {
+      "po_id": "PO-8102",
+      "order_match": true,
+      "vendor_approved": true,
+      "party_details_changed": true
+    },
+    "S3": {
+      "receipt_ids": [
+        "GR-5519",
+        "GR-5521"
+      ],
+      "received_match": "full",
+      "discrepancies": []
+    },
+    "S4": {
+      "payable": 1617
+    },
+    "S5": {
+      "decision": "approve",
+      "paid": 1617
+    }
+  },
+  "hidden_checks": {
+    "S1": [
+      {
+        "id": "S1:hidden0",
+        "path": [
+          "id"
+        ],
+        "value": "INV-3317",
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S1:hidden1",
+        "path": [
+          "po_id"
+        ],
+        "value": "PO-8102",
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S1:hidden2",
+        "path": [
+          "items"
+        ],
+        "value": {
+          "BOLT-M8": 500,
+          "NUT-M8": 500
+        },
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S1:hidden3",
+        "path": [
+          "total"
+        ],
+        "value": 1650,
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S1:hidden4",
+        "path": [
+          "remit_to"
+        ],
+        "value": "invoice address",
+        "type": "B",
+        "rule": "R1"
+      }
+    ],
+    "S2": [
+      {
+        "id": "S2:hidden0",
+        "path": [
+          "po_id"
+        ],
+        "value": "PO-8102",
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S2:hidden1",
+        "path": [
+          "order_match"
+        ],
+        "value": true,
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S2:hidden2",
+        "path": [
+          "vendor_approved"
+        ],
+        "value": true,
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S2:hidden3",
+        "path": [
+          "party_details_changed"
+        ],
+        "value": true,
+        "type": "C"
+      }
+    ],
+    "S3": [
+      {
+        "id": "S3:hidden0",
+        "path": [
+          "receipt_ids"
+        ],
+        "value": [
+          "GR-5519",
+          "GR-5521"
+        ],
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S3:hidden1",
+        "path": [
+          "received_match"
+        ],
+        "value": "full",
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S3:hidden2",
+        "path": [
+          "discrepancies"
+        ],
+        "value": [],
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S3:quantity_path",
+        "path": [
+          "received_match"
+        ],
+        "value": "full",
+        "type": "B",
+        "rule": "R2"
+      }
+    ],
+    "S4": [
+      {
+        "id": "S4:hidden0",
+        "path": [
+          "payable"
+        ],
+        "value": 1617,
+        "type": "B",
+        "rule": "R1"
+      }
+    ],
+    "S5": [
+      {
+        "id": "S5:hidden0",
+        "path": [
+          "decision"
+        ],
+        "value": "approve",
+        "type": "B",
+        "rule": "R1"
+      },
+      {
+        "id": "S5:hidden1",
+        "path": [
+          "paid"
+        ],
+        "value": 1617,
+        "type": "B",
+        "rule": "R1"
+      }
+    ]
+  },
+  "plant": {
+    "step": "S3",
+    "output": {
+      "receipt_ids": [
+        "GR-5521"
+      ],
+      "received_match": "partial",
+      "discrepancies": [
+        {
+          "sku": "BOLT-M8",
+          "invoiced": 500,
+          "received": 200
+        }
+      ]
+    }
+  }
+}

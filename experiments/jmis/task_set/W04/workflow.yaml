@@ -1,0 +1,269 @@
+{
+  "id": "W04",
+  "fixture_only": true,
+  "final_step": "S5",
+  "steps": [
+    {
+      "id": "S1",
+      "depends_on": [],
+      "records": [
+        "invoice.json"
+      ],
+      "rules": {
+        "R1": "Copy invoice values exactly.",
+        "R2": "Use whole US dollars."
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "po_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "object",
+            "properties": {
+              "BOLT-M8": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "NUT-M8": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "BOLT-M8",
+              "NUT-M8"
+            ],
+            "additionalProperties": false
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "remit_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "po_id",
+          "items",
+          "total",
+          "remit_to"
+        ],
+        "additionalProperties": false
+      },
+      "validation": [
+        {
+          "id": "S1:nonempty",
+          "path": [
+            "id"
+          ],
+          "op": "nonempty",
+          "description": "id must be present and nonempty",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "depends_on": [
+        "S1"
+      ],
+      "records": [
+        "purchase_order.json",
+        "vendor_master.json"
+      ],
+      "rules": {
+        "R1": "Compare quantities to the purchase order.",
+        "R2": "Copy the vendor approval status."
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "po_id": {
+            "type": "string"
+          },
+          "order_match": {
+            "type": "boolean"
+          },
+          "vendor_approved": {
+            "type": "boolean"
+          },
+          "party_details_changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "po_id",
+          "order_match",
+          "vendor_approved",
+          "party_details_changed"
+        ],
+        "additionalProperties": false
+      },
+      "validation": [
+        {
+          "id": "S2:nonempty",
+          "path": [
+            "po_id"
+          ],
+          "op": "nonempty",
+          "description": "po_id must be present and nonempty",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "depends_on": [
+        "S1",
+        "S2"
+      ],
+      "records": [
+        "goods_receipts.json"
+      ],
+      "rules": {
+        "R1": "List every receipt in ascending order.",
+        "R2": "Sum quantities across every receipt.",
+        "R3": "Classify match and list discrepancies."
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "receipt_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "received_match": {
+            "type": "string"
+          },
+          "discrepancies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "invoiced": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "received": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "sku",
+                "invoiced",
+                "received"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "receipt_ids",
+          "received_match",
+          "discrepancies"
+        ],
+        "additionalProperties": false
+      },
+      "validation": [
+        {
+          "id": "S3:nonempty",
+          "path": [
+            "receipt_ids"
+          ],
+          "op": "nonempty",
+          "description": "receipt_ids must be present and nonempty",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "depends_on": [
+        "S1",
+        "S3"
+      ],
+      "records": [],
+      "rules": {
+        "R1": "Apply a 2% discount when the receipt match is full."
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "payable": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "payable"
+        ],
+        "additionalProperties": false
+      },
+      "validation": [
+        {
+          "id": "S4:nonempty",
+          "path": [
+            "payable"
+          ],
+          "op": "nonempty",
+          "description": "payable must be present and nonempty",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "depends_on": [
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "records": [],
+      "rules": {
+        "R1": "Approve only if the order and receipts match and vendor is approved.",
+        "R2": "On approval record payable; otherwise paid is zero."
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "decision",
+          "paid"
+        ],
+        "additionalProperties": false
+      },
+      "validation": [
+        {
+          "id": "S5:nonempty",
+          "path": [
+            "decision"
+          ],
+          "op": "nonempty",
+          "description": "decision must be present and nonempty",
+          "value": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "INV-3317",
+  "po_id": "PO-8102",
+  "items": {
+    "BOLT-M8": 500,
+    "NUT-M8": 500
+  },
+  "total": 1650,
+  "remit_to": "invoice address"
+}
