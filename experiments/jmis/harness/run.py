@@ -21,36 +21,31 @@ def main():
     modes = p.add_mutually_exclusive_group(required=True)
     modes.add_argument("--offline", action="store_true")
     modes.add_argument("--live", action="store_true")
-    p.add_argument("--models", type=Path)
     p.add_argument("--tool-limit", type=int, default=2)
     p.add_argument("--plant", action="store_true", help="offline fixture only")
     args = p.parse_args()
     if (args.rep < 1 or args.k < 1 or args.tool_limit < 1 or args.human_cost < 0
-            or not math.isfinite(args.human_cost) or (args.live and (args.plant or not args.models))):
+            or not math.isfinite(args.human_cost) or (args.live and args.plant)):
         p.error("invalid run settings")
     root = resolve(args.task_set, args.workflow)
     wf = load_workflow(root)
     if args.live and wf[0].get("fixture_only", True):
         p.error("fixture/unsigned task set is not eligible for live research")
-    oracle = validate(root, research=args.live)
     if args.live:
-        from .openrouter import OpenRouter
-        profiles = json.loads(args.models.read_text(encoding="utf-8"))
-        agent = OpenRouter(profiles, args.tool_limit)
-    else:
-        from .smoke import W04
-        if wf[0].get("id") != "W04":
-            p.error("offline scripted agent is available only for W04")
-        profiles = None
-        agent = W04(args.plant)
+        p.error("live execution disabled until the study budget guard is verified")
+    oracle = validate(root)
+    from .smoke import W04
+    if wf[0].get("id") != "W04":
+        p.error("offline scripted agent is available only for W04")
+    agent = W04(args.plant)
     manifest = {"workflow": wf[0]["id"], "setup": args.setup, "rep": args.rep,
                 "k_total_draft": args.k, "human_cost": args.human_cost, "tool_limit": args.tool_limit,
                 "workflow_sha256": digest([wf[0], wf[3], oracle]),
-                "models": profiles, "offline": args.offline, "plant": args.plant}
+                "models": None, "offline": args.offline, "plant": args.plant}
     journal = Journal(args.run_dir, manifest)
     engine = Engine(wf, agent, journal, oracle["outputs"].__getitem__, args.setup, args.k, args.human_cost)
     try:
-        result = engine.run() if args.offline else run_graph(engine)
+        result = run_graph(engine)
     finally:
         journal.export()
     with (args.run_dir / "audit.jsonl").open(encoding="utf-8") as stream:

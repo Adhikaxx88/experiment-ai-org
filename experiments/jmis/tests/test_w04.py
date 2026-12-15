@@ -18,6 +18,7 @@ class W04Tests(unittest.TestCase):
                         "--k", "3", "--human-cost", "5", "--run-dir", d, "--offline", "--plant"]
                 result = json.loads(subprocess.check_output(args))
                 audit = Path(d, "audit.jsonl")
+                self.assertTrue(Path(d, "graph.sqlite3").is_file())
                 saved = audit.read_bytes()
                 rows = [json.loads(x) for x in saved.splitlines()]
                 self.assertEqual(expected[setup], result["reliable_without_c"])
@@ -58,6 +59,6 @@ class W04Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = subprocess.run([sys.executable, "-m", "harness.run", "--workflow", "W04",
                                 "--setup", "gate_all", "--k", "3", "--human-cost", "5", "--run-dir", d,
-                                "--live", "--models", "nonexistent.json"], capture_output=True, text=True)
+                                "--live"], capture_output=True, text=True)
             self.assertNotEqual(0, p.returncode)
             self.assertIn("not eligible for live research", p.stderr)

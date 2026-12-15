@@ -53,6 +53,14 @@ class Journal:
                 return body["output"]
         # Keep pending if this call raises or the process dies. Never blind retry.
         output, usage = agent.call(role, payload, **kwargs)
+        for idx, row in enumerate(usage):
+            private = row.pop("transcript", None)
+            if private is not None:
+                path = self.directory / f"transcript-{digest([key, idx])[:24]}.json"
+                fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as out:
+                    out.write(canonical(private) + "\\n")
+                row["transcript_path"] = path.name
         body = {"request_hash": identity, "role": role, "started_at": stamp,
                 "ended_at": datetime.now(timezone.utc).isoformat(), "output": output, "calls": usage}
         with self.connect() as db:

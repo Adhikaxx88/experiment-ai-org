@@ -5,12 +5,13 @@ call Codex CLI or import the four original benchmark adapters.
 
 ## Offline smoke (W04)
 
-From this directory, with Python 3.12, PyYAML and jsonschema installed:
+From this directory:
 
 ```sh
-python -m harness.validate task_set/W04
-python -m unittest discover -s tests -v
-python -m harness.run --workflow W04 --setup gate_all --rep 1 --k 3 --human-cost 5 --run-dir runs/w04-gate-all --offline --plant
+uv sync --locked
+uv run --locked python -m harness.validate task_set/W04
+uv run --locked pytest -q
+uv run --locked python -m harness.run --workflow W04 --setup gate_all --rep 1 --k 3 --human-cost 5 --run-dir runs/w04-gate-all --offline --plant
 ```
 
 W04 here is a **synthetic reconstruction** of the published viewer, not the reviewed Task_Set.
@@ -29,7 +30,7 @@ not research evidence. No payment service or actual payment is involved.
 - The scorer sees hidden rules and the exception oracle. Workers get their allowed records and
   accepted dependency outputs. An exception releases the substituted output only to steps that
   depend on it, as prescribed by the study; never sends the answer key as a tool or prompt.
-- SQLite journals each completed call and refuses automatic replay after an ambiguous dispatch.
+- LangGraph uses a SQLite checkpointer. A separate SQLite journal records each completed call and refuses automatic replay after an ambiguous dispatch.
   Use a private run directory and keep transcripts and outputs out of Git. JSONL is an offline
   export of the evidence; rerunning the same manifest reuses completed calls.
 
@@ -38,8 +39,8 @@ not research evidence. No payment service or actual payment is involved.
 Import the authored W01–W05 Task_Set (including original check definitions, records and oracle),
 review/freeze it and replace the smoke fixture. Pin exact OpenRouter models, serving hosts and settings;
 verify reliable telemetry and structured responses and enforce the study's credit/cost cap before any
-live run. The bundled fixture is explicitly blocked from live mode. No keys are loaded during offline tests.
-The LangChain adapter and LangGraph live entry point need a dependency lock, provider contract tests
+live run. The CLI blocks all live runs until a study budget guard is verified. The OpenRouter adapter is exercised with an in-memory mock only. No real keys are loaded during offline tests.
+The LangChain adapter and LangGraph live entry point use the committed uv lock and still need provider contract tests
 and an explicitly authorized live pilot. Remaining work: production-grade budget enforcement,
-raw per-call transcript retention, verifier comparison, confirmatory dataset, and preregistered R
+partial/error call accounting, per-call normalized JSONL audit, verifier comparison, confirmatory dataset, and preregistered R
 analysis and calibrated H4 simulation. This first PR is not a claim of full 1:1 acceptance.

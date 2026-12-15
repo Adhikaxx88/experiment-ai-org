@@ -114,15 +114,13 @@ class Engine:
         self.journal.event("completed", "completed", result)
         return result
 
-    def run(self):
-        state = {}
-        for step in self.order:
-            state = self.initial(step, state)
-        return self.finish(state)
-
 def run_graph(engine):
     # Use the same pure transitions as the offline entry point. The journal
     # durably restores each submitted result and blocks uncertain dispatches.
+    import os
+    import sqlite3
+    from contextlib import closing
+    from langgraph.checkpoint.sqlite import SqliteSaver
     from langgraph.graph import StateGraph, START, END
     from typing import TypedDict
     class State(TypedDict, total=False):
@@ -142,4 +140,13 @@ def run_graph(engine):
     graph.add_node("finish", lambda state: {"result": engine.finish(state)})
     graph.add_edge(prev, "finish")
     graph.add_edge("finish", END)
-    return graph.compile().invoke({})["result"]
+    checkpoint = engine.journal.directory / "graph.sqlite3"
+    fd = os.open(checkpoint, os.O_CREAT | os.O_RDWR, 0o600)
+    os.close(fd)
+    with closing(sqlite3.connect(checkpoint, check_same_thread=False)) as db:
+        app = graph.compile(checkpointer=SqliteSaver(db))
+        config = {"configurable": {"thread_id": "workflow"}}
+        snapshot = app.get_state(config)
+        if "result" in snapshot.values:
+            return snapshot.values["result"]
+        return app.invoke(None if snapshot.next else {}, config=config)["result"]
