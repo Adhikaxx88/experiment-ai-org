@@ -208,3 +208,7 @@ Perbaikan pasca-T24 ini menyediakan jalur otomatis untuk satu kasus pengadaan si
 ## T26 Migration First
 
 [Draft implementation and remaining acceptance](execution-progress.md#t26-implementation-checkpoint) covers scoped KB embeddings, a governed project merge queue, planner and communication integration, recovery and native benchmark provenance. See [deployment](deployment.md#t26-optional-kb-embeddings) for the opt-in adapter.
+
+## T27 · Eksperimen JMIS
+
+Jalur riset terpisah mengikuti JMIS Experiment Specification v0.3. Tidak memakai KB, embedding, Codex CLI, atau empat benchmark lama. Lihat [status implementasi dan gap T27](t27-jmis-experiment.md). Baseline offline W04 adalah smoke test, bukan hasil penelitian atau penerimaan live.

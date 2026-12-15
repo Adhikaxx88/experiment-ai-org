@@ -25,4 +25,6 @@ Lihat [progres eksekusi](execution-progress.md) untuk branch, PR, bukti CI dan t
 
 [Arsip](../archive/README.md) menyimpan referensi historis. Nomor T pada probe dan nama file lama berasal dari program kerja sebelumnya.
 
-[Laporan eksperimen A–D dan cakupan aktual](evaluation.md)
+[T27 · Eksperimen JMIS](t27-jmis-experiment.md) adalah jalur riset baru, terpisah dari produk Nusa dan benchmark sebelumnya.
+
+[Laporan eksperimen A–D lama dan cakupan aktual](evaluation.md)

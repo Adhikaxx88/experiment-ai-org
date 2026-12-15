@@ -164,3 +164,10 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T25 | T25-M01 | Docker Desktop dan persetujuan lokal | Dari profil T25 di deployment.md, kirim kasus pengadaan, hentikan Worker saat HOLD, setujui dari sesi approver dan mulai kembali Worker. Periksa receipt dan artefak. | Tepat satu order simulasi dan receipt; workspace menampilkan read-back 20 kursi hitam dengan USD 800. | | PENDING MANUAL VERIFICATION | |
+
+## T27 · Eksperimen JMIS
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T27 | T27-M01 | Paket W01–W05 | Cocokkan paket author dengan spec, review aturan dan oracle, jalankan validator dan uji propagasi. | Lima workflow disetujui dan di-hash; hidden checks tidak terlihat agent. | | BLOCKED: paket Task_Set asli belum tersedia di PR | |
+| T27 | T27-M02 | Kontrak provider dan biaya | Setelah persetujuan dan budget guard, jalankan pilot terbatas mengikuti runbook T27. | Model/host benar, tanpa fallback, biaya dan transcript setiap call tercatat, cap teruji. | | BLOCKED: live belum diotorisasi dan budget guard belum selesai | |
