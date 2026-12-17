@@ -1,9 +1,9 @@
-SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0026']::varchar[]
+SELECT (SELECT array_agg(version_num) FROM public.alembic_version) = ARRAY['0027']::varchar[]
   AND (SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
        WHERE e.extname IN ('vector','btree_gist') AND n.nspname='public') = 2
   AND NOT EXISTS (
       SELECT FROM unnest(ARRAY[
-          'public.kb_embedding_profiles','public.kb_embedding_vectors','public.cases','public.identities','public.policy_versions','public.action_requests',
+          'public.offline_activations','public.kb_embedding_profiles','public.kb_embedding_vectors','public.cases','public.identities','public.policy_versions','public.action_requests',
           'public.action_decisions','public.approvals','public.run_leases','public.receipts',
           'public.run_events','public.evidence_refs','public.benchmark_runs','public.run_quota_holds',
           'public.outbox','public.runs','public.projects','public.subtasks','public.kb_runs',

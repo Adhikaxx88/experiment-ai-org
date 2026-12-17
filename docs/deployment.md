@@ -83,3 +83,29 @@ For a prebound worker case with dependent product releases, the control CLI acce
 The product worker reads the released blobs back from the candidate Git tree. The default `bytes-v1` profile limits the cohort to 1 MiB of JSON objects. An operator can provision `public.product_check_profiles` for one tenant/project with `rule`, `field` and `ceiling`. Use `bytes-v1` with an empty field for a byte allowance, or `sum-v1` with a named nonnegative integer field for a shared budget. Limits apply to the proposed batch. The interpreter bounds the cohort to 128 documents of 64 KiB each. It runs in a separate isolated Python process with a Linux seccomp allowlist, memory and CPU limits, and a wall-clock timeout. The host needs libseccomp.so.2. A checker startup or evaluation error stops preparation before a candidate is available for approval.
 
 A failed check tests both halves with their prerequisites included and caches repeated closures. An independently failing member and its dependents are recorded as excluded. When the combined set fails without an independently failing member, the interaction stays unresolved. Every failed cohort is held in full. A successful batch binds the profile, checker digest, membership, base, tested commit and check evidence to its approval. Promotion rechecks the profile under lock. The supported checks evaluate released JSON data; arbitrary project build scripts are outside these profiles.
+
+## OfflineActivation recovery and rollback
+
+The offline purchase activation mode is off by default. A direct Go Broker
+prepare call fences the current worker lease before persisting the canonical
+task and binding together. Prepare does not run the action. The generic API
+claim contract is unchanged. The Worker selector can expose an existing
+binding only under its current lease; a successor cannot create the first
+binding. This change does not turn on a new Worker dispatcher.
+
+- Stage migration 0027 without enabling the mode. Drain legacy offline work
+  before upgrading the single Broker writer, then validate the worker read
+  routes. No historical task is backfilled from its case or apparent task ID.
+- For rollback, stop offline dispatch first, then disable the activation flag
+  on the same upgraded Broker. Keep PostgreSQL at 0027 and retain the activation
+  table. Use another artifact only if it is verified against schema 0027 and
+  enforces the same marker fences. A binary requiring readiness head 0026 is
+  not a rollback target. The migration refuses schema downgrade even if no
+  rows exist. Keep unresolved activated work on operator hold.
+- For disaster recovery, restore a matched PostgreSQL and private evidence
+  snapshot into a disposable instance and verify the recorded application
+  revision and migration head 0027 first. Invalidate restored leases without
+  recycling generations. Check each activated run against the bound task,
+  original action and verified evidence. Keep ambiguous outcomes in operator
+  review; never replay them. Only then reopen offline admission. Terminal runs
+  stay on the existing owner or authorized auditor read path.

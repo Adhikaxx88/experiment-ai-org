@@ -78,34 +78,38 @@ func (s Service) executeAdapter(ctx context.Context, snap registry.Snapshot, v a
 	case "order.create":
 		const insertOrder = `INSERT INTO public.broker_simulated_orders(action_id,quantity,amount_cents,item,color)
 SELECT $1,quantity,quantity::bigint*unit_cents,item,color FROM public.broker_inputs WHERE id=$2`
+		tx, err := s.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return o, err
+		}
+		defer tx.Rollback()
+		var locked bool
+		err = tx.QueryRowContext(ctx, `SELECT true FROM public.runs WHERE project_id=$1 AND id=$2 FOR UPDATE`,
+			snap.Scope.Project, snap.Action.RunID).Scan(&locked)
+		if err != nil {
+			return o, err
+		}
+		if err = s.checkActivation(ctx, tx, snap); err != nil {
+			return o, err
+		}
 		if s.offline != nil && s.offline.Project == snap.Scope.Project {
 			gen, ok := ctx.Value(offlineGeneration{}).(int64)
 			if !ok {
 				return o, identity.ErrDenied
 			}
-			tx, err := s.DB.BeginTx(ctx, nil)
+			err = tx.QueryRowContext(ctx, `SELECT true FROM public.runs r JOIN public.run_leases l
+			ON l.project_id=r.project_id AND l.run_id=r.id
+			WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND l.holder='offline-worker'
+			AND l.generation=$3 AND l.expires_at>clock_timestamp() FOR UPDATE OF l`,
+				snap.Scope.Project, snap.Action.RunID, gen).Scan(&locked)
 			if err != nil {
 				return o, err
 			}
-			defer tx.Rollback()
-			var active bool
-			err = tx.QueryRowContext(ctx, `SELECT true FROM public.runs r JOIN public.run_leases l ON l.run_id=r.id
-                WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND l.holder='offline-worker' AND l.generation=$3
-                AND l.expires_at>clock_timestamp() FOR UPDATE OF r,l`, snap.Scope.Project, snap.Action.RunID, gen).Scan(&active)
-			if err != nil {
-				return o, err
-			}
-			_, err = tx.ExecContext(ctx, insertOrder, snap.ActionID, v.id)
-			if err != nil {
-				return o, err
-			}
-			if err = tx.Commit(); err != nil {
-				return o, err
-			}
-			return s.readOrder(ctx, snap.ActionID, v.id)
 		}
-		_, err := s.DB.ExecContext(ctx, insertOrder, snap.ActionID, v.id)
-		if err != nil {
+		if _, err = tx.ExecContext(ctx, insertOrder, snap.ActionID, v.id); err != nil {
+			return o, err
+		}
+		if err = tx.Commit(); err != nil {
 			return o, err
 		}
 		return s.readOrder(ctx, snap.ActionID, v.id)

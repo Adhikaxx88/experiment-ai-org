@@ -464,7 +464,8 @@ def boundary_cases(db):
 
 def main():
     config = Config(str(Path(__file__).with_name("alembic.ini")))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0026"]
+    if ScriptDirectory.from_config(config).get_heads() != ["0026"]:
+        raise RuntimeError("Historical T26 probe requires a 0026-head checkout; use a disposable fixture from that revision.")
     with connect("litellm", admin=True) as native:
         native.execute('CREATE TABLE "LiteLLM_SpendLogs" (request_id text PRIMARY KEY, spend numeric)')
         native.execute('INSERT INTO "LiteLLM_SpendLogs" VALUES (\'native-only\',.123)')
