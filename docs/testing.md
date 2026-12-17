@@ -292,8 +292,8 @@ socket produksi. Archive ini tidak memulai layanan atau mengirim status GitHub.
 | [T06 acceptance](../scripts/preflight-reference/t06-acceptance.yml.snapshot) | Dari root mulai `go -C services test -race -count=1 ./internal/providers ./cmd/subscription-gateway ./internal/quota` dan `python -B -m unittest tests.subscription_gateway.test_server tests.subscription_gateway.test_integration`. Seluruh gate juga mencakup `python scripts/check_t06.py`, regression/backend/frontend, IAM, Broker, KB dan benchmark native. Ikuti semua job snapshot. Perlu Go sesuai `services/go.mod`, Python 3.12, uv 0.9.22, Node 24, dependency/caches, Docker Compose dan fixture PostgreSQL/benchmark terpisah untuk langkah integrasi. |
 | [T20 HANDBOOK.md](../scripts/preflight-reference/t20-handbook.yml.snapshot) | Dari root `HANDBOOK_CALENDAR_TEST=1 python -m unittest benchmarks.handbook.test_native`, lalu `go -C services test -race -count=1 -run '^TestHandbook' ./internal/broker` setelah persiapan di snapshot. Python 3.13, dependencies, checkout benchmark dan image grader terpatok, Docker, Go, PostgreSQL disposable bermigrasi dan fixture embedding yang dipatok. |
 | [T21 AgentDojo](../scripts/preflight-reference/t21-agentdojo.yml.snapshot) | Dari root `python -m benchmarks.agentdojo.check_archive /path/to/verified-recordings`. Python 3.11, evaluator wheel 0.1.35 dengan checksum di snapshot, dependencies, dan dua rekaman sintetis terpatok. Tinjau offline replay saja, tanpa pemanggilan model. |
-| [T22 evaluation](../scripts/preflight-reference/t22-evaluation.yml.snapshot) | Dari root `python3 -m unittest benchmarks.evaluation.test_records`. Python 3 dan fixture repo; tanpa Docker, DB atau provider. |
-| [T23 experiments](../scripts/preflight-reference/t23-experiments.yml.snapshot) | Dari root `python3 -m unittest benchmarks.experiments.test_controlled benchmarks.evaluation.test_records`. Python 3 dan fixture repo; bukti scheduler/analisis offline, bukan trial model. Sudah mencakup T22. |
+| [T22 evaluation](../scripts/preflight-reference/t22-evaluation.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t22 <exact-sha>`. Python 3.10+ dan fixture repo; tanpa Docker, DB atau provider. |
+| [T23 experiments](../scripts/preflight-reference/t23-experiments.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t23 <exact-sha>`. Python 3.10+ dan fixture repo; bukti scheduler/analisis offline, bukan trial model. Sudah mencakup T22. |
 | [T24 procurement](../scripts/preflight-reference/t24-final.yml.snapshot) | Dari root ikuti job product (termasuk `go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker` dan `python -m tests.e2e.restore`) serta gate T20/T21. Perlu Go, Python 3.13 + uv, Node 24, build UI, Playwright/Chromium, PostgreSQL disposable dalam Docker, akses worktree base, alat backup/restore dan fixture terkait. Jalankan base dan kandidat sesuai urutan migrasi di snapshot. |
 | [T25 worker](../scripts/preflight-reference/t25-offline-worker.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t25 <exact-sha> --isolated-disposable-docker`. Python 3.12, Compose/daemon lokal disposable, Chromium/Playwright dan cache build; lihat [panduan runner](development-guide.md). |
 
@@ -302,7 +302,7 @@ dan hasil per langkah. **PASS** hanya jika semua pengujian wajib pada gate itu
 dijalankan, lulus, dan tidak di-skip. **FAIL** jika tes wajib berjalan dan gagal
 (termasuk timeout). **BLOCKED** jika alat, izin, fixture, cache atau environment
 yang diperlukan tidak tersedia. Hasil subset tetap diberi label subset. Untuk
-runner Rust/T25 gunakan status dan exit code sesuai kontrak runner di panduan;
+runner Rust/T22/T23/T25 gunakan status dan exit code sesuai kontrak runner di panduan;
 tabel ini tidak mengubah exit code atau branch protection.
 
 ## T25 offline worker

@@ -57,13 +57,13 @@ Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak
 
 Gunakan saat GitHub-hosted runner tidak tersedia. Runner ini memberi bukti
 lokal per SHA; tidak mengubah check GitHub, aturan merge, atau status required
-check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust dan T25 yang
+check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust, T22, T23, dan T25 yang
 menjadi rujukan runner disimpan byte-identik di `scripts/preflight-reference/`.
 Hasil lokal bukan pengganti status required check.
 
 ### Checkout dan perintah
 
-Kedua mode hanya untuk VM Linux disposable tanpa credential, data nyata,
+Semua mode hanya untuk VM Linux disposable tanpa credential, data nyata,
 akses ke layanan luar, atau stack Nusa lain. Putuskan akses jaringan keluar
 VM/daemon sebelum tes. Runner ini bukan sandbox: Cargo offline hanya
 menutup akses Cargo ke registry, bukan akses jaringan build script atau tes.
@@ -96,6 +96,18 @@ Cargo dijalankan offline.
 Cache yang tidak lengkap membuat perintah gagal; runner tidak mengunduhnya.
 Tes ignored tetap ignored, sama seperti workflow. Gate lain, termasuk tes
 driver PostgreSQL tersendiri, tidak dicakup oleh mode ini.
+
+Mode T22 dan T23 menjalankan modul unittest yang sama dengan job historis,
+tanpa Docker, database, provider, atau instalasi dependency. Perlu Python
+3.10+; runtime dibatasi 5 menit per mode. PASS mensyaratkan minimal dua tes di
+setiap modul yang diwajibkan. Semua tes yang ditemukan harus benar-benar jalan,
+tanpa skip atau expected failure. T23 memuat
+modul T22 juga, tetapi bukti tetap dilabeli sesuai mode yang dijalankan.
+
+```sh
+bash /path/to/trusted/scripts/local-preflight.sh t22 <exact-40-char-sha>
+bash /path/to/trusted/scripts/local-preflight.sh t23 <exact-40-char-sha>
+```
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH=/absolute/path/to/preinstalled/playwright-browsers

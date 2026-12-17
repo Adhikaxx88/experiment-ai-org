@@ -6,6 +6,7 @@ umask 077
 usage() {
     printf '%s\n' \
         'Usage: bash local-preflight.sh rust <exact-head-sha>' \
+        '       bash local-preflight.sh {t22|t23} <exact-head-sha>' \
         '       bash local-preflight.sh t25 <exact-head-sha> --isolated-disposable-docker' \
         'Run from the target checkout. See the local preflight section in docs/development-guide.md.' >&2
     exit 2
@@ -16,7 +17,7 @@ gate=$1
 expected=$2
 [[ $expected =~ ^[0-9a-f]{40}$ ]] || usage
 case "$gate" in
-    rust) (( $# == 2 )) || usage ;;
+    rust|t22|t23) (( $# == 2 )) || usage ;;
     t25) [[ $# == 3 && $3 == --isolated-disposable-docker ]] || usage ;;
     *) usage ;;
 esac
@@ -122,6 +123,55 @@ if [[ $gate == rust ]]; then
         }
     done
     (( failures == 0 )) || fail "$failures command(s) failed; check logs for missing offline dependency cache"
+elif [[ $gate == t22 || $gate == t23 ]]; then
+    if [[ $gate == t22 ]]; then
+        pin_reference t22-evaluation.yml 137859f3fc020fd15b3535a95b87a5d82e98fba3
+    else
+        pin_reference t23-experiments.yml 14b20f84e2874bf40f443b992b22b66f3cb85a41
+    fi
+    mkdir "$scratch/home" "$scratch/tmp"
+    # Drop provider variables and user Python packages; direct temp files outside checkout.
+    isolated=(env -i "PATH=$PATH" "HOME=$scratch/home" "TMPDIR=$scratch/tmp"
+        PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 LC_ALL=C)
+    "${isolated[@]}" python3 -I -B -S -c 'import sys, unittest; sys.exit(sys.version_info < (3, 10))' \
+        || block "Python 3.10 or newer with unittest required"
+    run "${isolated[@]}" python3 --version || block "Python version unavailable"
+    # The archived jobs use these exact unittest modules. Use the result object
+    # so a skipped, expected-failure, or empty suite cannot appear successful.
+    run timeout --kill-after=10s 5m "${isolated[@]}" python3 -I -B -S - "$gate" "$scratch/unittest-complete" <<'PY' || fail "$gate unittest gate did not pass"
+from pathlib import Path
+import sys
+import unittest
+
+gate = sys.argv[1]
+modules = ["benchmarks.evaluation.test_records"]
+if gate == "t23":
+    modules.insert(0, "benchmarks.experiments.test_controlled")
+sys.path.insert(0, ".")  # Explicitly use the already-verified checkout.
+print(f"UNITTEST_MODULES={','.join(modules)}", flush=True)
+runs = skips = expected_failures = 0
+passed = True
+for module in modules:
+    suite = unittest.TestLoader().loadTestsFromName(module)
+    discovered = suite.countTestCases()
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    print(f"UNITTEST_MODULE={module} DISCOVERED={discovered} RUN={result.testsRun} "
+          f"SKIPS={len(result.skipped)} EXPECTED_FAILURES={len(result.expectedFailures)}",
+          flush=True)
+    runs += result.testsRun
+    skips += len(result.skipped)
+    expected_failures += len(result.expectedFailures)
+    if not (result.wasSuccessful() and result.testsRun == discovered >= 2
+            and not result.skipped and not result.expectedFailures):
+        passed = False
+print(f"UNITTEST_RUN={runs} SKIPS={skips} EXPECTED_FAILURES={expected_failures}", flush=True)
+if not passed:
+    sys.exit(1)
+# A child that exits early with status 0 did not complete the gate.
+Path(sys.argv[2]).write_text("COMPLETE", encoding="ascii")
+PY
+    [[ -f "$scratch/unittest-complete" && $(<"$scratch/unittest-complete") == COMPLETE ]] \
+        || fail "$gate unittest runner exited without completing the suites"
 else
     pin_reference t25-offline-worker.yml 494081a422948f11d1f6d81e3272071458d80383
     command -v docker >/dev/null || block "Docker CLI unavailable"
