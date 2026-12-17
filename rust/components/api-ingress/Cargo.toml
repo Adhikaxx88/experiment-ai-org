@@ -1,0 +1,12 @@
+[package]
+name = "nusa-api-ingress"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[workspace]
+
+[dependencies]
+http = "=1.6.0"
+serde_json = "=1.0.157"
