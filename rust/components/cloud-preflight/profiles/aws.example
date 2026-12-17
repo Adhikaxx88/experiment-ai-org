@@ -1,0 +1,20 @@
+# Syntax fixture only; no deployable images.
+profile=private-vm-v1
+provider=aws
+region=ap-southeast-3
+web_bind=127.0.0.1:3179
+api_bind=127.0.0.1:1379
+internal_publish=none
+database=nusa
+db_application_ref=secret:nusa/db/application
+db_admin_ref=secret:nusa/db/admin
+dispatch=offline
+registry=registry.example.invalid
+image.postgres=registry.example.invalid/nusa/postgres@sha256:5f5ac709c26d71d86bc498c7c5ccac0b24a0ef6dc880463c4915741a4ad3ccae
+image.migrate=registry.example.invalid/nusa/migrate@sha256:ce8eaad448d5e7e5668ba204967f003a13040255dbcf827ffdf1397b73347eb2
+image.api=registry.example.invalid/nusa/api@sha256:ddd869eaec9e56ecf5a0f53ccfbfc336ca9ac1214b107f3c54c4bfbecf2a62d5
+image.web=registry.example.invalid/nusa/web@sha256:e222a68bf48982ab810b704fe72ece0ddb40cb62a10d80bc6b7c4ffe7eb1cdd4
+image.worker=registry.example.invalid/nusa/worker@sha256:5f255d8aba50f683ce801ad4f4979908e51f5c8d06f617083a6ff4361d534493
+image.broker=registry.example.invalid/nusa/broker@sha256:3f668c0aeb4ea808963eddff87a89243dd39f276fc48925e1ddf318b964c9d7b
+image.subscription-gateway=registry.example.invalid/nusa/subscription-gateway@sha256:5e4e5797cb2ad458f4746f0009185d9563c8eecf45b07c5844856e55fb31fcbf
+image.sandbox-runner=registry.example.invalid/nusa/sandbox-runner@sha256:e75cef67a1e82b709b350795ca8b35ecc102d9f548e8a7884f2e3c1bf75b8060
