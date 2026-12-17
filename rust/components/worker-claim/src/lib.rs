@@ -42,6 +42,7 @@ pub enum Error {
     ClaimUnavailable,
     InvalidReply,
     LeaseLost,
+    RecoveryRequired,
     NotRunnable,
     DispatchUnknown,
 }
@@ -201,6 +202,12 @@ impl<T: Transport> Claim<'_, T> {
         self.grant.generation
     }
 
+    /// A replacement lease may read receipt status but may not dispatch.
+    /// PostgreSQL's claim generation only increases for the same run.
+    pub fn is_recovery_only(&self) -> bool {
+        self.grant.generation != 1
+    }
+
     /// Opaque Go API Case object. This adapter checks only its JSON object shape.
     pub fn case(&self) -> &Map<String, Value> {
         &self.grant.case
@@ -210,6 +217,11 @@ impl<T: Transport> Claim<'_, T> {
     /// attempt renews through the API; the Broker still fences a takeover
     /// in the race between the renewal and dispatch.
     pub fn advance_offline(&mut self) -> Result<Outcome, Error> {
+        // A takeover cannot infer from missing local state that there was no
+        // previous external dispatch. Block before heartbeat or mutation.
+        if self.is_recovery_only() {
+            return Err(Error::RecoveryRequired);
+        }
         if self.blocked {
             return Err(Error::LeaseLost);
         }
@@ -321,7 +333,7 @@ mod tests {
                     if path == CLAIM_PATH {
                         assert!(headers.is_empty());
                     } else {
-                        assert_eq!(headers, &[("Lease-Generation", "7")]);
+                        assert_eq!(headers, &[("Lease-Generation", "1")]);
                     }
                 }
                 Destination::OfflineBroker => {
@@ -330,7 +342,7 @@ mod tests {
                     assert_eq!(
                         serde_json::from_slice::<Value>(body.unwrap()).unwrap(),
                         json!({
-                            "run_id": RUN, "generation": 7, "action_id": expected_action, "observe": false
+                            "run_id": RUN, "generation": 1, "action_id": expected_action, "observe": false
                         })
                     );
                 }
@@ -352,7 +364,7 @@ mod tests {
     }
 
     fn grant() -> Value {
-        json!({"run_id":RUN,"generation":7,"case":{"goal":"fixture"},"expires_at":WHEN})
+        json!({"run_id":RUN,"generation":1,"case":{"goal":"fixture"},"expires_at":WHEN})
     }
 
     fn claim_reply() -> Script {
@@ -388,7 +400,7 @@ mod tests {
         ];
         let mut lease = claim(&mut winner).unwrap().unwrap();
         assert!(claim(&mut other).unwrap().is_none());
-        assert_eq!(lease.generation(), 7);
+        assert_eq!(lease.generation(), 1);
         assert_eq!(lease.run_id(), RUN);
         assert_eq!(lease.case()["goal"], "fixture");
         assert_eq!(
