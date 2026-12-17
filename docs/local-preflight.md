@@ -62,4 +62,6 @@ mengambil kredensial lokal, dan tidak memberi izin atas provider/aksi nyata.
 - Simpan SHA, mode, detail toolchain dan status dari `evidence.log`. File log
   privat ada di folder sementara yang dicetak runner, di luar checkout.
   Simpan hanya log yang sudah direview dan disanitasi. Bersihkan artefak
-  build di folder sementara setelah bukti disimpan.
+  build di folder sementara setelah bukti disimpan. Set
+  `NUSA_PREFLIGHT_SCRATCH=/path/absolut/di/disk` ke folder yang sudah ada
+  di luar checkout jika `/tmp` menggunakan tmpfs kecil.

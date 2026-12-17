@@ -21,7 +21,15 @@ case "$gate" in
     *) usage ;;
 esac
 
-scratch=$(mktemp -d /tmp/nusa-local-preflight.XXXXXXXX)
+root=$(git rev-parse --show-toplevel) || { echo 'BLOCKED: not a Git checkout' >&2; exit 2; }
+root=$(cd -- "$root" && pwd -P)
+scratch_parent=${NUSA_PREFLIGHT_SCRATCH:-/tmp}
+[[ $scratch_parent == /* ]] || { echo 'BLOCKED: scratch parent must be absolute' >&2; exit 2; }
+scratch_parent=$(cd -- "$scratch_parent" && pwd -P) || exit 2
+case "$scratch_parent/" in
+    "$root/"*) echo 'BLOCKED: scratch must be outside checkout' >&2; exit 2 ;;
+esac
+scratch=$(mktemp -d "$scratch_parent/nusa-local-preflight.XXXXXXXX")
 log="$scratch/evidence.log"
 printf 'Private evidence: %s\n' "$log"
 exec 3>&1
@@ -64,7 +72,6 @@ pin_workflow() {
     printf 'WORKFLOW_BLOB=%s %s\n' "$actual" "$1"
 }
 
-root=$(git rev-parse --show-toplevel) || block "not a Git checkout"
 cd "$root"
 check_checkout || block "checkout does not match the requested SHA or has tracked, untracked, or ignored changes"
 printf 'HEAD=%s\nUTC_START=%s\n' "$expected" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
