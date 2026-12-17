@@ -80,7 +80,7 @@
 +				t.Fatal("NUSA_RUST_ACTIVATION_PROBE must name the absolute path to the isolated probe")
 +			}
 +			exe := osexec.Command(probe)
-+			exe.Stdin = strings.NewReader(strings.Join([]string{apiServer.URL, offlineServer.URL, tokens["worker"], cfg.Token, mode}, "\n"))
++			exe.Stdin = strings.NewReader(strings.Join([]string{apiServer.URL, offlineServer.URL, keys["worker"], cfg.Token, string(project), mode}, "\n"))
 +			out, err := exe.CombinedOutput()
 +			if err != nil {
 +				t.Fatalf("Rust %s failed: %v %s", mode, err, out)

@@ -6,7 +6,7 @@ to a disposable checkout of #77 at
 `ca174978506a33b8eae4b22906fc6145fcf448e0` (schema 0027). The Rust crate
 under test is the current PR's `rust/components/worker-claim`.
 
-Requirements: Rust 1.90, Go 1.26, curl, local PostgreSQL 16 with pgvector
+Requirements: Rust 1.90, Go 1.26, local PostgreSQL 16 with pgvector
 and btree_gist, and Python 3.12 with the Go checkout's migration dependency
 group. Pre-stage the pinned Cargo/Go dependencies. Never target a user or
 production database. Use a loopback-only disposable database migrated to
@@ -26,7 +26,7 @@ git -C "$GO_FIXTURE_DIR" apply --check "$rust/tests/interop/go-fixture.patch"
 git -C "$GO_FIXTURE_DIR" apply "$rust/tests/interop/go-fixture.patch"
 mkdir -p examples
 cp tests/interop/loopback_probe.rs examples/loopback_probe.rs
-cargo build --locked --offline --example loopback_probe
+cargo build --locked --offline --features loopback-http --example loopback_probe
 export NUSA_RUST_ACTIVATION_PROBE="$rust/target/debug/examples/loopback_probe"
 cd "$GO_FIXTURE_DIR/services"
 go test -race -count=1 -v -run '^TestRustActivation(Wire|TerminalProof)$' ./internal/broker
@@ -35,9 +35,10 @@ go test -race -count=1 -v -run '^TestRustActivation(Wire|TerminalProof)$' ./inte
 Run in temporary checkouts. Remove the untracked `examples/` copy with
 the test checkout afterward. Verify both named tests report PASS, not
 SKIP. The fixture binds real Go API and Broker handlers to local ephemeral
-ports. Rust receives random synthetic worker session and Broker token
-via stdin. Curl uses a loopback-only destination, no redirects and
-no proxy. This is not a supported runtime transport.
+ports. Rust receives random synthetic worker grant and Broker token
+via stdin. The worker uses the actual opt-in Hyper loopback transport and
+bootstraps with Go POST /api/v1/session. No shell/curl calls. This is an
+isolated test, not deployment or cross-container auth validation.
 
 - **Wire:** drop the already-committed prepare reply. First worker and
   replacement use the selector and proof GET only. Exactly one saved
