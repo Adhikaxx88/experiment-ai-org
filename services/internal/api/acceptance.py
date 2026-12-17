@@ -191,10 +191,26 @@ def workspace(run):
         call(actor, "GET", url, 403)
     assert call("other", "GET", "runs") == call("outside", "GET", "runs") == []
     call("python", "GET", "runs", 403)
+    detail = "runs/" + run
+    owner_snapshot = call("owner-a", "GET", detail)
+    absent = call("owner-a", "GET", "runs/" + str(uuid.uuid4()), 403)
+    assert absent["error"]["code"] == "FORBIDDEN"
+    for actor in ["outside", "other", "reader"]:
+        denied = call(actor, "GET", detail, 403)
+        assert denied["error"]["code"] == absent["error"]["code"]
     sql(f"INSERT INTO evidence_readers VALUES('{project}', 'reader')")
     assert call("reader", "GET", url) == tasks
-    sql("DELETE FROM evidence_readers WHERE actor='reader'")
+    assert call("reader", "GET", detail) == owner_snapshot
+    sql(f"DELETE FROM evidence_readers WHERE project_id='{project}' AND actor='reader'")
     call("reader", "GET", url, 403)
+    revoked = call("reader", "GET", detail, 403)
+    assert revoked["error"]["code"] == absent["error"]["code"]
+
+    old_owner_token = sessions["owner-a"]
+    call("owner-a", "DELETE", "session", 204)
+    assert call("owner-a", "GET", detail, 401, token=old_owner_token)["error"]["code"] == "UNAUTHENTICATED"
+    login("owner-a")
+    assert call("owner-a", "GET", detail) == owner_snapshot
     sql(f"DELETE FROM subtask_dependencies WHERE subtask_id='{second}'")
     call("owner-a", "GET", url, 503)
     sql(f"DELETE FROM subtasks WHERE run_id='{run}'")
@@ -282,6 +298,12 @@ def test():
                     INSERT INTO benchmark_runs VALUES('{project}','{run}','mock','v1');""")
                 result = call("owner-a", "GET", "benchmarks/"+run)
                 assert result["result"] == {"summary":"ok"} and result["usage"]["input_tokens"] == 5
+                detail = call("owner-a", "GET", path)
+                assert detail["status"] == "COMPLETED"
+                assert detail["result"] == {"summary": "ok"}
+                assert detail["usage"]["input_tokens"] == 5
+                assert detail["benchmark"] == {"suite": "mock", "dataset_version": "v1"}
+                assert detail["approvals"] == [] and detail["artifacts"] == result["artifacts"]
                 artifact = path+"/artifacts/"+result["artifacts"][0]
                 assert call("owner-a", "GET", artifact)["status"] == "VERIFIED"
                 call("other", "GET", artifact, 403)
