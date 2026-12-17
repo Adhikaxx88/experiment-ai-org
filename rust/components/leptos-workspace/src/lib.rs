@@ -10,7 +10,11 @@ use axum::{
 use leptos::prelude::*;
 use nusa_workspace_ui::{EvidenceCounts, Preview, RunStatus, Step, TaskStatus};
 
-const CSS: &str = include_str!("../../workspace-ui/src/workspace.css");
+const CSS: &str = concat!(
+    include_str!("../../workspace-ui/src/workspace.css"),
+    "\n",
+    include_str!("accessibility.css"),
+);
 const CSP: &str = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 fn sample() -> Preview<'static> {
@@ -41,6 +45,9 @@ fn render(title: String, data: Preview<'_>) -> String {
         .filter(|(_, state)| *state == TaskStatus::Done)
         .count();
     let progress = format!("{done} dari {} selesai", data.tasks.len());
+    let meter = (!data.tasks.is_empty()).then(|| {
+        view! { <progress aria-label="Penyelesaian tugas" value=done max=data.tasks.len()></progress> }
+    });
     let rows = data
         .tasks
         .iter()
@@ -77,16 +84,30 @@ fn render(title: String, data: Preview<'_>) -> String {
                 <link rel="stylesheet" href="/workspace.css"/>
             </head>
             <body>
+                <a class="skip-link" href="#run-detail">"Langsung ke detail run"</a>
                 <header><strong>"NUSA"</strong><span>"Pratinjau offline · Hanya baca"</span></header>
-                <main>
+                <main id="run-detail" tabindex="-1">
                     <p class="category">"Run 01 / Pengadaan"</p>
                     <h1>{title}</h1>
-                    <p class="status">{format!("Status: {status}")}</p>
+                    <p class="status"><strong>"Status run: "</strong>{status}</p>
+                    <nav class="run-nav" aria-label="Bagian detail run">
+                        <a href="#run-tasks">"Urutan tugas"</a>
+                        <a href="#run-evidence">"Bukti eksekusi"</a>
+                    </nav>
                     {pending}
                     <div class="panels">
-                        <section><h2>"Urutan tugas"</h2><p>{progress}</p><ol>{rows}</ol></section>
-                        <section>
-                            <h2>"Bukti eksekusi"</h2><p>"Jumlah catatan simulasi"</p>
+                        <section aria-labelledby="run-tasks">
+                            <h2 id="run-tasks" tabindex="-1">"Urutan tugas"</h2>
+                            <p>{progress}</p>
+                            {meter}
+                            {if data.tasks.is_empty() {
+                                view! { <p>"Belum ada tugas."</p> }.into_any()
+                            } else {
+                                view! { <ol>{rows}</ol> }.into_any()
+                            }}
+                        </section>
+                        <section aria-labelledby="run-evidence">
+                            <h2 id="run-evidence" tabindex="-1">"Bukti eksekusi"</h2><p>"Jumlah catatan simulasi"</p>
                             <dl>
                                 <dt>"Keputusan"</dt><dd>{data.evidence.decisions}</dd>
                                 <dt>"Receipt"</dt><dd>{data.evidence.receipts}</dd>
@@ -181,7 +202,7 @@ mod tests {
         for label in [
             "<!doctype html>",
             "<html lang=\"id\">",
-            "<main>",
+            r#"<main id="run-detail" tabindex="-1">"#,
             "<h1>Pemesanan kursi kantor</h1>",
             "Menunggu persetujuan",
             "Persetujuan tertunda",
@@ -231,6 +252,46 @@ mod tests {
                 StatusCode::METHOD_NOT_ALLOWED
             );
         }
+    }
+
+    #[test]
+    fn links_target_focusable_sections_and_progress_has_a_text_alternative() {
+        let html = render("Contoh".into(), sample());
+        for (id, label) in [
+            ("run-detail", "Langsung ke detail run"),
+            ("run-tasks", "Urutan tugas"),
+            ("run-evidence", "Bukti eksekusi"),
+        ] {
+            assert!(html.contains(&format!("href=\"#{id}\">{label}")));
+            assert_eq!(
+                html.matches(&format!("id=\"{id}\" tabindex=\"-1\""))
+                    .count(),
+                1
+            );
+        }
+        for id in ["run-tasks", "run-evidence"] {
+            assert!(html.contains(&format!("<section aria-labelledby=\"{id}\">")));
+        }
+        assert!(html.contains(r#"<progress aria-label="Penyelesaian tugas" value="2" max="4">"#));
+        assert!(html.contains("2 dari 4 selesai"));
+        assert!(html.contains("Status run: "));
+        assert!(!html.contains("aria-live"));
+        assert!(CSS.contains(".skip-link:focus"));
+        assert!(CSS.contains("a:focus-visible"));
+    }
+
+    #[test]
+    fn empty_run_does_not_render_invalid_progress_or_empty_list() {
+        let html = render(
+            "Kosong".into(),
+            Preview {
+                tasks: &[],
+                ..sample()
+            },
+        );
+        assert!(html.contains("Belum ada tugas."));
+        assert!(!html.contains("<progress"));
+        assert!(!html.contains("<ol>"));
     }
 
     #[test]
