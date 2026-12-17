@@ -52,4 +52,5 @@ fn six_distinct_domains() {
         );
     }
 }
+pub mod commerce;
 pub mod documents;
