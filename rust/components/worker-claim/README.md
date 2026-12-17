@@ -17,8 +17,12 @@ Grant tidak bisa disalin atau dipindahkan ke transport lain. Adapter tidak
 membuat grant dari respons error dan tidak memakai jam lokal sebagai
 sumber expiry. Gagal renew menghentikan dispatch. Mode offline bisa
 menangani status RUNNING, WAITING_APPROVAL dan STOPPING sesuai batas
-Broker. Hanya balasan WAITING_APPROVAL mengizinkan advance lagi pada
-handle yang sama dan selalu disertai renewal baru.
+Broker. Hanya balasan WAITING_APPROVAL dengan action UUID valid mengizinkan
+advance lagi. Handle menyimpan UUID selama hidupnya dan mengirim UUID
+tersebut kembali (caller tidak dapat menggantinya). State Broker di luar
+allowlist atau ketidaksesuaian UUID memblokir handle. Expiry mengikuti format
+Go RFC3339Nano; validasi ini tidak memakai jam lokal sebagai otoritas.
+Payload Case adalah JSON object opaque, bukan implementasi schema Case.
 
 Integrasi berikutnya: implementasikan transport HTTP tepercaya untuk dua
 origin privat, injeksikan autentikasi terpisah API worker/Broker, set

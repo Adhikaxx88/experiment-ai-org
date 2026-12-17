@@ -39,7 +39,6 @@ pub struct Response {
 pub enum Error {
     ClaimUnavailable,
     InvalidReply,
-    InvalidAction,
     LeaseLost,
     NotRunnable,
     DispatchUnknown,
@@ -65,6 +64,7 @@ pub struct Claim<'a, T> {
     transport: &'a mut T,
     grant: Grant,
     blocked: bool,
+    pending_action: Option<String>,
 }
 
 fn uuid(value: &str) -> bool {
@@ -73,6 +73,80 @@ fn uuid(value: &str) -> bool {
             8 | 13 | 18 | 23 => b == b'-',
             _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
         })
+}
+
+/// Go time.Time marshals RFC3339Nano: strict calendar fields, optional
+/// 1–9 fractional digits without trailing zeroes, and Z or a numeric offset.
+/// This validates shape only; PostgreSQL owns expiry and generation.
+fn wire_time(value: &str) -> bool {
+    fn dec(s: &[u8]) -> Option<u32> {
+        s.iter().try_fold(0, |n, &b| {
+            b.is_ascii_digit().then(|| n * 10 + u32::from(b - b'0'))
+        })
+    }
+
+    let b = value.as_bytes();
+    if b.len() < 20 || b.len() > 35 || [b[4], b[7], b[10], b[13], b[16]] != *b"--T::" {
+        return false;
+    }
+    let (Some(y), Some(m), Some(d), Some(h), Some(min), Some(sec)) = (
+        dec(&b[..4]),
+        dec(&b[5..7]),
+        dec(&b[8..10]),
+        dec(&b[11..13]),
+        dec(&b[14..16]),
+        dec(&b[17..19]),
+    ) else {
+        return false;
+    };
+    let leap = y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
+    let max_days = match m {
+        2 => 28 + u32::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        _ => return false,
+    };
+    if d == 0 || d > max_days || h > 23 || min > 59 || sec > 59 {
+        return false;
+    }
+    let mut suffix = &b[19..];
+    if let Some(rest) = suffix.strip_prefix(b".") {
+        let count = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+        if !(1..=9).contains(&count) || rest[count - 1] == b'0' {
+            return false;
+        }
+        suffix = &rest[count..];
+    }
+    match suffix {
+        b"Z" => true,
+        [b'+' | b'-', a, b, b':', c, d] => {
+            matches!((dec(&[*a, *b]), dec(&[*c, *d])), (Some(h), Some(m)) if h <= 23 && m <= 59 && (h != 0 || m != 0))
+        }
+        _ => false,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum BrokerState {
+    Queued,
+    Running,
+    WaitingApproval,
+    Stopping,
+    Completed,
+    Failed,
+    Cancelled,
+    NeedsReview,
+    Deny,
+    QuotaExhausted,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+pub struct Outcome {
+    pub state: BrokerState,
+    pub action_id: String,
+    pub receipt_id: Option<String>,
+    pub output: Option<String>,
 }
 
 /// Claims from the API. HTTP 409 means no grant; deadlines and other failures
@@ -91,13 +165,14 @@ pub fn claim<T: Transport>(transport: &mut T) -> Result<Option<Claim<'_, T>>, Er
         return Err(Error::ClaimUnavailable);
     }
     let grant: Grant = serde_json::from_slice(&response.body).map_err(|_| Error::InvalidReply)?;
-    if !uuid(&grant.run_id) || grant.generation < 1 || grant.expires_at.is_empty() {
+    if !uuid(&grant.run_id) || grant.generation < 1 || !wire_time(&grant.expires_at) {
         return Err(Error::InvalidReply);
     }
     Ok(Some(Claim {
         transport,
         grant,
         blocked: false,
+        pending_action: None,
     }))
 }
 
@@ -110,6 +185,7 @@ impl<T: Transport> Claim<'_, T> {
         self.grant.generation
     }
 
+    /// Opaque Go API Case object. This adapter checks only its JSON object shape.
     pub fn case(&self) -> &Map<String, Value> {
         &self.grant.case
     }
@@ -117,15 +193,9 @@ impl<T: Transport> Claim<'_, T> {
     /// Executes only the existing offline simulation endpoint. Every
     /// attempt renews through the API; the Broker still fences a takeover
     /// in the race between the renewal and dispatch.
-    pub fn advance_offline(
-        &mut self,
-        action_id: Option<&str>,
-    ) -> Result<Map<String, Value>, Error> {
+    pub fn advance_offline(&mut self) -> Result<Outcome, Error> {
         if self.blocked {
             return Err(Error::LeaseLost);
-        }
-        if action_id.is_some_and(|id| !uuid(id)) {
-            return Err(Error::InvalidAction);
         }
         // Leave blocked on uncertain outcomes, protocol errors, or lease loss.
         self.blocked = true;
@@ -146,7 +216,7 @@ impl<T: Transport> Claim<'_, T> {
         }
         let heartbeat: Heartbeat =
             serde_json::from_slice(&renewal.body).map_err(|_| Error::InvalidReply)?;
-        if heartbeat.expires_at.is_empty() {
+        if !wire_time(&heartbeat.expires_at) {
             return Err(Error::InvalidReply);
         }
         if !matches!(
@@ -159,7 +229,7 @@ impl<T: Transport> Claim<'_, T> {
         let data = serde_json::to_vec(&json!({
             "run_id": self.grant.run_id,
             "generation": self.grant.generation,
-            "action_id": action_id.unwrap_or(""),
+            "action_id": self.pending_action.as_deref().unwrap_or(""),
             "observe": false,
         }))
         .map_err(|_| Error::InvalidReply)?;
@@ -176,13 +246,26 @@ impl<T: Transport> Claim<'_, T> {
         if result.status != 200 || result.body.len() > BROKER_MAX {
             return Err(Error::DispatchUnknown);
         }
-        let body: Map<String, Value> =
+        let body: Outcome =
             serde_json::from_slice(&result.body).map_err(|_| Error::DispatchUnknown)?;
-        let state = body.get("state").and_then(Value::as_str);
-        if state.is_none_or(str::is_empty) {
+        if (!body.action_id.is_empty() && !uuid(&body.action_id))
+            || (matches!(
+                body.state,
+                BrokerState::WaitingApproval | BrokerState::Completed
+            ) && body.action_id.is_empty())
+            || (!body.action_id.is_empty()
+                && self
+                    .pending_action
+                    .as_ref()
+                    .is_some_and(|id| *id != body.action_id))
+            || body.receipt_id.as_ref().is_some_and(|id| !uuid(id))
+        {
             return Err(Error::DispatchUnknown);
         }
-        self.blocked = !matches!(state, Some("WAITING_APPROVAL"));
+        if body.state == BrokerState::WaitingApproval {
+            self.pending_action = Some(body.action_id.clone());
+            self.blocked = false;
+        }
         Ok(body)
     }
 }
@@ -193,10 +276,16 @@ mod tests {
     use std::collections::VecDeque;
 
     const RUN: &str = "92c82236-cdcb-4535-b10e-1ea6fa552203";
+    const ACTION: &str = "98c82236-cdcb-4535-b10e-1ea6fa552203";
     const WHEN: &str = "2099-01-01T01:00:00Z";
     const CLAIM_PATH: &str = "/api/v1/claims";
     const STEP_PATH: &str = "/internal/v1/offline/step";
-    type Script = (Destination, String, Result<Response, TransportError>);
+    type Script = (
+        Destination,
+        String,
+        &'static str,
+        Result<Response, TransportError>,
+    );
 
     struct Fake(VecDeque<Script>);
     impl Transport for Fake {
@@ -208,7 +297,7 @@ mod tests {
             body: Option<&[u8]>,
             max: usize,
         ) -> Result<Response, TransportError> {
-            let (expected, expected_path, result) =
+            let (expected, expected_path, expected_action, result) =
                 self.0.pop_front().expect("unexpected HTTP call");
             assert_eq!((dest, path), (expected, expected_path.as_str()));
             match dest {
@@ -227,7 +316,7 @@ mod tests {
                     assert_eq!(
                         serde_json::from_slice::<Value>(body.unwrap()).unwrap(),
                         json!({
-                            "run_id": RUN, "generation": 7, "action_id": "", "observe": false
+                            "run_id": RUN, "generation": 7, "action_id": expected_action, "observe": false
                         })
                     );
                 }
@@ -240,6 +329,7 @@ mod tests {
         (
             dest,
             path.into(),
+            "",
             Ok(Response {
                 status,
                 body: body.to_string().into_bytes(),
@@ -275,7 +365,7 @@ mod tests {
                         Destination::OfflineBroker,
                         STEP_PATH,
                         200,
-                        json!({"state":"WAITING_APPROVAL"}),
+                        json!({"state":"WAITING_APPROVAL","action_id":ACTION}),
                     ),
                 ]
                 .into(),
@@ -288,8 +378,8 @@ mod tests {
         assert_eq!(lease.run_id(), RUN);
         assert_eq!(lease.case()["goal"], "fixture");
         assert_eq!(
-            lease.advance_offline(None).unwrap()["state"],
-            "WAITING_APPROVAL"
+            lease.advance_offline().unwrap().state,
+            BrokerState::WaitingApproval
         );
         assert!(winner.0.is_empty() && other.0.is_empty());
     }
@@ -298,8 +388,8 @@ mod tests {
     fn stale_or_expired_lease_cannot_send_a_broker_request() {
         let mut worker = Fake([claim_reply(), heartbeat(409, json!({}))].into());
         let mut lease = claim(&mut worker).unwrap().unwrap();
-        assert_eq!(lease.advance_offline(None), Err(Error::LeaseLost));
-        assert_eq!(lease.advance_offline(None), Err(Error::LeaseLost));
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
         assert!(worker.0.is_empty());
     }
 
@@ -314,8 +404,8 @@ mod tests {
             .into(),
         );
         let mut lease = claim(&mut worker).unwrap().unwrap();
-        assert_eq!(lease.advance_offline(None), Err(Error::DispatchUnknown));
-        assert_eq!(lease.advance_offline(None), Err(Error::LeaseLost));
+        assert_eq!(lease.advance_offline(), Err(Error::DispatchUnknown));
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
         assert!(worker.0.is_empty());
     }
 
@@ -346,8 +436,110 @@ mod tests {
                 .into(),
             );
             let mut lease = claim(&mut worker).unwrap().unwrap();
-            assert_eq!(lease.advance_offline(None), Err(Error::NotRunnable));
+            assert_eq!(lease.advance_offline(), Err(Error::NotRunnable));
             assert!(worker.0.is_empty());
+        }
+    }
+
+    fn offline(state: &str, id: &str, expected_action: &'static str) -> Script {
+        let mut request = rpc(
+            Destination::OfflineBroker,
+            STEP_PATH,
+            200,
+            json!({"state":state,"action_id":id}),
+        );
+        request.2 = expected_action;
+        request
+    }
+    fn running(expires_at: &str) -> Script {
+        heartbeat(200, json!({"status":"RUNNING","expires_at":expires_at}))
+    }
+
+    #[test]
+    fn go_waiting_approval_then_resume_echoes_the_pinned_action() {
+        let mut transport = Fake(
+            [
+                claim_reply(),
+                running("2000-02-29T21:57:03.123456789+07:00"),
+                offline("WAITING_APPROVAL", ACTION, ""),
+                running(WHEN),
+                offline("COMPLETED", ACTION, ACTION),
+            ]
+            .into(),
+        );
+        let mut lease = claim(&mut transport).unwrap().unwrap();
+        assert_eq!(
+            lease.advance_offline().unwrap().state,
+            BrokerState::WaitingApproval
+        );
+        assert_eq!(
+            lease.advance_offline().unwrap().state,
+            BrokerState::Completed
+        );
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
+        assert!(transport.0.is_empty());
+    }
+
+    #[test]
+    fn waiting_without_a_valid_id_unknown_state_and_returned_id_swap_block_dispatch() {
+        for response in [
+            json!({"state":"WAITING_APPROVAL"}),
+            json!({"state":"WAITING_APPROVAL","action_id":""}),
+            json!({"state":"WAITING_APPROVAL","action_id":"not-an-id"}),
+            json!({"state":"UNKNOWN","action_id":ACTION}),
+        ] {
+            let mut transport = Fake(
+                [
+                    claim_reply(),
+                    running(WHEN),
+                    rpc(Destination::OfflineBroker, STEP_PATH, 200, response),
+                ]
+                .into(),
+            );
+            let mut lease = claim(&mut transport).unwrap().unwrap();
+            assert_eq!(lease.advance_offline(), Err(Error::DispatchUnknown));
+            assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
+        }
+        let mut transport = Fake(
+            [
+                claim_reply(),
+                running(WHEN),
+                offline("WAITING_APPROVAL", ACTION, ""),
+                running(WHEN),
+                offline("COMPLETED", RUN, ACTION),
+            ]
+            .into(),
+        );
+        let mut lease = claim(&mut transport).unwrap().unwrap();
+        lease.advance_offline().unwrap();
+        assert_eq!(lease.advance_offline(), Err(Error::DispatchUnknown));
+    }
+
+    #[test]
+    fn rejects_bad_expiry_in_both_claim_and_heartbeat() {
+        for bad in [
+            "",
+            "now",
+            "2025-02-29T02:00:00Z",
+            "2024-02-29T24:00:00Z",
+            "2024-02-29 02:00:00Z",
+            "2024-02-29T02:00:00.010Z",
+            "2024-02-29T02:00:00.1234567891Z",
+            "2024-02-29T02:00:00+09:99",
+            "2024-02-29T02:00:00+00:00",
+        ] {
+            let mut malformed = grant();
+            malformed["expires_at"] = json!(bad);
+            let mut invalid_claim =
+                Fake([rpc(Destination::Api, CLAIM_PATH, 200, malformed)].into());
+            assert!(
+                matches!(claim(&mut invalid_claim), Err(Error::InvalidReply)),
+                "{bad}"
+            );
+            let mut transport = Fake([claim_reply(), running(bad)].into());
+            let mut lease = claim(&mut transport).unwrap().unwrap();
+            assert_eq!(lease.advance_offline(), Err(Error::InvalidReply), "{bad}");
+            assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
         }
     }
 }
