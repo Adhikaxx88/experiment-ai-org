@@ -132,3 +132,125 @@ pub fn preview_router(enabled: bool) -> Router {
             }),
         )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::{to_bytes, Body},
+        http::{Method, Request},
+        response::Response,
+    };
+    use tower::ServiceExt;
+
+    async fn request(enabled: bool, method: Method, uri: &str) -> Response {
+        preview_router(enabled)
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    async fn body_text(response: Response) -> String {
+        String::from_utf8(
+            to_bytes(response.into_body(), 16384)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn serves_semantic_read_only_fixture() {
+        let res = request(true, Method::GET, "/workspace?title=Injected").await;
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(
+            res.headers()[header::CONTENT_TYPE],
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(res.headers()[header::CONTENT_SECURITY_POLICY], CSP);
+        assert_eq!(res.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(res.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        let html = body_text(res).await;
+        for label in [
+            "<!doctype html>",
+            "<html lang=\"id\">",
+            "<main>",
+            "<h1>Pemesanan kursi kantor</h1>",
+            "Menunggu persetujuan",
+            "Persetujuan tertunda",
+            "2 dari 4 selesai",
+            "Periksa data &amp; anggaran",
+            "Ditahan",
+            "Antre",
+            "Keputusan</dt><dd>2",
+            "Receipt</dt><dd>0",
+        ] {
+            assert!(html.contains(label), "missing: {label}; {html}");
+        }
+        assert_eq!(html.matches("<li>").count(), 4);
+        for forbidden in [
+            "Injected", "<script", "<button", "<form", "<input", "<iframe", "http://", "https://",
+        ] {
+            assert!(!html.contains(forbidden), "forbidden: {forbidden}");
+        }
+        let css = request(true, Method::GET, "/workspace.css").await;
+        assert_eq!(
+            css.headers()[header::CONTENT_TYPE],
+            "text/css; charset=utf-8"
+        );
+        assert_eq!(body_text(css).await, CSS);
+    }
+
+    #[tokio::test]
+    async fn disabled_router_exposes_nothing() {
+        for uri in ["/workspace?enabled=true", "/workspace.css"] {
+            let res = request(false, Method::GET, uri).await;
+            assert_eq!(res.status(), StatusCode::NOT_FOUND);
+            assert!(body_text(res).await.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn no_approval_or_mutation() {
+        assert_eq!(
+            request(true, Method::POST, "/workspace/approve")
+                .await
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
+            assert_eq!(
+                request(true, method, "/workspace").await.status(),
+                StatusCode::METHOD_NOT_ALLOWED
+            );
+        }
+    }
+
+    #[test]
+    fn title_is_text_not_html() {
+        let html = render("</h1><script>bad()</script>&".into(), sample());
+        assert!(!html.contains("<script"));
+        assert!(html.contains("&lt;script"));
+        assert!(html.contains("&amp;</h1>"));
+    }
+
+    #[test]
+    fn running_does_not_imply_pending_approval() {
+        let html = render(
+            "Contoh".into(),
+            Preview {
+                status: RunStatus::Running,
+                ..sample()
+            },
+        );
+        assert!(html.contains("Sedang berjalan"));
+        assert!(!html.contains("<aside"));
+    }
+}
