@@ -1,0 +1,135 @@
+--- a/services/internal/broker/offline_test.go
++++ b/services/internal/broker/offline_test.go
+@@ -21,6 +21,7 @@
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"os"
++	osexec "os/exec"
+ 	"path/filepath"
+ 	"strings"
+ 	"sync"
+@@ -28,6 +29,9 @@
+ 	"time"
+ )
+ 
++func TestRustActivationWire(t *testing.T)          { testOfflineRunControl(t, true, "rust-wire") }
++func TestRustActivationTerminalProof(t *testing.T) { testOfflineRunControl(t, true, "rust-proof") }
++
+ func TestOfflineRunControl(t *testing.T)                 { testOfflineRunControl(t, false, "") }
+ func TestOfflineActivationRecoveryEndToEnd(t *testing.T) { testOfflineRunControl(t, true, "") }
+ func TestOfflineActivationLeaseFences(t *testing.T) {
+@@ -114,6 +118,114 @@
+ 		Run c.UUID `json:"run_id"`
+ 	}
+ 	must(t, json.Unmarshal(call(h, "/api/v1/runs", tokens["owner"], wire(t, brief), map[string]string{"Idempotency-Key": "office"}, 202), &created))
++	if fault == "rust-wire" || fault == "rust-proof" {
++		apiServer := httptest.NewServer(h)
++		defer apiServer.Close()
++		var brokerPosts int
++		var mu sync.Mutex
++		offlineServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			mu.Lock()
++			defer mu.Unlock()
++			brokerPosts++
++			limit := 1
++			if fault == "rust-proof" {
++				limit = 3
++			}
++			if brokerPosts > limit || r.URL.Path != "/internal/v1/offline/step" || r.Method != "POST" {
++				t.Error("unexpected Broker write")
++				w.WriteHeader(500)
++				return
++			}
++			completed := httptest.NewRecorder()
++			s.offlineStep(completed, r)
++			var result Result
++			if completed.Code != 200 || json.Unmarshal(completed.Body.Bytes(), &result) != nil {
++				t.Error("Broker returned wrong response", completed.Code)
++				w.WriteHeader(500)
++				return
++			}
++			expected := []string{"PREPARED", "WAITING_APPROVAL", "COMPLETED"}[brokerPosts-1]
++			if result.State != expected {
++				t.Errorf("Broker state %s want %s", result.State, expected)
++				w.WriteHeader(500)
++				return
++			}
++			if brokerPosts < limit {
++				if brokerPosts == 2 {
++					f := fixture{db: db, api: h, owner: tokens["approver"], action: c.ActionRequest{RunID: created.Run}}
++					f.approve(t, result.Action)
++				}
++				w.Header().Set("Content-Type", "application/json")
++				w.WriteHeader(200)
++				_, _ = w.Write(completed.Body.Bytes())
++				return
++			}
++
++			conn, _, err := w.(http.Hijacker).Hijack()
++			if err != nil {
++				t.Error(err)
++				return
++			}
++			_ = conn.Close()
++		}))
++		defer offlineServer.Close()
++		runProbe := func(mode string) string {
++			t.Helper()
++			probe := os.Getenv("NUSA_RUST_ACTIVATION_PROBE")
++			if !filepath.IsAbs(probe) {
++				t.Fatal("NUSA_RUST_ACTIVATION_PROBE must name the absolute path to the isolated probe")
++			}
++			exe := osexec.Command(probe)
++			exe.Stdin = strings.NewReader(strings.Join([]string{apiServer.URL, offlineServer.URL, tokens["worker"], cfg.Token, mode}, "\n"))
++			out, err := exe.CombinedOutput()
++			if err != nil {
++				t.Fatalf("Rust %s failed: %v %s", mode, err, out)
++			}
++			return strings.TrimSpace(string(out))
++		}
++		if fault == "rust-proof" {
++			proof := runProbe("lost-dispatch")
++			var expected string
++			must(t, db.QueryRow(`SELECT d.receipt_id::text FROM public.broker_dispatch d
++                WHERE d.project_id=$1 AND d.run_id=$2 AND d.state='COMPLETED' AND `+evidence.VerifiedDispatchReceipt,
++				project, created.Run).Scan(&expected))
++			if proof != expected {
++				t.Fatal("Rust did not recover the exact persisted verified receipt")
++			}
++			call(h, "/api/v1/claims", tokens["worker"], nil, nil, 409)
++			mu.Lock()
++			if brokerPosts != 3 {
++				t.Errorf("recovery performed an extra Broker POST: %d", brokerPosts)
++			}
++			mu.Unlock()
++			f := fixture{db: db, api: h, owner: tokens["approver"], action: c.ActionRequest{RunID: created.Run}}
++			f.expectCounts(t, 1, 1)
++			return
++		}
++		runProbe("lost-prepare")
++		var task c.UUID
++		var bindings, actionRequests int
++		must(t, db.QueryRow("SELECT task_id FROM public.offline_activations WHERE project_id=$1 AND run_id=$2",
++			project, created.Run).Scan(&task))
++		must(t, db.QueryRow(`SELECT (SELECT count(*) FROM public.offline_activations WHERE project_id=$1 AND run_id=$2),
++          (SELECT count(*) FROM public.action_requests WHERE project_id=$1 AND run_id=$2)`, project, created.Run).Scan(&bindings, &actionRequests))
++		if task != planID(created.Run, "purchase") || bindings != 1 || actionRequests != 0 {
++			t.Fatal("prepare did not retain exactly one binding and zero action requests")
++		}
++		exec(t, db, "UPDATE public.run_leases SET expires_at=clock_timestamp()-interval '1 second' WHERE project_id=$1 AND run_id=$2", project, created.Run)
++		runProbe("successor")
++		var generation int
++		must(t, db.QueryRow("SELECT generation FROM public.run_leases WHERE project_id=$1 AND run_id=$2", project, created.Run).Scan(&generation))
++		mu.Lock()
++		if brokerPosts != 1 || generation != 2 {
++			t.Errorf("recovery did not stay read-only: posts=%d generation=%d", brokerPosts, generation)
++		}
++		mu.Unlock()
++		f := fixture{db: db, api: h, owner: tokens["approver"], action: c.ActionRequest{RunID: created.Run}}
++		f.expectCounts(t, 0, 0)
++		return
++	}
++
+ 	var lease struct {
+ 		Run        c.UUID `json:"run_id"`
+ 		Generation int64

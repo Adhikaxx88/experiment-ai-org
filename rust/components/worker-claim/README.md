@@ -99,3 +99,27 @@ and creates the task before dispatch. Do not derive an ID from opaque Case,
 enumerate tasks, use the legacy unleased observe response as proof, or
 interpret no row as permission to replay. Require durable execution
 intent and disposable Go/PostgreSQL + Rust crash/restart acceptance.
+
+## Opt-in OfflineActivation client
+
+Go #77 at `ca174978506a33b8eae4b22906fc6145fcf448e0` introduces the persisted
+offline-purchase binding. `Claim::into_offline_activation` consumes the
+lease handle. A generation-1 `prepare` sends one prepare-only Broker POST;
+the authenticated lease-bound GET selector must confirm the same run/task
+binding before `advance` can dispatch. If prepare is lost or the binding
+cannot be confirmed, the wrapper stays read-only. There is no fallback to
+legacy observe or automatic reprepare/retry.
+
+`receipt_status` reads Go's binding first, then Go's verified proof on
+that task, using the same worker session and generation. It accepts no task
+ID from callers or opaque Case. A missing binding is NEEDS_REVIEW, not
+authorization. Successors cannot prepare/heartbeat/dispatch. Terminal runs
+without a claim remain on existing owner/operator readback. The active
+Go/Python runtime and the existing legacy Rust adapter default are unchanged.
+
+This client uses the existing transport interfaces; it adds no HTTP
+implementation, credentials, defaults, DB schema, or runtime wiring.
+Go #77 and its #73/#71 dependencies must land before using this client.
+The interface tests use pinned wire shapes. A separate localhost probe in
+[`tests/interop/`](tests/interop/README.md) checks the exact Go handlers
+on disposable PostgreSQL; no production HTTP transport is introduced.
