@@ -1,6 +1,8 @@
 //! Client-side protocol adapter for the existing Nusa authoritative run lease.
 #![forbid(unsafe_code)]
 
+pub mod receipt_status;
+
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
