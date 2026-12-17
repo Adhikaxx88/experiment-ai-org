@@ -9,6 +9,25 @@ fn run(args: &[&str]) -> Output {
 }
 
 #[test]
+fn reports_package_version_without_a_plan() {
+    let out = run(&["--version"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        out.stdout,
+        concat!("nusa ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+    );
+    assert!(out.stderr.is_empty());
+}
+
+#[test]
+fn version_rejects_extra_arguments() {
+    let out = run(&["--version", "tests/data/join.json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(out.stderr.starts_with(b"usage:"));
+}
+
+#[test]
 fn reports_task_count() {
     let out = run(&["check", "tests/data/join.json"]);
     assert!(out.status.success());
