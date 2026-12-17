@@ -1,6 +1,9 @@
 //! Validate the dependency projection of a Nusa plan without allocating task payloads.
 #![forbid(unsafe_code)]
 
+mod scheduler;
+pub use scheduler::{Error, Outcome, Scheduler, State};
+
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, PartialEq, Eq)]
