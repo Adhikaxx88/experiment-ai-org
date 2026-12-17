@@ -1,0 +1,32 @@
+{
+  "tasks": [
+    {
+      "key": "sensor",
+      "objective": "Calibrate sensor",
+      "done_when": [
+        "reading recorded"
+      ],
+      "capability": "metrology"
+    },
+    {
+      "key": "loadcell",
+      "objective": "Calibrate loadcell",
+      "done_when": [
+        "reading recorded"
+      ],
+      "capability": "metrology"
+    },
+    {
+      "key": "report",
+      "objective": "Calibrate report",
+      "done_when": [
+        "reading recorded"
+      ],
+      "capability": "metrology",
+      "depends_on": [
+        "sensor",
+        "loadcell"
+      ]
+    }
+  ]
+}

@@ -164,3 +164,9 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T25 | T25-M01 | Docker Desktop dan persetujuan lokal | Dari profil T25 di deployment.md, kirim kasus pengadaan, hentikan Worker saat HOLD, setujui dari sesi approver dan mulai kembali Worker. Periksa receipt dan artefak. | Tepat satu order simulasi dan receipt; workspace menampilkan read-back 20 kursi hitam dengan USD 800. | | PENDING MANUAL VERIFICATION | |
+
+## T28 · Pemeriksa plan lokal Rust
+
+| Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T28 | T28-M01 | CLI lokal Windows | Dari rust/ di PowerShell, jalankan dua perintah cargo run pada bagian T28 panduan pengembangan. Cek $LASTEXITCODE setelah masing-masing. | Join: valid tasks=3 dan exit 0. Cycle: cycle dan exit 1. Isi task tidak dicetak. | | PENDING MANUAL VERIFICATION | |

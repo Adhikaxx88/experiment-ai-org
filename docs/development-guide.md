@@ -32,3 +32,23 @@ Foundation memegang migrasi, kontrak, Compose dan store bersama Backend. Backend
 Setiap agent memperbarui [checklist manual bersama](manual-verification.md) untuk skenario task-nya sebelum review. Gunakan ID yang sudah ada untuk skenario yang sama. Status PENDING MANUAL VERIFICATION mengikuti ketentuan di checklist dan tidak menggantikan approval.
 
 Periksa `git diff --check` serta `git diff --cached --check`. Push branch fitur dan ajukan satu PR ke `develop`. Sertakan task dan owner, ringkasan, SHA, file, perubahan kontrak atau migrasi, perintah dan hasil nyata, screenshot bila perlu, batasan, rollback serta status DONE, PENDING MANUAL VERIFICATION, BLOCKED atau NEEDS DECISION. Reviewer memeriksa semua dependensi. Setelah merge dan backup terverifikasi, branch sementara yang sudah tidak diperlukan boleh dipensiunkan sesuai keputusan owner. [Rilis](deployment.md) mengikuti jalur develop ke main.
+
+## T28 · Validasi plan Rust secara lokal
+
+Dari root repo, masuk ke `rust/`. Gunakan rustup dengan toolchain yang dipatok di `rust/rust-toolchain.toml`.
+Build pertama perlu mengunduh dependency. Setelah itu tambahkan `--offline` pada perintah Cargo yang memakai dependency.
+
+```sh
+cd rust
+cargo test --locked --workspace
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo run --locked -- check nusa/tests/data/join.json
+cargo run --locked -- check nusa/tests/data/cycle.json
+```
+
+Perintah terakhir **sengaja gagal**. Binary `nusa check <plan.json>` mencetak `valid tasks=3` untuk join (exit 0), atau kode seperti `cycle` untuk plan tidak valid (exit 1). Cara panggil salah atau file tidak terbaca memberi exit 2. Gunakan file JSON lokal biasa, bukan stream tanpa akhir.
+
+**Cakupan.** `rust/nusa/src/lib.rs` memeriksa bentuk JSON `Plan` dari `worker/orchestrator/task_plan.py`: 1–128 task, key dan capability, objective, 1–16 kriteria done_when, maksimal 64 dependency per task, referensi, duplikasi dan siklus. Contoh join mengikuti `tests/test_t12_plan.py`. CLI menolak field berulang serta input di atas 16 MiB. Batas transport ini khusus CLI. Keluaran tidak mencetak isi plan.
+
+Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak ada assignment, dispatch, akses model, DB atau perubahan Compose. Worker Python tetap otoritatif. Sebelum mengganti jalur produksi, bandingkan lagi kontrak di kedua implementasi dan uji integrasi pada stack aktual.

@@ -1,0 +1,7 @@
+[workspace]
+members = ["nusa"]
+resolver = "2"
+
+[profile.release]
+strip = true
+lto = "thin"
