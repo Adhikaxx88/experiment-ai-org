@@ -23,6 +23,8 @@ pub struct Binding {
     pub project: u128,
     pub run: u128,
     pub task: u128,
+    /// Nonzero, unique per dispatch across tiers; supplied by the trusted host.
+    pub attempt_id: u128,
     pub attempt: u32,
     pub artifact_digest: [u8; 32],
     pub evaluator_digest: [u8; 32],
@@ -68,6 +70,7 @@ fn bound(v: Binding) -> bool {
     v.project != 0
         && v.run != 0
         && v.task != 0
+        && v.attempt_id != 0
         && v.attempt != 0
         && v.artifact_digest != [0; 32]
         && v.evaluator_digest != [0; 32]

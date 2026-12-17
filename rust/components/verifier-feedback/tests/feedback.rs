@@ -4,6 +4,7 @@ const B: Binding = Binding {
     project: 3,
     run: 7,
     task: 9,
+    attempt_id: 100,
     attempt: 1,
     artifact_digest: [2; 32],
     evaluator_digest: [3; 32],
@@ -22,6 +23,7 @@ fn rejected(binding: Binding, tags: &[PublicReason]) -> Evidence<'_> {
 #[test]
 fn only_one_repair_allowed_per_tier() {
     let b2 = Binding {
+        attempt_id: 101,
         attempt: 2,
         artifact_digest: [4; 32],
         ..B
@@ -148,5 +150,27 @@ fn invalid_receipt_private_finding_and_eval_error_do_not_emit_tags() {
             })
         ),
         Decision::Verified
+    );
+}
+
+#[test]
+fn prior_tier_feedback_cannot_be_reused_at_the_same_slot() {
+    // Same ordinal, artifact and evaluator, different trusted attempt identity.
+    let next_tier = Binding {
+        attempt_id: 200,
+        ..B
+    };
+    assert_eq!(
+        decide(next_tier, None, Some(rejected(B, REASONS))),
+        Decision::Review(ReviewCause::InvalidEvidence),
+    );
+    assert_eq!(
+        decide(next_tier, None, Some(rejected(next_tier, REASONS))),
+        Decision::Retry(vec![TAG]),
+    );
+    let missing = Binding { attempt_id: 0, ..B };
+    assert_eq!(
+        decide(missing, None, Some(rejected(missing, REASONS))),
+        Decision::Review(ReviewCause::InvalidEvidence),
     );
 }

@@ -7,6 +7,8 @@ Broker. Fokusnya kontrak feedback bertipe yang boleh dikirim ke worker.
 
 Host wajib memeriksa otorisasi, autentikasi receipt, dan status terbaru.
 Evidence diikat ke project, run, task, attempt, artifact dan evaluator.
+Host harus memberi ID nonzero yang unik untuk setiap dispatch lintas tier
+dan menyimpannya secara durable; ordinal attempt dalam tier tidak cukup.
 Library mencocokkan nilai, bukan memverifikasi signature. Policy denial,
 kuota habis, dan side effect yang belum jelas mengalahkan verdict. Tidak
 ada retry untuk ketiganya. Missing/mismatch, evaluasi error dan temuan
