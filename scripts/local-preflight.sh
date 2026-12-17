@@ -7,6 +7,7 @@ usage() {
     printf '%s\n' \
         'Usage: bash local-preflight.sh rust <exact-head-sha>' \
         '       bash local-preflight.sh {t22|t23} <exact-head-sha>' \
+        '       bash local-preflight.sh t06-gateway-unit <exact-head-sha>' \
         '       bash local-preflight.sh t25 <exact-head-sha> --isolated-disposable-docker' \
         'Run from the target checkout. See the local preflight section in docs/development-guide.md.' >&2
     exit 2
@@ -17,7 +18,7 @@ gate=$1
 expected=$2
 [[ $expected =~ ^[0-9a-f]{40}$ ]] || usage
 case "$gate" in
-    rust|t22|t23) (( $# == 2 )) || usage ;;
+    rust|t22|t23|t06-gateway-unit) (( $# == 2 )) || usage ;;
     t25) [[ $# == 3 && $3 == --isolated-disposable-docker ]] || usage ;;
     *) usage ;;
 esac
@@ -172,6 +173,109 @@ Path(sys.argv[2]).write_text("COMPLETE", encoding="ascii")
 PY
     [[ -f "$scratch/unittest-complete" && $(<"$scratch/unittest-complete") == COMPLETE ]] \
         || fail "$gate unittest runner exited without completing the suites"
+elif [[ $gate == t06-gateway-unit ]]; then
+    pin_reference t06-acceptance.yml 0ca033e736dda6e3e421d658463c6962ae5cf8ad
+    echo 'SCOPE=T06 gateway unit subset only; excludes Docker, PostgreSQL and other jobs'
+    command -v go >/dev/null && command -v python3.12 >/dev/null && command -v gcc >/dev/null \
+        || block 'Go 1.26+, Python 3.12 and GCC required'
+    modcache=${NUSA_PREFLIGHT_GOMODCACHE:-}
+    [[ $modcache == /* && -d $modcache ]] \
+        || block 'set NUSA_PREFLIGHT_GOMODCACHE to a prepared disposable Go module cache'
+    modcache=$(cd -- "$modcache" && pwd -P) || block 'cannot open Go module cache'
+    case "$modcache/" in "$root/"*) block 'Go module cache must be outside checkout' ;; esac
+    mkdir "$scratch/home" "$scratch/tmp" "$scratch/gocache" "$scratch/pycache"
+    isolated=(env -i "PATH=$PATH" "HOME=$scratch/home" "TMPDIR=$scratch/tmp" LC_ALL=C
+        "GOTOOLCHAIN=local" "GOWORK=off" "GOPROXY=off" "GOSUMDB=off" "GOENV=off"
+        "GOFLAGS=-mod=readonly" "CGO_ENABLED=1" "CC=gcc" "GOMODCACHE=$modcache"
+        "GOCACHE=$scratch/gocache" "PYTHONDONTWRITEBYTECODE=1" "PYTHONNOUSERSITE=1")
+    version=$("${isolated[@]}" go version) || block 'genuine local Go compiler unavailable'
+    [[ $version =~ ^go[[:space:]]version[[:space:]]go1\.([0-9]+)\.([0-9]+)[[:space:]]linux/ ]] \
+        && (( BASH_REMATCH[1] >= 26 )) || block 'Go 1.26+ Linux release toolchain required'
+    printf '%s\n' "$version"
+    "${isolated[@]}" python3.12 -I -B -S -c 'import sys, unittest; sys.exit(sys.version_info[:2] != (3, 12))' \
+        || block 'Python 3.12 with unittest required'
+    run "${isolated[@]}" python3.12 --version || block 'Python version unavailable'
+    pkgs=(./internal/providers ./cmd/subscription-gateway ./internal/quota)
+    # Resolve required dependencies without network or worktree mutation first.
+    run timeout --kill-after=10s 2m "${isolated[@]}" go -C services list -test -deps "${pkgs[@]}" \
+        || block 'offline Go test dependencies cannot be resolved'
+    printf 'RUN go -C services test -json -race -count=1 %s\n' "${pkgs[*]}"
+    rc=0
+    timeout --kill-after=10s 15m "${isolated[@]}" go -C services test -json -race -count=1 "${pkgs[@]}" \
+        >"$scratch/go-test.json" || rc=$?
+    cat -- "$scratch/go-test.json"
+    (( rc == 0 )) || fail "Go gateway race subset failed (exit $rc)"
+    run "${isolated[@]}" python3.12 -I -B -S - "$scratch/go-test.json" <<'PY' || fail 'Go gateway test evidence incomplete'
+import json
+import sys
+
+prefix = "github.com/Adhikaxx88/Nusa-AI-Organization/services/"
+minimum = {prefix + "internal/providers": 13,
+           prefix + "cmd/subscription-gateway": 2,
+           prefix + "internal/quota": 1}
+db_excluded = {("internal/quota", name) for name in (
+    "TestQuotaLedger", "TestQuotaPersistentWrite",
+    "TestQuotaPersistentRead", "TestQuotaGatewaySeed")}
+passed = {package: set() for package in minimum}
+completed = set()
+excluded = set()
+valid = True
+with open(sys.argv[1], encoding="utf-8") as stream:
+    for line in stream:
+        event = json.loads(line)
+        package, test, action = (event.get(k) for k in ("Package", "Test", "Action"))
+        if action == "fail":
+            valid = False
+        if package not in minimum:
+            continue
+        if action == "pass":
+            if not test:
+                completed.add(package)
+            elif "/" not in test:
+                passed[package].add(test)
+        if action == "skip":
+            pair = (package.removeprefix(prefix), test)
+            if pair in db_excluded:
+                excluded.add(pair)
+            else:
+                valid = False
+for package, tests in passed.items():
+    print(f"GO_PACKAGE={package} TOP_LEVEL_PASS={len(tests)}", flush=True)
+for package, test in sorted(excluded):
+    print(f"GO_DB_EXCLUDED={package}/{test}", flush=True)
+sys.exit(not (valid and completed == set(minimum) and excluded == db_excluded
+              and all(len(tests) >= minimum[package] for package, tests in passed.items())))
+PY
+    run timeout --kill-after=10s 5m "${isolated[@]}" go -C services vet "${pkgs[@]}" \
+        || fail 'Go gateway vet failed'
+    run timeout --kill-after=10s 5m "${isolated[@]}" python3.12 -I -B -S - "$scratch/gateway-python-complete" <<'PY' \
+        || fail 'Python gateway unittest failed'
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, ".")
+minimum = {"tests.subscription_gateway.test_server": 5,
+           "tests.subscription_gateway.test_integration": 4}
+for module, count in minimum.items():
+    suite = unittest.TestLoader().loadTestsFromName(module)
+    discovered = suite.countTestCases()
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    print(f"UNITTEST_MODULE={module} DISCOVERED={discovered} RUN={result.testsRun} "
+          f"SKIPS={len(result.skipped)} EXPECTED_FAILURES={len(result.expectedFailures)}",
+          flush=True)
+    if not (result.wasSuccessful() and result.testsRun == discovered >= count
+            and not result.skipped and not result.expectedFailures):
+        sys.exit(1)
+Path(sys.argv[1]).write_text("COMPLETE", encoding="ascii")
+PY
+    [[ -f "$scratch/gateway-python-complete" && $(<"$scratch/gateway-python-complete") == COMPLETE ]] \
+        || fail 'Python gateway unittest exited without completing the suites'
+    run timeout --kill-after=10s 1m "${isolated[@]}" "PYTHONPYCACHEPREFIX=$scratch/pycache" \
+        python3.12 -m py_compile scripts/check_t06.py scripts/check_t01.py scripts/check_t07.py \
+        || fail 'Python gateway script compilation failed'
+    run timeout --kill-after=10s 1m "${isolated[@]}" python3.12 -B -s scripts/verify_docs.py \
+        || fail 'Docs validation failed'
 else
     pin_reference t25-offline-worker.yml 494081a422948f11d1f6d81e3272071458d80383
     command -v docker >/dev/null || block "Docker CLI unavailable"

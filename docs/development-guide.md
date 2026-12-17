@@ -57,7 +57,7 @@ Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak
 
 Gunakan saat GitHub-hosted runner tidak tersedia. Runner ini memberi bukti
 lokal per SHA; tidak mengubah check GitHub, aturan merge, atau status required
-check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust, T22, T23, dan T25 yang
+check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust, T06, T22, T23, dan T25 yang
 menjadi rujukan runner disimpan byte-identik di `scripts/preflight-reference/`.
 Hasil lokal bukan pengganti status required check.
 
@@ -108,6 +108,26 @@ modul T22 juga, tetapi bukti tetap dilabeli sesuai mode yang dijalankan.
 bash /path/to/trusted/scripts/local-preflight.sh t22 <exact-40-char-sha>
 bash /path/to/trusted/scripts/local-preflight.sh t23 <exact-40-char-sha>
 ```
+
+Mode `t06-gateway-unit` hanya menjalankan bagian unit/offline dari langkah
+`Gateway unit, race and reusable offline tests` pada snapshot T06.
+Siapkan Go 1.26+, GCC, Python 3.12, loopback privat dan cache modul Go
+disposable di luar checkout. Runner tidak mengunduh modul, mewariskan
+credential pengguna, melakukan panggilan provider, atau memulai Docker.
+Ini bukan PASS untuk job `gateway`, job lain atau T06 acceptance penuh.
+
+```sh
+export NUSA_PREFLIGHT_GOMODCACHE=/absolute/path/to/disposable/go-modcache
+bash /path/to/trusted/scripts/local-preflight.sh t06-gateway-unit <exact-40-char-sha>
+```
+
+Runner merekam hasil race per paket, Go vet, kedua modul unittest fake
+gateway, kompilasi tiga script Python, dan checker docs. Hanya empat tes
+kuota yang membutuhkan PostgreSQL boleh tercatat sebagai `GO_DB_EXCLUDED`:
+`TestQuotaLedger`, `TestQuotaPersistentWrite`, `TestQuotaPersistentRead`
+dan `TestQuotaGatewaySeed`. Tes itu bukan PASS. Tanpa prasyarat atau cache
+yang lengkap, jangan laporkan unit subset sebagai PASS. Gate Docker/Compose,
+PostgreSQL, isolasi stack, dan job T06 lain tetap terpisah.
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH=/absolute/path/to/preinstalled/playwright-browsers
