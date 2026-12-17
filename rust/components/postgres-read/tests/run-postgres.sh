@@ -20,5 +20,12 @@ db() {
 }
 db -d postgres -c 'CREATE DATABASE nusa_pg_read_fixture'
 db -d nusa_pg_read_fixture -f tests/fixture.sql
-NUSA_PG_READ_TEST_SOCKET="$scratch/socket" cargo test --locked "$@" --test postgres -- --ignored
-
+test_name=reads_scoped_rows_from_postgres_as_select_only_role
+if NUSA_PG_READ_TEST_SOCKET="$scratch/socket" cargo test --locked "$@" --test postgres \
+    -- --ignored --exact "$test_name" >"$scratch/test.log" 2>&1; then
+    cat "$scratch/test.log"
+    grep -Fqx "test $test_name ... ok" "$scratch/test.log"
+else
+    cat "$scratch/test.log"
+    exit 1
+fi
