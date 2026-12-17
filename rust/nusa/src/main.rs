@@ -4,9 +4,13 @@ use std::{env, fs::File, io::Read, process::ExitCode};
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let file = match (args.next().as_deref(), args.next(), args.next()) {
+        (Some(command), None, None) if command == "--version" => {
+            println!("nusa {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
         (Some(command), Some(file), None) if command == "check" => file,
         _ => {
-            eprintln!("usage: nusa check <plan.json>");
+            eprintln!("usage: nusa check <plan.json> | nusa --version");
             return ExitCode::from(2);
         }
     };
