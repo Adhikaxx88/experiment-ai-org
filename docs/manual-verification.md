@@ -171,8 +171,8 @@ Source kandidat sebelum final review: `5713c272d9e538165d8ab65760af539c487c176e`
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T28 | T28-M01 | CLI lokal Windows | Dari rust/ di PowerShell, jalankan dua perintah cargo run pada bagian T28 panduan pengembangan. Cek $LASTEXITCODE setelah masing-masing. | Join: valid tasks=3 dan exit 0. Cycle: cycle dan exit 1. Isi task tidak dicetak. | | PENDING MANUAL VERIFICATION | |
 
-## Cloud · Profil VM offline
+## T29 · Cloud · Profil VM offline
 
 | Task ID | ID uji | Fitur | Command atau langkah pengujian | Expected result | Actual result | Status | Tested revision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CLOUD | CLOUD-M01 | CLI PowerShell | Dari rust/components/cloud-preflight, jalankan dua contoh PowerShell di README komponen. | Profil GCP valid: exit 0. Bind API publik: exit 1, tanpa nilai input. | | PENDING MANUAL VERIFICATION | |
+| T29 | T29-M01 | CLI PowerShell | Dari rust/components/cloud-preflight, jalankan dua contoh PowerShell di README komponen. | Profil GCP valid: exit 0. Bind API publik: exit 1, tanpa nilai input. | | PENDING MANUAL VERIFICATION | |
