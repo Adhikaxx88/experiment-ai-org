@@ -52,3 +52,7 @@ Perintah terakhir **sengaja gagal**. Binary `nusa check <plan.json>` mencetak `v
 **Cakupan.** `rust/nusa/src/lib.rs` memeriksa bentuk JSON `Plan` dari `worker/orchestrator/task_plan.py`: 1–128 task, key dan capability, objective, 1–16 kriteria done_when, maksimal 64 dependency per task, referensi, duplikasi dan siklus. Contoh join mengikuti `tests/test_t12_plan.py`. CLI menolak field berulang serta input di atas 16 MiB. Batas transport ini khusus CLI. Keluaran tidak mencetak isi plan.
 
 Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak ada assignment, dispatch, akses model, DB atau perubahan Compose. Worker Python tetap otoritatif. Sebelum mengganti jalur produksi, bandingkan lagi kontrak di kedua implementasi dan uji integrasi pada stack aktual.
+
+## Preflight saat GitHub-hosted runner tidak tersedia
+
+Pakai [local preflight](local-preflight.md) untuk bukti lokal Rust dan T25 pada SHA yang tepat. Hasil lokal tidak mengganti required check GitHub.
