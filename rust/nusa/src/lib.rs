@@ -57,6 +57,34 @@ struct Task {
     depends_on: Vec<String>,
 }
 
+// Keep only the data needed after decoding. Save semantic errors until every
+// task's shape has been checked, preserving the validator's error precedence.
+struct GraphTask {
+    key: String,
+    depends_on: Vec<String>,
+    validation: Result<(), &'static str>,
+}
+
+impl From<Task> for GraphTask {
+    fn from(task: Task) -> Self {
+        let validation = if !valid_key(&task.key) || !valid_key(&task.capability) {
+            Err("invalid_key_or_capability")
+        } else if !description(&task.objective)
+            || task.done_when.is_empty()
+            || !task.done_when.iter().all(|s| description(s))
+        {
+            Err("invalid_description_or_criteria")
+        } else {
+            Ok(())
+        };
+        Self {
+            key: task.key,
+            depends_on: task.depends_on,
+            validation,
+        }
+    }
+}
+
 fn valid_key(s: &str) -> bool {
     matches!(s.as_bytes().first(), Some(b'a'..=b'z'))
         && s.len() <= 64
@@ -89,20 +117,14 @@ pub fn check(input: &[u8]) -> Result<usize, &'static str> {
             if !raw.starts_with('{') {
                 return Err("invalid_json_or_shape");
             }
-            serde_json::from_str::<Task>(raw).map_err(|_| "invalid_json_or_shape")
+            serde_json::from_str::<Task>(raw)
+                .map(GraphTask::from)
+                .map_err(|_| "invalid_json_or_shape")
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut index = BTreeMap::new();
     for (i, task) in tasks.iter().enumerate() {
-        if !valid_key(&task.key) || !valid_key(&task.capability) {
-            return Err("invalid_key_or_capability");
-        }
-        if !description(&task.objective)
-            || task.done_when.is_empty()
-            || !task.done_when.iter().all(|s| description(s))
-        {
-            return Err("invalid_description_or_criteria");
-        }
+        task.validation?;
         if index.insert(task.key.as_str(), i).is_some() {
             return Err("duplicate_task");
         }
@@ -182,6 +204,28 @@ mod tests {
         assert_eq!(
             validate(vec![task("a", &["b"]), task("b", &["a"]), task("c", &[])]),
             Err("cycle")
+        );
+    }
+
+    #[test]
+    fn preserves_error_precedence_across_tasks_and_phases() {
+        let mut bad_description = task("b", &[]);
+        bad_description["objective"] = json!(" ");
+        assert_eq!(
+            validate(vec![task("9invalid", &[]), json!({"key":"b"})]),
+            Err("invalid_json_or_shape")
+        );
+        assert_eq!(
+            validate(vec![
+                task("a", &[]),
+                task("a", &[]),
+                bad_description.clone()
+            ]),
+            Err("duplicate_task")
+        );
+        assert_eq!(
+            validate(vec![task("a", &["missing"]), bad_description]),
+            Err("invalid_description_or_criteria")
         );
     }
 
