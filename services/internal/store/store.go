@@ -202,40 +202,48 @@ func (s Store) transition(ctx context.Context, project, id c.UUID, version int64
 // Tasks are immutable and may reference only previously inserted tasks in the
 // same run. This makes a cycle impossible through this interface.
 func (s Store) AddTask(ctx context.Context, project c.UUID, raw []byte) error {
+	_, err := transaction(ctx, s, func(tx *sql.Tx) (bool, error) {
+		return true, s.AddTaskTx(ctx, tx, project, raw)
+	})
+	return err
+}
+
+// AddTaskTx writes a scoped task under the caller's transaction without committing.
+func (s Store) AddTaskTx(ctx context.Context, tx *sql.Tx, project c.UUID, raw []byte) error {
+	if tx == nil {
+		return ErrConflict
+	}
 	t, err := c.Decode[c.Task](raw)
 	if err != nil {
 		return err
 	}
 	body, _ := json.Marshal(t)
-	_, err = transaction(ctx, s, func(tx *sql.Tx) (bool, error) {
-		r, _, err := snapshot(ctx, tx, project, t.RunID, true)
+	r, _, err := snapshot(ctx, tx, project, t.RunID, true)
+	if err != nil {
+		return err
+	}
+	var same bool
+	err = tx.QueryRowContext(ctx, "SELECT brief=$1::jsonb FROM public.subtasks WHERE run_id=$2 AND id=$3", string(body), t.RunID, t.TaskID).Scan(&same)
+	if err == nil && same {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil || r.Status != c.RunStatusRunning {
+		return ErrConflict
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO public.subtasks(id,run_id,brief) VALUES($1,$2,$3)", t.TaskID, t.RunID, string(body))
+	if err != nil {
+		return err
+	}
+	for _, dep := range t.DependsOn {
+		_, err = tx.ExecContext(ctx, "INSERT INTO public.subtask_dependencies(run_id,subtask_id,depends_on_subtask_id) VALUES($1,$2,$3)", t.RunID, t.TaskID, dep)
 		if err != nil {
-			return false, err
+			return err
 		}
-		var same bool
-		err = tx.QueryRowContext(ctx, "SELECT brief=$1::jsonb FROM public.subtasks WHERE run_id=$2 AND id=$3", string(body), t.RunID, t.TaskID).Scan(&same)
-		if err == nil && same {
-			return true, nil
-		}
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return false, err
-		}
-		if err == nil || r.Status != c.RunStatusRunning {
-			return false, ErrConflict
-		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO public.subtasks(id,run_id,brief) VALUES($1,$2,$3)", t.TaskID, t.RunID, string(body))
-		if err != nil {
-			return false, err
-		}
-		for _, dep := range t.DependsOn {
-			_, err = tx.ExecContext(ctx, "INSERT INTO public.subtask_dependencies(run_id,subtask_id,depends_on_subtask_id) VALUES($1,$2,$3)", t.RunID, t.TaskID, dep)
-			if err != nil {
-				return false, err
-			}
-		}
-		return true, nil
-	})
-	return err
+	}
+	return nil
 }
 
 func (s Store) Request(ctx context.Context, p Principal, raw []byte) (c.UUID, error) {

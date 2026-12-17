@@ -22,21 +22,23 @@ import (
 
 type offlineGeneration struct{}
 type offlineRuntime struct {
-	Project c.UUID
-	Tenant  c.UUID
-	Token   string
-	Seed    string
-	key     ed25519.PrivateKey
+	ActivationV1 bool
+	Project      c.UUID
+	Tenant       c.UUID
+	Token        string
+	Seed         string
+	key          ed25519.PrivateKey
 }
 type offlineRequest struct {
 	Run        c.UUID `json:"run_id"`
 	Generation int64  `json:"generation"`
 	Expected   c.UUID `json:"action_id"`
 	Observe    bool   `json:"observe"`
+	Prepare    bool   `json:"prepare,omitempty"`
 }
 
 const offlineGoal = "Purchase 20 black chairs for USD 800 total"
-const offlineResource c.Key = "store.approved.simulation"
+const offlineResource = c.OfflinePurchaseResource
 
 // The operator creates a fresh project namespace and signing seed for this offline profile.
 func (s *Service) openOffline() error {
@@ -130,6 +132,25 @@ func (s *Service) offlineStep(w http.ResponseWriter, r *http.Request) {
 func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result, error) {
 	var empty Result
 	cfg := s.offline
+	if v.Prepare {
+		if !cfg.ActivationV1 || v.Observe || v.Expected != "" {
+			return empty, identity.ErrDenied
+		}
+		return s.prepareOffline(ctx, v)
+	}
+	if !cfg.ActivationV1 {
+		var activated bool
+		if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM public.offline_activations WHERE project_id=$1 AND run_id=$2)`, cfg.Project, v.Run).Scan(&activated); err != nil {
+			return empty, err
+		}
+		if activated {
+			return Result{State: "NEEDS_REVIEW"}, ErrUncertain
+		}
+	}
+	if v.Observe && cfg.ActivationV1 {
+		// Activated runs use the lease-fenced API, or owner/operator terminal readback.
+		return empty, identity.ErrDenied
+	}
 	if v.Observe {
 		// Read-only recovery after a lost reply or an expired generation. This path
 		// cannot provision, transition a case, consume quota or dispatch.
@@ -138,7 +159,9 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 		err := s.DB.QueryRowContext(ctx, `SELECT r.status,q.id,rc.receipt_ref FROM public.runs r
             LEFT JOIN public.action_requests q ON q.run_id=r.id AND q.project_id=r.project_id AND q.request_key=$3 AND q.actor='buyer'
             LEFT JOIN public.receipts rc ON rc.action_id=q.id
-            WHERE r.id=$1 AND r.project_id=$2`, v.Run, cfg.Project, planID(v.Run, "purchase")).Scan(&status, &action, &receipt)
+            WHERE r.id=$1 AND r.project_id=$2 AND NOT EXISTS (
+                SELECT FROM public.offline_activations a WHERE a.project_id=r.project_id AND a.run_id=r.id
+            )`, v.Run, cfg.Project, planID(v.Run, "purchase")).Scan(&status, &action, &receipt)
 		if err != nil || (v.Expected != "" && string(v.Expected) != action.String) {
 			return empty, identity.ErrDenied
 		}
@@ -180,17 +203,43 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 	if err != nil {
 		return empty, err
 	}
-	if in.Goal != offlineGoal || in.Owner != "owner" || in.Domain != "business" || in.Risk != c.RiskConsequential || len(in.Scope.Resources) != 1 || in.Scope.Resources[0] != offlineResource ||
-		len(in.InputRefs) != 1 || in.InputRefs[0] != "quote" || in.Limits.BusinessCents != 80000 {
+	if !offlineCase(in) {
 		return finish(c.RunStatusFailed)
 	}
 	task := planID(v.Run, "purchase")
-	action := c.ActionRequest{SchemaVersion: "1.0", RunID: v.Run, TaskID: task, Actor: "buyer", Tool: "create_order", Resource: offlineResource, Args: c.Arguments{InputRefs: []c.Key{"quote"}, AmountCents: 80000}, IdempotencyKey: c.Key(task)}
+	if cfg.ActivationV1 {
+		bound, err := s.activationTask(ctx, cfg.Project, v.Run, v.Generation)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Result{State: "NEEDS_REVIEW"}, ErrUncertain
+		}
+		if err != nil {
+			return empty, err
+		}
+		if bound != task {
+			return Result{State: "NEEDS_REVIEW"}, ErrUncertain
+		}
+	}
+	action := c.OfflinePurchaseAction(v.Run, task)
 	var prior c.UUID
 	var dispatch, approval string
-	err = s.DB.QueryRowContext(ctx, `SELECT q.id,COALESCE(d.state,''),COALESCE(a.status,'') FROM public.action_requests q
- LEFT JOIN public.broker_dispatch d ON d.action_id=q.id LEFT JOIN public.approvals a ON a.action_id=q.id
- WHERE q.project_id=$1 AND q.run_id=$2 AND q.request_key=$3`, cfg.Project, v.Run, task).Scan(&prior, &dispatch, &approval)
+	var tenantActionMatch bool
+	const priorScope = ` FROM public.action_requests q
+ LEFT JOIN public.broker_dispatch d ON (d.project_id,d.run_id,d.action_id)=(q.project_id,q.run_id,q.id)
+ LEFT JOIN public.approvals a ON (a.project_id,a.run_id,a.action_id)=(q.project_id,q.run_id,q.id)
+ WHERE q.project_id=$1 AND q.run_id=$2 AND q.request_key=$3`
+	const priorColumns = "SELECT q.id,COALESCE(d.state,''),COALESCE(a.status,'')"
+	if cfg.ActivationV1 {
+		canonical, encodeErr := json.Marshal(action)
+		if encodeErr != nil {
+			return empty, encodeErr
+		}
+		err = s.DB.QueryRowContext(ctx, priorColumns+",q.task_id=$5 AND q.actor='buyer' AND q.payload=$4::jsonb"+priorScope, cfg.Project, v.Run, task, string(canonical), task).Scan(&prior, &dispatch, &approval, &tenantActionMatch)
+		if err == nil && !tenantActionMatch {
+			return Result{State: "NEEDS_REVIEW"}, ErrUncertain
+		}
+	} else {
+		err = s.DB.QueryRowContext(ctx, priorColumns+priorScope, cfg.Project, v.Run, task).Scan(&prior, &dispatch, &approval)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return empty, err
 	}
@@ -226,13 +275,15 @@ func (s *Service) advanceOffline(ctx context.Context, v offlineRequest) (Result,
 	if run.Status != c.RunStatusRunning {
 		return Result{Action: prior, State: "NEEDS_REVIEW"}, nil
 	}
-	brief := c.Task{SchemaVersion: "1.0", TaskID: task, RunID: v.Run, Objective: in.Goal, DoneWhen: in.SuccessCriteria, DependsOn: []c.UUID{}, Capability: "orders", Workspace: "private", AttemptLimit: 1}
+	brief := offlineTask(v.Run, in)
 	raw, err := json.Marshal(brief)
 	if err != nil {
 		return empty, err
 	}
-	if err = st.AddTask(ctx, cfg.Project, raw); err != nil {
-		return empty, err
+	if !cfg.ActivationV1 {
+		if err = st.AddTask(ctx, cfg.Project, raw); err != nil {
+			return empty, err
+		}
 	}
 	grant := planID(v.Run, "purchase-grant")
 	_, err = s.DB.ExecContext(ctx, `INSERT INTO public.iam_grants(grant_id,project_id,run_id,actor,agent_version,tool_id,tool_version,resource_id,resource_version,data_class,max_cents,delegable,expires_at)

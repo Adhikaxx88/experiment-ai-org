@@ -34,6 +34,7 @@ type Service struct {
 }
 
 type Result struct {
+	Task    c.UUID `json:"task_id,omitempty"`
 	Action  c.UUID `json:"action_id"`
 	State   string `json:"state"`
 	Receipt c.UUID `json:"receipt_id,omitempty"`
@@ -136,6 +137,16 @@ func (s Service) Execute(ctx context.Context, assertion identity.Secret, grant c
 	}
 	if claims.Subject != action.Actor {
 		return empty, identity.ErrDenied
+	}
+
+	marked, err := activationMarked(ctx, s.DB, claims.Project, action.RunID)
+	if err != nil {
+		return empty, err
+	}
+	if marked {
+		if _, err = s.activationCredentials(ctx, registry.Scope{Project: claims.Project, Tenant: claims.Tenant, Actor: claims.Subject}, action); err != nil {
+			return empty, err
+		}
 	}
 	st := store.Store{DB: s.DB}
 	id, err := st.Request(ctx, store.Principal{Project: claims.Project, Actor: claims.Subject}, raw)
@@ -251,6 +262,9 @@ func (s Service) admit(ctx context.Context, assertion identity.Secret, in identi
 	err = tx.QueryRowContext(ctx, `SELECT 1 FROM public.runs r JOIN public.cases c ON c.project_id=r.project_id AND c.run_id=r.id
 WHERE r.project_id=$1 AND r.id=$2 AND r.status='running' AND NOT EXISTS(SELECT FROM public.watchdog_incidents w JOIN public.broker_dispatch prior USING(action_id) WHERE prior.project_id=r.project_id AND prior.run_id=r.id AND w.state<>'RECONCILED') FOR UPDATE OF r,c`, snap.Scope.Project, snap.Action.RunID).Scan(&one)
 	if err != nil {
+		return "", err
+	}
+	if err = s.checkActivation(ctx, tx, snap); err != nil {
 		return "", err
 	}
 	active, activeErr := governance.Active(ctx, tx, snap.Scope.Project, true)
