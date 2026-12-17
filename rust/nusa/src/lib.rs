@@ -1,5 +1,6 @@
 //! Offline preflight for the planner's JSON contract. No task execution.
 #![forbid(unsafe_code)]
+pub mod contracts;
 use serde::{
     de::{Error, SeqAccess, Visitor},
     Deserialize, Deserializer,
