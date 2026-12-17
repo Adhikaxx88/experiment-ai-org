@@ -52,3 +52,4 @@ fn six_distinct_domains() {
         );
     }
 }
+pub mod documents;
