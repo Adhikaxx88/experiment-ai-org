@@ -7,7 +7,7 @@ usage() {
     printf '%s\n' \
         'Usage: bash local-preflight.sh rust <exact-head-sha>' \
         '       bash local-preflight.sh t25 <exact-head-sha> --isolated-disposable-docker' \
-        'Run from the target checkout. See docs/local-preflight.md.' >&2
+        'Run from the target checkout. See the local preflight section in docs/development-guide.md.' >&2
     exit 2
 }
 
