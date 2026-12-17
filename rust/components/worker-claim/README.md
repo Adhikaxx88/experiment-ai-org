@@ -50,3 +50,28 @@ PR adapter ini. Gate runtime sebelum rollout: uji dua klien Rust
 dengan claim serentak dan expiry/takeover pada PostgreSQL disposable
 menggunakan Go API/Broker yang sama. Tidak memerlukan atau mengakses
 kredensial produksi.
+
+## Read-only receipt check after unknown dispatch
+
+`Claim::receipt_status(task_id, checkpoint_action_id)` uses the same private
+worker API session and lease generation as the claim. Take the task UUID
+and optional expected action UUID from the trusted checkpoint, not from
+unvalidated Case or model data. A pinned action on the claim cannot be
+overridden. No renewal, retry, call to Broker, result write or state change.
+Read confirmation does not unblock the existing claim or authorize execution.
+
+This consumes the Go contract from #73 at
+`118b96528fe97196a33415458088e12c851b435c` (`services/internal/api/receipt_status.go`).
+Go/PostgreSQL owns owner, project, lease, expiry, and exact task/action/receipt
+proof. Transport must bind the same worker identity and project, issue one
+uncached GET, and enforce size and timeout before buffering. Only
+`COMPLETED` with verified IDs is accepted as completion; `NEEDS_REVIEW`
+is never safe to replay. An expired or revoked claim read is unavailable.
+For recovery across worker restarts, acquire a valid new claim via the
+existing authority and retain trusted checkpoint IDs. This crate does not
+supply persistence or make that takeover decision.
+
+This branch does not activate the Rust worker. #71 and #73 must land before
+integration, and #66 provides the Rust claim type. Rust tests use the exact
+Go response shape and a fake transport, not a live server or PostgreSQL.
+No authentication wiring or end-to-end Rust recovery is verified here.
