@@ -21,6 +21,10 @@ case "$gate" in
     *) usage ;;
 esac
 
+[[ $(uname -s) == Linux ]] || { echo 'BLOCKED: use a disposable Linux VM' >&2; exit 2; }
+export GIT_NO_REPLACE_OBJECTS=1
+# Run tools on the target checkout, but take the verifier from the trusted runner.
+runner_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 root=$(git rev-parse --show-toplevel) || { echo 'BLOCKED: not a Git checkout' >&2; exit 2; }
 root=$(cd -- "$root" && pwd -P)
 scratch_parent=${NUSA_PREFLIGHT_SCRATCH:-/tmp}
@@ -42,6 +46,8 @@ finish() {
     printf 'Local %s: %s (exit %s). Evidence: %s\n' "$gate" "$outcome" "$rc" "$log" >&3
 }
 trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 block() {
     printf 'BLOCKED: %s\n' "$*" >&2
@@ -59,11 +65,7 @@ run() {
     "$@"
 }
 check_checkout() {
-    local actual dirty
-    actual=$(git rev-parse --verify HEAD) || return 1
-    [[ $actual == "$expected" ]] || return 1
-    dirty=$(git status --porcelain=v1 --untracked-files=all --ignored) || return 1
-    [[ -z "$dirty" ]]
+    python3 -I -B "$runner_dir/verify-local-preflight.py" "$expected"
 }
 pin_workflow() {
     local actual
@@ -73,7 +75,9 @@ pin_workflow() {
 }
 
 cd "$root"
-check_checkout || block "checkout does not match the requested SHA or has tracked, untracked, or ignored changes"
+command -v python3 >/dev/null || block "Python 3 required for raw checkout verification"
+command -v timeout >/dev/null || block "GNU timeout required"
+check_checkout || block "checkout does not match the requested SHA, clean index, or raw tree"
 printf 'HEAD=%s\nUTC_START=%s\n' "$expected" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 git --version
 uname -sm
@@ -97,19 +101,23 @@ if [[ $gate == rust ]]; then
     failures=0
     for MANIFEST in "${manifests[@]}"; do
         printf 'MANIFEST=%s\n' "$MANIFEST"
-        if ! run git ls-files --error-unmatch -- ":(literal)${MANIFEST%/*}/Cargo.lock"; then
+        # The hosted matrix gives each workspace 20 minutes, and later steps
+        # do not run if an earlier command in that workspace fails.
+        timeout --kill-after=10s 20m bash -e -u -o pipefail -c "$(declare -f run)"$'\n''
+            manifest=$1
+            run git ls-files --error-unmatch -- ":(literal)${manifest%/*}/Cargo.lock"
+            run cargo fmt --manifest-path "$manifest" --all -- --check
+            run cargo test --manifest-path "$manifest" --workspace --locked
+            run cargo clippy --manifest-path "$manifest" --workspace --locked --all-targets -- -D warnings
+        ' local-preflight "$MANIFEST" || {
+            rc=$?
+            printf 'MANIFEST_EXIT=%s %s\n' "$rc" "$MANIFEST"
             failures=$((failures + 1))
-            continue
-        fi
-        run cargo fmt --manifest-path "$MANIFEST" --all -- --check || failures=$((failures + 1))
-        run cargo test --manifest-path "$MANIFEST" --workspace --locked || failures=$((failures + 1))
-        run cargo clippy --manifest-path "$MANIFEST" --workspace --locked --all-targets -- -D warnings \
-            || failures=$((failures + 1))
+        }
     done
     (( failures == 0 )) || fail "$failures command(s) failed; check logs for missing offline dependency cache"
 else
     pin_workflow .github/workflows/t25-offline-worker.yml 494081a422948f11d1f6d81e3272071458d80383
-    [[ $(uname -s) == Linux ]] || block "T25 local runner requires a disposable Linux VM"
     command -v docker >/dev/null || block "Docker CLI unavailable"
     command -v python >/dev/null || block "Python 3.12 unavailable"
     [[ -S /var/run/docker.sock ]] || block "disposable VM local Docker socket unavailable"
@@ -123,9 +131,12 @@ else
     "${isolated[@]}" python -c 'import sys; assert sys.version_info[:2] == (3, 12); from playwright.sync_api import sync_playwright' \
         || block "Python 3.12 with Playwright unavailable"
     "${isolated[@]}" docker compose version || block "system Docker Compose unavailable"
-    "${isolated[@]}" docker info --format '{{.ServerVersion}}' || block "disposable local Docker daemon unavailable"
+    timeout 30s "${isolated[@]}" docker info --format '{{.ServerVersion}}' || block "disposable local Docker daemon unavailable"
     printf 'RUN python -m tests.e2e.offline_worker (isolated environment)\n'
-    "${isolated[@]}" python -m tests.e2e.offline_worker || fail "T25 browser fixture failed"
+    timeout --kill-after=10s 30m "${isolated[@]}" python -m tests.e2e.offline_worker || {
+        rc=$?
+        fail "T25 browser fixture failed (command exit $rc); destroy the disposable VM"
+    }
 fi
 
 check_checkout || fail "checkout changed during execution; evidence is not tied to the intended SHA"
