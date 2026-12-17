@@ -70,11 +70,9 @@ func (s *server) access(r *request) error {
 }
 
 func (s *server) get(w http.ResponseWriter, r *request) error {
-	if err := s.access(r); err != nil {
-		return err
-	}
-	// Only a public result projection is exposed, never legacy result blobs,
-	// error text, file paths or evaluator inputs.
+	// Read access and the public projection share one statement snapshot.
+	// A missing or inaccessible row returns sql.ErrNoRows, mapped to 403.
+	// Never expose legacy result blobs, error text, file paths or evaluator inputs.
 	var raw []byte
 	err := s.DB.QueryRowContext(r.Context(), `SELECT jsonb_build_object(
  'schema_version','1.0','run_id',r.id,'project_id',r.project_id,'case_id',cs.case_id,
@@ -87,8 +85,8 @@ func (s *server) get(w http.ResponseWriter, r *request) error {
  'artifacts',ARRAY(SELECT artifact_id FROM public.evidence_refs WHERE run_id=r.id AND retention_until>now()))
  FROM public.runs r JOIN public.cases cs ON cs.run_id=r.id AND cs.project_id=r.project_id
  LEFT JOIN public.benchmark_runs b ON b.run_id=r.id AND b.project_id=r.project_id
- WHERE r.project_id=$1 AND r.id=$2 AND (NOT $3::boolean OR b.run_id IS NOT NULL)`,
-		r.Project, r.id(), r.Pattern == "GET /api/v1/benchmarks/{id}").Scan(&raw)
+ WHERE `+readable+` AND r.id=$4 AND (NOT $5::boolean OR b.run_id IS NOT NULL)`,
+		r.Project, r.Role, r.Actor, r.id(), r.Pattern == "GET /api/v1/benchmarks/{id}").Scan(&raw)
 	if err != nil {
 		return err
 	}

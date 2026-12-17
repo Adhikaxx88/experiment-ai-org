@@ -233,6 +233,8 @@ def test():
         for user in ["outside", "other", "reader", "python"]:
             call(user, "GET", path, 403)
         assert call("owner-a", "GET", path)["status"] == "QUEUED"
+        missing_benchmark = call("owner-a", "GET", "benchmarks/"+path.split("/")[1], 403)
+        assert missing_benchmark["error"]["code"] == "FORBIDDEN"
         assert call("owner-a", "GET", path+"/events") == ([1], "QUEUED")
         call("owner-a", "GET", path+"/events", 400, headers={"Last-Event-ID": "-1"})
         call("owner-a", "GET", path+"/events", 409, headers={"Last-Event-ID": "2"})
@@ -285,6 +287,9 @@ def test():
                 artifact = path+"/artifacts/"+result["artifacts"][0]
                 assert call("owner-a", "GET", artifact)["status"] == "VERIFIED"
                 call("other", "GET", artifact, 403)
+                for actor in ["other", "outside"]:
+                    denied_benchmark = call(actor, "GET", "benchmarks/"+run, 403)
+                    assert denied_benchmark["error"]["code"] == "FORBIDDEN"
                 assert call("owner-a", "GET", path+"/events", headers={"Last-Event-ID":"3"}) == ([4,5,6,7],"COMPLETED")
             else:
                 assert call("owner-a", "GET", path)["status"] == "FAILED"
