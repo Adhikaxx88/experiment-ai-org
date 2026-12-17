@@ -56,8 +56,10 @@ Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak
 ## Preflight saat GitHub-hosted runner tidak tersedia
 
 Gunakan saat GitHub-hosted runner tidak tersedia. Runner ini memberi bukti
-lokal per SHA; tidak mengubah check GitHub, aturan merge, workflow yang
-sudah ada, atau status required check. Laporkan hasil hosted secara terpisah.
+lokal per SHA; tidak mengubah check GitHub, aturan merge, atau status required
+check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust dan T25 yang
+menjadi rujukan runner disimpan byte-identik di `scripts/preflight-reference/`.
+Hasil lokal bukan pengganti status required check.
 
 ### Checkout dan perintah
 
@@ -122,10 +124,12 @@ mengambil kredensial lokal, dan tidak memberi izin atas provider/aksi nyata.
 - **FAIL (nonzero, biasanya 1):** perintah gate gagal, timeout, atau
   checkout berubah saat tes. Interupsi dapat keluar 130/143. Setelah T25
   gagal/interupsi, buang VM disposable; jangan pakai untuk run lain.
-- **BLOCKED (2):** SHA, alat/prasyarat, atau kontrak workflow tidak cocok.
+- **BLOCKED (2):** SHA, alat/prasyarat, atau kontrak referensi gate tidak cocok.
   Tidak mendapat PASS jika tidak ada manifest Rust atau jika T25 tidak jalan.
-- Sebelum mulai, runner membandingkan blob workflow pada SHA dengan definisi
-  yang direview. Jika berbeda, tinjau ulang pemetaan command dan pin blob.
+- Sebelum mulai, runner memeriksa hash snapshot referensi pada SHA yang diuji.
+  Checkout historis tanpa snapshot memakai path workflow lama. Snapshot yang
+  ada tetapi hash-nya berbeda tidak boleh fallback. Jika referensi berubah,
+  tinjau ulang pemetaan command dan pin blob.
 - Simpan SHA, mode, detail toolchain dan status dari `evidence.log`. File log
   privat ada di folder sementara yang dicetak runner, di luar checkout.
   Simpan hanya log yang sudah direview dan disanitasi. Bersihkan artefak

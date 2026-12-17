@@ -4,7 +4,7 @@ CLI Rust offline. Membaca rencana konfigurasi dari stdin, bukan state cloud atau
 
 ## Uji lokal dari folder ini
 
-Gunakan Rust 1.90.0 seperti job [Rust preflight](../../../.github/workflows/rust-preflight.yml).
+Gunakan Rust 1.90.0 seperti job [Rust preflight historis](../../../scripts/preflight-reference/rust-preflight.yml.snapshot).
 
 ```sh
 cargo test --locked --offline

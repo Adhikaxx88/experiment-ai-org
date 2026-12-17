@@ -264,7 +264,7 @@ The owner approved the public Crestwood HR case for T20 acceptance. The original
 | T16–T17 | Scoped PostgreSQL/pgvector retrieval, local embedding, deletion and restore, versioned proposal promotion and rollback | Knowledge and governance tests |
 | T18–T21 | Native MARBLE, CRM-Agent-Bench, HANDBOOK.md and AgentDojo adapters | Native jobs and scope notes in [benchmark guide](benchmark.md) and [execution history](execution-progress.md) |
 | T22–T23 | Lossless native JSON/CSV export, matched A–D design and per-metric analysis | [Experiment report](evaluation.md). 60 scheduled observations, zero actual Nusa trials |
-| T24 | Fresh-checkout candidate, browser intake and evidence download, controlled purchase and independent restore | [Acceptance workflow](../.github/workflows/t24-final.yml) and [release runbook](deployment.md) |
+| T24 | Fresh-checkout candidate, browser intake and evidence download, controlled purchase and independent restore | [Acceptance workflow historis](https://github.com/Adhikaxx88/Nusa-AI-Organization/blob/c428da8ed6e10fb48c9304b9bd09237b02d2184c/.github/workflows/t24-final.yml) and [release runbook](deployment.md) |
 
 The workspace sends a scoped case to the API. The worker builds a plan, checkpoints assignments and submits protected actions to the Go Broker. Identity, active policy, approval and quota guard dispatch. The evidence store publishes receipts and verified read-back; the frontend reads these over authenticated REST and SSE. The API contract enumerates session, case, project, runs/tasks/events/artifacts, claims, heartbeat, cancel, approvals, benchmark results, KB and policy endpoints. Private Broker endpoints remain isolated from the browser.
 

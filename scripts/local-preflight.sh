@@ -67,11 +67,17 @@ run() {
 check_checkout() {
     python3 -I -B "$runner_dir/verify-local-preflight.py" "$expected"
 }
-pin_workflow() {
-    local actual
-    actual=$(git rev-parse --verify "HEAD:$1") || block "missing workflow $1"
-    [[ $actual == "$2" ]] || block "workflow changed: $1; review gate commands before running"
-    printf 'WORKFLOW_BLOB=%s %s\n' "$actual" "$1"
+pin_reference() {
+    local name=$1 expected_blob=$2
+    local path="scripts/preflight-reference/$name.snapshot" actual
+    if ! actual=$(git rev-parse --verify "HEAD:$path" 2>/dev/null); then
+        # Historical target checkouts still carry the active definition.
+        # A present but mismatched snapshot must never fall back.
+        path=".github/workflows/$name"
+        actual=$(git rev-parse --verify "HEAD:$path") || block "missing gate reference: $name"
+    fi
+    [[ $actual == "$expected_blob" ]] || block "gate reference changed: $path; review commands before running"
+    printf 'GATE_REFERENCE_BLOB=%s %s\n' "$actual" "$path"
 }
 
 cd "$root"
@@ -83,7 +89,7 @@ git --version
 uname -sm
 
 if [[ $gate == rust ]]; then
-    pin_workflow .github/workflows/rust-preflight.yml 1b320a78e3ffe6af1d4a223812df65439e7dfbd3
+    pin_reference rust-preflight.yml 1b320a78e3ffe6af1d4a223812df65439e7dfbd3
     command -v cargo >/dev/null && command -v rustc >/dev/null || block "install pinned Rust beforehand"
     export RUSTUP_TOOLCHAIN=1.90.0 CARGO_NET_OFFLINE=true
     export CARGO_TARGET_DIR="$scratch/target"
@@ -117,7 +123,7 @@ if [[ $gate == rust ]]; then
     done
     (( failures == 0 )) || fail "$failures command(s) failed; check logs for missing offline dependency cache"
 else
-    pin_workflow .github/workflows/t25-offline-worker.yml 494081a422948f11d1f6d81e3272071458d80383
+    pin_reference t25-offline-worker.yml 494081a422948f11d1f6d81e3272071458d80383
     command -v docker >/dev/null || block "Docker CLI unavailable"
     command -v python >/dev/null || block "Python 3.12 unavailable"
     [[ -S /var/run/docker.sock ]] || block "disposable VM local Docker socket unavailable"
