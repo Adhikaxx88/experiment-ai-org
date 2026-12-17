@@ -1,0 +1,66 @@
+name: Rust preflight
+
+on:
+  pull_request:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust-preflight.yml'
+  push:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust-preflight.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      manifests: ${{ steps.scan.outputs.manifests }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - id: scan
+        name: Discover tracked Rust workspaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifests=$(git ls-files -z -- rust/Cargo.toml ':(glob)rust/components/*/Cargo.toml' |
+            jq -Rsc 'split("\u0000") | map(select(length > 0))')
+          echo "manifests=$manifests" >> "$GITHUB_OUTPUT"
+          if [[ "$manifests" == '[]' ]]; then
+            echo 'SKIPPED: no Rust workspace or standalone component manifest tracked.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  check:
+    needs: discover
+    if: needs.discover.outputs.manifests != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        manifest: ${{ fromJSON(needs.discover.outputs.manifests) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.90.0'
+      MANIFEST: ${{ matrix.manifest }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Require committed lockfile
+        shell: bash
+        run: |
+          git ls-files --error-unmatch -- ":(literal)${MANIFEST%/*}/Cargo.lock"
+      - name: Install pinned Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy --no-self-update
+      - name: Format
+        run: cargo fmt --manifest-path "$MANIFEST" --all -- --check
+      - name: Test
+        run: cargo test --manifest-path "$MANIFEST" --workspace --locked
+      - name: Clippy
+        run: cargo clippy --manifest-path "$MANIFEST" --workspace --locked --all-targets -- -D warnings
