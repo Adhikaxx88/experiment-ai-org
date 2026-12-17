@@ -1,0 +1,26 @@
+{
+  "tasks": [
+    {
+      "key": "a",
+      "objective": "Private objective",
+      "done_when": [
+        "reading recorded"
+      ],
+      "capability": "metrology",
+      "depends_on": [
+        "b"
+      ]
+    },
+    {
+      "key": "b",
+      "objective": "Private objective",
+      "done_when": [
+        "reading recorded"
+      ],
+      "capability": "metrology",
+      "depends_on": [
+        "a"
+      ]
+    }
+  ]
+}
