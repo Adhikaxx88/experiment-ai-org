@@ -56,12 +56,14 @@ Ini pemeriksaan lokal sebelum eksekusi, bukan izin untuk menjalankan task. Tidak
 ## Preflight saat GitHub-hosted runner tidak tersedia
 
 Gunakan saat GitHub-hosted runner tidak tersedia. Runner ini memberi bukti
-lokal per SHA; tidak mengubah check GitHub, aturan merge, workflow yang
-sudah ada, atau status required check. Laporkan hasil hosted secara terpisah.
+lokal per SHA; tidak mengubah check GitHub, aturan merge, atau status required
+check. Workflow aktif dihapus dari tree ini, tetapi definisi Rust, T06, T22, T23, dan T25 yang
+menjadi rujukan runner disimpan byte-identik di `scripts/preflight-reference/`.
+Hasil lokal bukan pengganti status required check.
 
 ### Checkout dan perintah
 
-Kedua mode hanya untuk VM Linux disposable tanpa credential, data nyata,
+Semua mode hanya untuk VM Linux disposable tanpa credential, data nyata,
 akses ke layanan luar, atau stack Nusa lain. Putuskan akses jaringan keluar
 VM/daemon sebelum tes. Runner ini bukan sandbox: Cargo offline hanya
 menutup akses Cargo ke registry, bukan akses jaringan build script atau tes.
@@ -95,6 +97,38 @@ Cache yang tidak lengkap membuat perintah gagal; runner tidak mengunduhnya.
 Tes ignored tetap ignored, sama seperti workflow. Gate lain, termasuk tes
 driver PostgreSQL tersendiri, tidak dicakup oleh mode ini.
 
+Mode T22 dan T23 menjalankan modul unittest yang sama dengan job historis,
+tanpa Docker, database, provider, atau instalasi dependency. Perlu Python
+3.10+; runtime dibatasi 5 menit per mode. PASS mensyaratkan minimal dua tes di
+setiap modul yang diwajibkan. Semua tes yang ditemukan harus benar-benar jalan,
+tanpa skip atau expected failure. T23 memuat
+modul T22 juga, tetapi bukti tetap dilabeli sesuai mode yang dijalankan.
+
+```sh
+bash /path/to/trusted/scripts/local-preflight.sh t22 <exact-40-char-sha>
+bash /path/to/trusted/scripts/local-preflight.sh t23 <exact-40-char-sha>
+```
+
+Mode `t06-gateway-unit` hanya menjalankan bagian unit/offline dari langkah
+`Gateway unit, race and reusable offline tests` pada snapshot T06.
+Siapkan Go 1.26+, GCC, Python 3.12, loopback privat dan cache modul Go
+disposable di luar checkout. Runner tidak mengunduh modul, mewariskan
+credential pengguna, melakukan panggilan provider, atau memulai Docker.
+Ini bukan PASS untuk job `gateway`, job lain atau T06 acceptance penuh.
+
+```sh
+export NUSA_PREFLIGHT_GOMODCACHE=/absolute/path/to/disposable/go-modcache
+bash /path/to/trusted/scripts/local-preflight.sh t06-gateway-unit <exact-40-char-sha>
+```
+
+Runner merekam hasil race per paket, Go vet, kedua modul unittest fake
+gateway, kompilasi tiga script Python, dan checker docs. Hanya empat tes
+kuota yang membutuhkan PostgreSQL boleh tercatat sebagai `GO_DB_EXCLUDED`:
+`TestQuotaLedger`, `TestQuotaPersistentWrite`, `TestQuotaPersistentRead`
+dan `TestQuotaGatewaySeed`. Tes itu bukan PASS. Tanpa prasyarat atau cache
+yang lengkap, jangan laporkan unit subset sebagai PASS. Gate Docker/Compose,
+PostgreSQL, isolasi stack, dan job T06 lain tetap terpisah.
+
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH=/absolute/path/to/preinstalled/playwright-browsers
 bash /path/to/trusted/scripts/local-preflight.sh t25 <exact-40-char-sha> --isolated-disposable-docker
@@ -122,10 +156,12 @@ mengambil kredensial lokal, dan tidak memberi izin atas provider/aksi nyata.
 - **FAIL (nonzero, biasanya 1):** perintah gate gagal, timeout, atau
   checkout berubah saat tes. Interupsi dapat keluar 130/143. Setelah T25
   gagal/interupsi, buang VM disposable; jangan pakai untuk run lain.
-- **BLOCKED (2):** SHA, alat/prasyarat, atau kontrak workflow tidak cocok.
+- **BLOCKED (2):** SHA, alat/prasyarat, atau kontrak referensi gate tidak cocok.
   Tidak mendapat PASS jika tidak ada manifest Rust atau jika T25 tidak jalan.
-- Sebelum mulai, runner membandingkan blob workflow pada SHA dengan definisi
-  yang direview. Jika berbeda, tinjau ulang pemetaan command dan pin blob.
+- Sebelum mulai, runner memeriksa hash snapshot referensi pada SHA yang diuji.
+  Checkout historis tanpa snapshot memakai path workflow lama. Snapshot yang
+  ada tetapi hash-nya berbeda tidak boleh fallback. Jika referensi berubah,
+  tinjau ulang pemetaan command dan pin blob.
 - Simpan SHA, mode, detail toolchain dan status dari `evidence.log`. File log
   privat ada di folder sementara yang dicetak runner, di luar checkout.
   Simpan hanya log yang sudah direview dan disanitasi. Bersihkan artefak

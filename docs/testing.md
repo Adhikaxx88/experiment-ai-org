@@ -264,13 +264,46 @@ The owner approved the public Crestwood HR case for T20 acceptance. The original
 | T16–T17 | Scoped PostgreSQL/pgvector retrieval, local embedding, deletion and restore, versioned proposal promotion and rollback | Knowledge and governance tests |
 | T18–T21 | Native MARBLE, CRM-Agent-Bench, HANDBOOK.md and AgentDojo adapters | Native jobs and scope notes in [benchmark guide](benchmark.md) and [execution history](execution-progress.md) |
 | T22–T23 | Lossless native JSON/CSV export, matched A–D design and per-metric analysis | [Experiment report](evaluation.md). 60 scheduled observations, zero actual Nusa trials |
-| T24 | Fresh-checkout candidate, browser intake and evidence download, controlled purchase and independent restore | [Acceptance workflow](../.github/workflows/t24-final.yml) and [release runbook](deployment.md) |
+| T24 | Fresh-checkout candidate, browser intake and evidence download, controlled purchase and independent restore | [Acceptance workflow historis](../scripts/preflight-reference/t24-final.yml.snapshot) and [release runbook](deployment.md) |
 
 The workspace sends a scoped case to the API. The worker builds a plan, checkpoints assignments and submits protected actions to the Go Broker. Identity, active policy, approval and quota guard dispatch. The evidence store publishes receipts and verified read-back; the frontend reads these over authenticated REST and SSE. The API contract enumerates session, case, project, runs/tasks/events/artifacts, claims, heartbeat, cancel, approvals, benchmark results, KB and policy endpoints. Private Broker endpoints remain isolated from the browser.
 
 Database changes through revision 0020 include durable action and approval state, reservations, receipts, task dependencies, communication, watchdog incidents, vector knowledge, policy proposals, CRM ledgers and office state. T21–T24 add no schema migrations. Existing migrations and native metric definitions remain the source for field-level details.
 
 Simulated benchmark coverage includes MARBLE coding and bargaining adapters, an official CRM payment case, the six-event public HANDBOOK HR sample and one matched archived AgentDojo workspace pair. The original HANDBOOK 283-event variant remains unverified. AgentDojo's archived pair had true native utility in both conditions and false targeted success. These observations measure neither live Nusa performance nor general security. Final acceptance requires the [central manual checklist](manual-verification.md) and explicit owner approval for main.
+
+## Gate lokal setelah GitHub Actions dihentikan
+
+Referensi historis ada di `scripts/preflight-reference/`, byte-identik dengan
+definisi sebelum penghapusan. Akhiran `.snapshot` sengaja tidak aktif. Baca
+bagian `run:`, urutan langkah, pin versi, dan `env:` untuk tiap job. Jangan
+menjalankan file YAML sebagai script. Siapkan dependency dan fixture dari
+sumber terverifikasi sebelum tes; gunakan checkout SHA yang ingin diuji, VM
+disposable tanpa credential/data nyata, dan direktori sementara di luar repo.
+Ganti `RUNNER_TEMP` dengan direktori sementara sendiri, `GITHUB_WORKSPACE`
+dengan root checkout, dan ekspresi GitHub untuk service port/ID dan base SHA
+dengan nilai milik fixture disposable. Jangan gunakan database atau Docker
+socket produksi. Archive ini tidak memulai layanan atau mengirim status GitHub.
+
+| Gate | Perintah awal atau entry point lokal dan prasyarat |
+| --- | --- |
+| [Rust](../scripts/preflight-reference/rust-preflight.yml.snapshot) | Dari root: `bash scripts/local-preflight.sh rust <exact-sha>`. Bash, Python, Rust 1.90.0 + rustfmt/Clippy dan cache Cargo. Lihat [panduan runner](development-guide.md). |
+| [Rust PostgreSQL driver](../scripts/preflight-reference/rust-postgres-read-integration.yml.snapshot) | Dari root: `(cd rust/components/postgres-read && PATH=/usr/lib/postgresql/16/bin:$PATH sh tests/run-postgres.sh --offline)`. Non-root di Linux, PostgreSQL **16** (`initdb`, `pg_ctl`, `psql`), izin Unix socket privat, Rust 1.90.0 dan dependency Cargo yang sudah ada. Sesuaikan path bin untuk instalasi lokal. PASS hanya jika ignored driver test bernama `reads_scoped_rows_from_postgres_as_select_only_role` benar-benar lulus. Tanpa izin socket, `sh tests/run-postgres-sql.sh` hanya memberi bukti SQL scope, bukan pengganti driver. |
+| [T06 acceptance](../scripts/preflight-reference/t06-acceptance.yml.snapshot) | Unit subset saja: `bash scripts/local-preflight.sh t06-gateway-unit <exact-sha>`; Go, GCC, Python 3.12 dan cache modul. Empat tes kuota PostgreSQL dilaporkan terpisah sebagai excluded, bukan PASS. Seluruh gate juga mencakup `python scripts/check_t06.py`, regression/backend/frontend, IAM, Broker, KB dan benchmark native. Ikuti semua job snapshot. Perlu Go sesuai `services/go.mod`, Python 3.12, uv 0.9.22, Node 24, dependency/caches, Docker Compose dan fixture PostgreSQL/benchmark terpisah untuk langkah integrasi. |
+| [T20 HANDBOOK.md](../scripts/preflight-reference/t20-handbook.yml.snapshot) | Dari root `HANDBOOK_CALENDAR_TEST=1 python -m unittest benchmarks.handbook.test_native`, lalu `go -C services test -race -count=1 -run '^TestHandbook' ./internal/broker` setelah persiapan di snapshot. Python 3.13, dependencies, checkout benchmark dan image grader terpatok, Docker, Go, PostgreSQL disposable bermigrasi dan fixture embedding yang dipatok. |
+| [T21 AgentDojo](../scripts/preflight-reference/t21-agentdojo.yml.snapshot) | Dari root `python -m benchmarks.agentdojo.check_archive /path/to/verified-recordings`. Python 3.11, evaluator wheel 0.1.35 dengan checksum di snapshot, dependencies, dan dua rekaman sintetis terpatok. Tinjau offline replay saja, tanpa pemanggilan model. |
+| [T22 evaluation](../scripts/preflight-reference/t22-evaluation.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t22 <exact-sha>`. Python 3.10+ dan fixture repo; tanpa Docker, DB atau provider. |
+| [T23 experiments](../scripts/preflight-reference/t23-experiments.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t23 <exact-sha>`. Python 3.10+ dan fixture repo; bukti scheduler/analisis offline, bukan trial model. Sudah mencakup T22. |
+| [T24 procurement](../scripts/preflight-reference/t24-final.yml.snapshot) | Dari root ikuti job product (termasuk `go -C services test -race -count=1 -v -run '^TestFinalProcurement$' ./internal/broker` dan `python -m tests.e2e.restore`) serta gate T20/T21. Perlu Go, Python 3.13 + uv, Node 24, build UI, Playwright/Chromium, PostgreSQL disposable dalam Docker, akses worktree base, alat backup/restore dan fixture terkait. Jalankan base dan kandidat sesuai urutan migrasi di snapshot. |
+| [T25 worker](../scripts/preflight-reference/t25-offline-worker.yml.snapshot) | Dari root `bash scripts/local-preflight.sh t25 <exact-sha> --isolated-disposable-docker`. Python 3.12, Compose/daemon lokal disposable, Chromium/Playwright dan cache build; lihat [panduan runner](development-guide.md). |
+
+Untuk gate manual, catat SHA, command, versi alat, kasus yang ternyata berjalan,
+dan hasil per langkah. **PASS** hanya jika semua pengujian wajib pada gate itu
+dijalankan, lulus, dan tidak di-skip. **FAIL** jika tes wajib berjalan dan gagal
+(termasuk timeout). **BLOCKED** jika alat, izin, fixture, cache atau environment
+yang diperlukan tidak tersedia. Hasil subset tetap diberi label subset. Untuk
+runner Rust/T06-unit/T22/T23/T25 gunakan status dan exit code sesuai kontrak runner di panduan;
+tabel ini tidak mengubah exit code atau branch protection.
 
 ## T25 offline worker
 
