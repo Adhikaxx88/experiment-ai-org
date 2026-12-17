@@ -1,0 +1,38 @@
+name: Rust PostgreSQL reader integration
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/rust-postgres-read-integration.yml'
+      - 'rust/components/postgres-read/**'
+      - 'rust/nusa/**'
+      - 'rust/rust-toolchain.toml'
+      - 'migration/versions/0003_create_projects_and_run_metadata.up.sql'
+      - 'migration/versions/0006_contract_state.up.sql'
+      - 'migration/versions/0009_identity_access.up.sql'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      RUSTUP_TOOLCHAIN: '1.90.0'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - name: Exercise driver against a disposable read-only fixture
+        shell: bash
+        working-directory: rust/components/postgres-read
+        run: |
+          set -euo pipefail
+          # Use the image's PostgreSQL binaries but do not start its system service.
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          /usr/lib/postgresql/16/bin/postgres --version
+          sh tests/run-postgres.sh
