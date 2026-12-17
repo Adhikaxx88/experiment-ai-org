@@ -117,9 +117,41 @@ authorization. Successors cannot prepare/heartbeat/dispatch. Terminal runs
 without a claim remain on existing owner/operator readback. The active
 Go/Python runtime and the existing legacy Rust adapter default are unchanged.
 
-This client uses the existing transport interfaces; it adds no HTTP
-implementation, credentials, defaults, DB schema, or runtime wiring.
+This client uses the existing transport interfaces. The optional local
+implementation below adds no credentials, defaults, DB schema, or runtime wiring.
 Go #77 and its #73/#71 dependencies must land before using this client.
-The interface tests use pinned wire shapes. A separate localhost probe in
-[`tests/interop/`](tests/interop/README.md) checks the exact Go handlers
-on disposable PostgreSQL; no production HTTP transport is introduced.
+The interface tests use pinned wire shapes. The separate [localhost probe](tests/interop/README.md) exercises the optional transport against the exact Go handlers on disposable PostgreSQL.
+
+## Optional same-host HTTP transport
+
+`loopback-http` is a non-default Cargo feature, not a selected runtime.
+`LoopbackWorkerHttp::open` takes two distinct approved local socket addresses,
+an expected project UUID, a worker grant and a separate Broker token. It
+uses Go's existing one-time session bootstrap and accepts only the
+`offline-worker` worker role in that project. It does not auto-refresh or
+retry an expired session. No secret is read from files or the environment.
+
+The transport opens direct single-use HTTP/1 connections with Hyper, only
+to 127.0.0.1 or ::1. It accepts exact method/path/header/body combinations,
+keeps worker and Broker auth separate, and rejects the legacy Broker
+observe payload and replacement-generation writes. No DNS, proxy,
+redirect, cache or retry. Header limits and a bounded streamed body apply
+to error responses too. One deadline spans connect through complete response
+(5s API, 10s Broker). Errors are redacted.
+
+Local sockets are not authenticated peer identities. Use only a trusted,
+isolated same-host network namespace with operator-approved listeners.
+The active Compose worker uses service DNS on separate containers, so this
+transport must not be wired there without a separately approved authenticated
+transport. No changes to the Go/Python defaults, credentials, Compose, or deploy.
+
+Run both feature and base Rust checks. The explicit-feature checks are:
+
+```sh
+cargo fmt --all -- --check
+cargo test --workspace --all-features --locked --offline
+cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+```
+
+The Go interop fixture exercises this opt-in transport over disposable
+loopback with synthetic credentials, not a live system.

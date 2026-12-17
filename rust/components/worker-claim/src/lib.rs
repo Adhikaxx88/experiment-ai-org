@@ -1,6 +1,8 @@
 //! Client-side protocol adapter for the existing Nusa authoritative run lease.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "loopback-http")]
+pub mod loopback_http;
 pub mod offline_activation;
 pub mod receipt_status;
 
