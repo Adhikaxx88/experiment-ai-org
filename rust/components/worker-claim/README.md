@@ -75,3 +75,27 @@ This branch does not activate the Rust worker. #71 and #73 must land before
 integration, and #66 provides the Rust claim type. Rust tests use the exact
 Go response shape and a fake transport, not a live server or PostgreSQL.
 No authentication wiring or end-to-end Rust recovery is verified here.
+
+### Safety fence for a replacement lease
+
+Generation 1 is the only generation allowed to call advance in this Rust
+prototype. A replacement acquired after expiry has generation >1. It
+can check Go receipt proof but gets `RecoveryRequired` before making any
+heartbeat or Broker POST, even with a completed receipt or no proof.
+This sacrifices automatic continuation after takeover, including a crash
+before the first dispatch. Existing Go/Python behavior is unchanged.
+
+Assumption for normal operation: the persisted `run_leases` row is not
+reset during the lifetime of a run (0006 schema owns the row,
+`services/internal/api/runs.go` increments it on conflict, heartbeat
+updates only expiry). Rolling back a database snapshot or manually editing
+lease rows invalidates this fence. Keep the worker disabled across rollback
+or restore until an operator can reconcile durable evidence.
+
+Before enabling this runtime, establish an authoritative, scoped task
+assignment available **before** first dispatch; a lost response cannot
+supply it. The existing offline Broker derives purchase TaskID internally
+and creates the task before dispatch. Do not derive an ID from opaque Case,
+enumerate tasks, use the legacy unleased observe response as proof, or
+interpret no row as permission to replay. Require durable execution
+intent and disposable Go/PostgreSQL + Rust crash/restart acceptance.

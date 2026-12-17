@@ -127,6 +127,7 @@ mod tests {
     struct Wire {
         reply: Option<Result<Response, TransportError>>,
         posts: usize,
+        generation: i64,
     }
 
     fn response(status: u16, body: Value) -> Response {
@@ -146,12 +147,16 @@ mod tests {
             _: usize,
         ) -> Result<Response, TransportError> {
             self.posts += 1;
+            assert!(
+                self.generation == 1 || self.posts == 1,
+                "takeover must not send any POST after claim"
+            );
             match self.posts {
                 1 => {
                     assert_eq!((destination, path), (Destination::Api, "/api/v1/claims"));
                     Ok(response(
                         200,
-                        json!({"run_id":RUN,"generation":7,"case":{},"expires_at":EXPIRY}),
+                        json!({"run_id":RUN,"generation":self.generation,"case":{},"expires_at":EXPIRY}),
                     ))
                 }
                 2 => {
@@ -190,7 +195,10 @@ mod tests {
                 path,
                 format!("/api/v1/runs/{RUN}/tasks/{TASK}/receipt-status")
             );
-            assert_eq!(headers, &[("Lease-Generation", "7")]);
+            assert_eq!(
+                headers,
+                &[("Lease-Generation", self.generation.to_string().as_str())]
+            );
             assert_eq!(max, MAX_REPLY);
             self.reply.take().expect("unexpected GET or retry")
         }
@@ -204,6 +212,7 @@ mod tests {
         let mut wire = Wire {
             reply: Some(reply),
             posts: 0,
+            generation: 1,
         };
         let mut lease = claim(&mut wire).unwrap().unwrap();
         assert_eq!(lease.advance_offline(), Err(Error::DispatchUnknown));
@@ -290,6 +299,7 @@ mod tests {
         let mut wire = Wire {
             reply: None,
             posts: 0,
+            generation: 1,
         };
         let mut lease = claim(&mut wire).unwrap().unwrap();
         lease.pending_action = Some(ACTION.into());
@@ -304,5 +314,49 @@ mod tests {
             );
         }
         assert_eq!(wire.posts, 1);
+    }
+
+    #[test]
+    fn first_reply_lost_then_successor_recovers_proof_without_dispatch() {
+        let mut first = Wire {
+            reply: None,
+            posts: 0,
+            generation: 1,
+        };
+        let mut initial = claim(&mut first).unwrap().unwrap();
+        assert_eq!(initial.advance_offline(), Err(Error::DispatchUnknown));
+        assert_eq!(first.posts, 3);
+
+        for (reply, expected) in [
+            (
+                response(200, complete()),
+                Ok(ReceiptStatus::Completed {
+                    action_id: ACTION.into(),
+                    receipt_id: RECEIPT.into(),
+                }),
+            ),
+            (
+                response(
+                    200,
+                    json!({"run_id": RUN, "task_id": TASK, "state": "NEEDS_REVIEW"}),
+                ),
+                Ok(ReceiptStatus::NeedsReview),
+            ),
+            (response(403, json!({})), Err(ReceiptError::Unavailable)),
+        ] {
+            // New process and transport, no in-memory state from generation 1.
+            let mut successor = Wire {
+                reply: Some(Ok(reply)),
+                posts: 0,
+                generation: 2,
+            };
+            let mut replacement = claim(&mut successor).unwrap().unwrap();
+            assert!(replacement.is_recovery_only());
+            assert_eq!(replacement.advance_offline(), Err(Error::RecoveryRequired));
+            assert_eq!(replacement.receipt_status(TASK, None), expected);
+            assert_eq!(replacement.advance_offline(), Err(Error::RecoveryRequired));
+            assert_eq!(successor.posts, 1);
+            assert!(successor.reply.is_none());
+        }
     }
 }
