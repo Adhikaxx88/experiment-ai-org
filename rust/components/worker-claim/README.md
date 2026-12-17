@@ -22,6 +22,7 @@ advance lagi. Handle menyimpan UUID selama hidupnya dan mengirim UUID
 tersebut kembali (caller tidak dapat menggantinya). State Broker di luar
 allowlist atau ketidaksesuaian UUID memblokir handle. Expiry mengikuti format
 Go RFC3339Nano; validasi ini tidak memakai jam lokal sebagai otoritas.
+Envelope claim, heartbeat, dan Broker wajib JSON object, bukan array.
 Payload Case adalah JSON object opaque, bukan implementasi schema Case.
 
 Integrasi berikutnya: implementasikan transport HTTP tepercaya untuk dua

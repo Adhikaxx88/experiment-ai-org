@@ -149,6 +149,20 @@ pub struct Outcome {
     pub output: Option<String>,
 }
 
+// Serde's derived struct deserializer also accepts positional sequences.
+// Go sends object envelopes; checking the first JSON token preserves serde's
+// duplicate-field checks without a second parse or a generic Value roundtrip.
+fn json_object<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> Option<T> {
+    if bytes
+        .iter()
+        .find(|&&b| !matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+        != Some(&b'{')
+    {
+        return None;
+    }
+    serde_json::from_slice(bytes).ok()
+}
+
 /// Claims from the API. HTTP 409 means no grant; deadlines and other failures
 /// mean unavailable, not a local fallback and not an automatic retry.
 pub fn claim<T: Transport>(transport: &mut T) -> Result<Option<Claim<'_, T>>, Error> {
@@ -164,7 +178,7 @@ pub fn claim<T: Transport>(transport: &mut T) -> Result<Option<Claim<'_, T>>, Er
     if response.status != 200 {
         return Err(Error::ClaimUnavailable);
     }
-    let grant: Grant = serde_json::from_slice(&response.body).map_err(|_| Error::InvalidReply)?;
+    let grant: Grant = json_object(&response.body).ok_or(Error::InvalidReply)?;
     if !uuid(&grant.run_id) || grant.generation < 1 || !wire_time(&grant.expires_at) {
         return Err(Error::InvalidReply);
     }
@@ -214,8 +228,7 @@ impl<T: Transport> Claim<'_, T> {
         if renewal.status != 200 || renewal.body.len() > CONTROL_MAX {
             return Err(Error::LeaseLost);
         }
-        let heartbeat: Heartbeat =
-            serde_json::from_slice(&renewal.body).map_err(|_| Error::InvalidReply)?;
+        let heartbeat: Heartbeat = json_object(&renewal.body).ok_or(Error::InvalidReply)?;
         if !wire_time(&heartbeat.expires_at) {
             return Err(Error::InvalidReply);
         }
@@ -246,8 +259,7 @@ impl<T: Transport> Claim<'_, T> {
         if result.status != 200 || result.body.len() > BROKER_MAX {
             return Err(Error::DispatchUnknown);
         }
-        let body: Outcome =
-            serde_json::from_slice(&result.body).map_err(|_| Error::DispatchUnknown)?;
+        let body: Outcome = json_object(&result.body).ok_or(Error::DispatchUnknown)?;
         if (!body.action_id.is_empty() && !uuid(&body.action_id))
             || (matches!(
                 body.state,
@@ -541,5 +553,50 @@ mod tests {
             assert_eq!(lease.advance_offline(), Err(Error::InvalidReply), "{bad}");
             assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
         }
+    }
+
+    #[test]
+    fn positional_grant_is_not_a_lease() {
+        let mut transport = Fake(
+            [rpc(
+                Destination::Api,
+                CLAIM_PATH,
+                200,
+                json!([RUN,7,{"goal":"fixture"},WHEN]),
+            )]
+            .into(),
+        );
+        assert!(matches!(claim(&mut transport), Err(Error::InvalidReply)));
+        assert!(transport.0.is_empty());
+    }
+
+    #[test]
+    fn positional_heartbeat_blocks_broker_forwarding() {
+        let mut transport = Fake([claim_reply(), heartbeat(200, json!(["RUNNING", WHEN]))].into());
+        let mut lease = claim(&mut transport).unwrap().unwrap();
+        assert_eq!(lease.advance_offline(), Err(Error::InvalidReply));
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
+        assert!(transport.0.is_empty());
+    }
+
+    #[test]
+    fn positional_broker_reply_cannot_reopen_dispatch() {
+        let mut transport = Fake(
+            [
+                claim_reply(),
+                running(WHEN),
+                rpc(
+                    Destination::OfflineBroker,
+                    STEP_PATH,
+                    200,
+                    json!(["WAITING_APPROVAL", ACTION, null, null]),
+                ),
+            ]
+            .into(),
+        );
+        let mut lease = claim(&mut transport).unwrap().unwrap();
+        assert_eq!(lease.advance_offline(), Err(Error::DispatchUnknown));
+        assert_eq!(lease.advance_offline(), Err(Error::LeaseLost));
+        assert!(transport.0.is_empty());
     }
 }
