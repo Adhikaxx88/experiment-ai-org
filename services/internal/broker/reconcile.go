@@ -28,10 +28,9 @@ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3`, project, run, id).Sca
 		// A dispatch reserves a receipt ID before any side effect. Only an
 		// immutable receipt and its verified outcome prove completion.
 		const completionProof = `WITH proof AS (
- SELECT FROM public.receipts r
- JOIN public.run_events e USING(project_id,run_id,action_id)
- WHERE r.project_id=$1 AND r.run_id=$2 AND r.action_id=$3 AND r.receipt_ref=$4::uuid::text
- AND e.schema_version=1 AND e.kind='outcome.recorded' AND e.status='VERIFIED' AND e.receipt_ref=$4::uuid
+ SELECT FROM public.broker_dispatch d
+ WHERE d.project_id=$1 AND d.run_id=$2 AND d.action_id=$3 AND d.receipt_id=$4
+ AND d.state='COMPLETED' AND ` + evidence.VerifiedDispatchReceipt + `
 ), reconciled AS (
  UPDATE public.watchdog_incidents SET state='RECONCILED'
  WHERE action_id=$3 AND EXISTS(SELECT FROM proof)
